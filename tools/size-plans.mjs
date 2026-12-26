@@ -22,6 +22,15 @@ await mkdir(folder,{recursive:true});
 const save = (id, value) => writeFile(join(folder,id+".json"),JSON.stringify(value,null,2)+"\n");
 await save("screen",base);
 await save("fine",await sizingConfig(+concurrency,true));
+const wide = JSON.parse(await readFile(new URL("../config/size-co.json",import.meta.url)));
+assert.equal(wide.opening,co.opening);
+const [menu] = wide.searches;
+await save("CO-wide",{ ...wide, searches:[
+  {...menu,addMinimum:true},
+  {defenders:menu.defenders,threeBets:grid.threeBets,fourFactors:[3.25]},
+  {...menu,swapPosition:true},
+  {...menu,mode:"Menu"}
+] });
 for (const op of seats.slice(0,-1)) {
   const field = base.threeWay.field.openers.includes(op);
   const joint = base.threeWay.lines.find(l => l.opener === op && l.solveOpen && l.stack === stack);

@@ -93,10 +93,14 @@ for (const [id, group] of [...groups].sort()) {
   }
 }
 for (const row of menus) {
+  const raised = row.paths.reduce((n,p) => n+p.frequency,0);
+  const mean = row.paths.reduce((n,p) => n+p.to*p.frequency,0) / raised;
+  close(raised,row.initial[2]);
   console.log(row.defender, row.swapPosition ? "swapped" : "actual", row.flat ? "flat" : "no-flat",
-    "EV",fmt(row.defenderEv),fmt(row.openerEv),"gain",fmt(row.gain));
+    "EV",fmt(row.defenderEv),fmt(row.openerEv),"gain",fmt(row.gain),"3b%",rate(raised),
+    "mean",raised ? f(mean,2) : "-");
   for (const p of row.paths)
-    console.log("  ",p.to, rate(p.frequency), "reply",p.reply.map(rate).join(" "),
+    console.log("  ",p.to, rate(p.frequency),"of 3b",raised ? rate(p.frequency/raised) : "-", "reply",p.reply.map(rate).join(" "),
       "4bets",p.fours.map(q => q.to + "@" + rate(q.frequency)).join(", "));
 }
 if (out) await writeFile(out, JSON.stringify({ context, results, menus },
