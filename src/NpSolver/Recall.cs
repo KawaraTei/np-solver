@@ -28,11 +28,17 @@ internal static partial class Batch
         string file = normal;
         string? holdout = null;
         RangeGrouping? requested = null;
+        int[]? flopPercent = null;
         var hands = new List<int>();
         foreach (var arg in args)
         {
             if (arg.StartsWith("--table=", StringComparison.Ordinal)) file = arg[8..];
             else if (arg.StartsWith("--replay=", StringComparison.Ordinal)) holdout = arg[9..];
+            else if (arg.StartsWith("--flop-bets=", StringComparison.Ordinal))
+            {
+                if (flopPercent != null) throw new ArgumentException("Choose flop sizes once.");
+                flopPercent = arg["--flop-bets=".Length..].Split(',').Select(int.Parse).ToArray();
+            }
             else if (arg is "--range-table" or "--range-river" or "--range-all")
             {
                 if (requested.HasValue) throw new ArgumentException("Choose one grouping.");
@@ -104,6 +110,7 @@ internal static partial class Batch
         if (audit.CacheName != file || audit.HoldoutName != holdout)
             throw new InvalidDataException("Table name and header disagree.");
         if (holdout != null) log($"Replay without adapting strategies on {holdout}");
+        if (flopPercent != null) log($"Flop bet choices (% pot): {string.Join(", ", flopPercent)}");
         if (requested.HasValue || grouping != RangeGrouping.Table)
             log($"Range-based classification: {grouping} (training deals only).");
         var reached = audit.OpponentMass(opening);
@@ -113,7 +120,7 @@ internal static partial class Batch
         {
             double pot = bb.Pot + to - bb.Paid + to - open.To;
             var report = audit.Evaluate(rules, pot, stack - to, bbRange, other,
-                Seat.BB.IsIpTo(tree.Opener), steps, cancel, grouping);
+                Seat.BB.IsIpTo(tree.Opener), steps, cancel, grouping, flopPercent);
             var p = report.Pooled;
             log($"{name} pot={pot} pooled EV={p.Played - (to - bb.Paid):F5} " +
                 $"BB response gain={p.Best - p.Played:F5} extra with hand={report.WeightedBest - p.Best:F5} " +

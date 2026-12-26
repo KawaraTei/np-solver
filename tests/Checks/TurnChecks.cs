@@ -166,6 +166,11 @@ internal static class TurnChecks
             Near(remapped.River.Win[seat].Sum(), share.Sum(), 1e-9, "Calibrating river ranks changed equity");
         }
         var (values, gain) = new Postflop(joint, rules, 6, 97).Solve(9);
+        That(Postflop.FlopAmounts(6, 3, [75, 33, 50, 125]).SequenceEqual([1.98, 3.0]),
+            "Sort and merge all-ins for short stacks");
+        var standard = new Postflop(joint, rules, 6, 97, [50]).Solve(9);
+        That(standard.Values.Ip.SequenceEqual(values.Ip) && standard.Values.Oop.SequenceEqual(values.Oop) &&
+            standard.Values.Pot.SequenceEqual(values.Pot), "Explicit standard bet should give the original tree");
         double expected = 0;
         for (int i = 0; i < values.Ip.Length; ++i)
         {
@@ -180,6 +185,13 @@ internal static class TurnChecks
         Near(replay.Hands[b].Checkdown, 5.7 * eq.Share[b * Classes + a], 1e-5, "Checkdown vs known hand");
         Near(replay.WeightedBest, replay.Pooled.Best, 1e-9, "A singleton has no extra information");
         Near(replay.Pooled.Replay!.Response, replay.Pooled.Best, 1e-9, "Replayed pooled best response");
+        using var x = new BinaryReader(File.OpenRead(path));
+        using var y = new BinaryReader(File.OpenRead(path));
+        var sizes = new HandRecall(x, eq, null, null, y).Evaluate(rules, 6, 97, oop, ip, false, 9,
+            flopPercent: [33, 75]);
+        Near(sizes.Pooled.Replay!.Response, sizes.Pooled.Best, 1e-9, "Multiple flop size replay");
+        Near(sizes.GameGain, new Postflop(joint, rules, 6, 97, [33, 75]).Solve(9).Gain, 1e-9,
+            "Both games should have the requested flop sizes");
         for (int i = 0; i < Classes; ++i)
         {
             var row = replay.Hands[i];

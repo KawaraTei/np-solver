@@ -55,7 +55,8 @@ public sealed class HandRecall
     }
 
     public RecallReport Evaluate(Rules rules, double pot, double behind, double[] hero, double[] opponent,
-        bool inPosition, int steps, CancellationToken cancel = default, RangeGrouping grouping = RangeGrouping.Table)
+        bool inPosition, int steps, CancellationToken cancel = default, RangeGrouping grouping = RangeGrouping.Table,
+        int[]? flopPercent = null)
     {
         rules.Check();
         if (!(pot > 0 && behind > 0) || steps < 1 ||
@@ -68,7 +69,7 @@ public sealed class HandRecall
         var buckets = grouping == RangeGrouping.Table ? null :
             new RangeBuckets(rows.Layout, eq, oop, ip, thirdFold, rows, cancel, grouping);
         Postflop Game(Runouts.Indexed source) => new(new Joint(source.Layout, eq,
-            oop, ip, thirdFold, source, buckets), rules, pot, behind);
+            oop, ip, thirdFold, source, buckets), rules, pot, behind, flopPercent);
         return Game(rows).Recall(rows.Layout, eq, hero, opponent, thirdFold, inPosition ? 1 : 0, steps, cancel,
             holdout == null ? null : Game(holdout));
     }

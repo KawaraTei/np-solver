@@ -22,19 +22,29 @@ internal sealed partial class Postflop
     private readonly Joint chance;
     private readonly Rules rules;
     private readonly double pot, stack;
+    private readonly double[] flopBets;
     private readonly List<Node> nodes = [];
     private readonly Node root;
     private readonly double[] ones;
     private int t, group;
 
-    public Postflop(Joint chance, Rules rules, double pot, double stack)
+    public Postflop(Joint chance, Rules rules, double pot, double stack, int[]? flopPercent = null)
     {
         this.chance = chance;
         this.rules = rules;
         this.pot = pot;
         this.stack = stack;
+        flopBets = FlopAmounts(pot, stack, flopPercent);
         ones = Enumerable.Repeat(1d, chance.Streets[0].Width).ToArray();
         root = Build(0, 0, 0, 0, 0);
+    }
+
+    internal static double[] FlopAmounts(double pot, double stack, int[]? percents)
+    {
+        if (percents == null) return [Math.Min(stack, pot * .5)];
+        if (percents.Length is < 1 or > 4 || percents.Any(n => n is < 1 or > 500))
+            throw new ArgumentException("Specify one to four flop sizes as percentages from 1 to 500.");
+        return percents.Select(n => Math.Min(stack, Math.Max(1, n * pot / 100))).Distinct().Order().ToArray();
     }
 
     private Node Build(int street, int actor, double paid, double facing, int raises)
@@ -45,9 +55,16 @@ internal sealed partial class Postflop
         if (paid == facing && actor == 0) edges.Add(new(Build(street, 1, paid, facing, 0)));
         else if (river || facing == stack) edges.Add(new(null, -1, facing));
         else edges.Add(new(Build(street + 1, 0, facing, facing, 0)));
-        if (facing < stack && raises < 2)
+        if (street == 0 && paid == facing)
         {
-            double fraction = river ? .8 : street == 0 ? .5 : .75;
+            // Opening bet, before any postflop chips went in. This covers
+            // the lead and the bet after a check. Raising remains 3x.
+            foreach (double amount in flopBets)
+                edges.Add(new(Build(0, 1 - actor, 0, amount, 1)));
+        }
+        else if (facing < stack && raises < 2)
+        {
+            double fraction = river ? .8 : .75;
             double more = paid == facing ? fraction * (pot + 2 * facing) : 2 * (facing - paid);
             double to = Math.Min(stack, facing + more);
             edges.Add(new(Build(street, 1 - actor, facing, to, raises + 1)));
