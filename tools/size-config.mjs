@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 
 // Compare independent chance samples while keeping the source opening locked.
 export const alternateSeed = 2701;
+// Hold CO's reply at twice the raise when comparing position or precision.
+export const contrastBets = [7.5,11.5];
 
 export async function sizingConfig(workers=3, fine=false) {
   assert(Number.isInteger(workers) && workers >= 1 && workers <= 16);

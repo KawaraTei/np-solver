@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { sizingConfig, alternateSeed } from "./size-config.mjs";
+import { sizingConfig, alternateSeed, contrastBets } from "./size-config.mjs";
 
 const [command, folder, ...args] = process.argv.slice(2);
 const kinds = ["Both", "AfterThreeBet", "AfterCall", "None"];
-const threeBets = [7.5, 9.5, 11.5];
+const threeBets = [contrastBets[0], (contrastBets[0]+contrastBets[1])/2, contrastBets[1]];
 const coldFour = 23.8;
 const coldKey = "Cold-" + coldFour;
 const config = await sizingConfig(command === "prepare" ? +(args[0] ?? 2) : 1);

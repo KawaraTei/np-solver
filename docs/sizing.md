@@ -170,6 +170,37 @@ foreach ($sample in "fine","fine-alt") {
 node tools/raises.mjs library library/raises.json @reports
 ```
 
+### 3席に同じ候補を与えた場合
+
+CO・HJ・UTGに対するBTN・SB・BBについて、全席に共通する3ベットの7.5、9.5、11.5、13.5bbと、4ベットの最低額、2倍、2.25倍、2.5倍に限り、選び直す。SB・BBだけに大きい候補があることによる影響を除ける。上の2標本の集計を作成した後に実行する。
+
+```powershell
+node tools/size-effects.mjs library/raises.json "$dir/size-effects.json"
+```
+
+同じ席で、7.5から11.5へ上げたときの行動前EVの変化を測る。`twice` はオープナーが2倍を返す場合、`preferred` は各3ベットに対して自身のEVが最大になる額を返す場合。端末では標本1と標本2の差をそれぞれ0.001bb単位、ファイルではbbで記録する。各席で1額ずつ選ぶ場合のほか、3席とも同じ3ベット額を使う制約での最大損失が最も小さい額も求める。4ベットは席ごとに選べる。席ごとの損失は、同じ配札・応答条件の中でその席が首位となる額とのEV差。共通額を採ったときの損失の大きさから、座席別に額を変える価値を確認できる。
+
+### 反復、手札分類、公開ボード分類を順に変える
+
+COへの7.5 → 15と11.5 → 23を3席で比較する。簡易と精細の2人の計算を再利用し、同じ配札の設定で中間の2段階を補う。まず7回の更新を8回に、プリフロップ750反復を1,500に、ポストフロップ180反復を300にする。次にフロップの手札分類を8から16群に、最後に公開ボードの分類を1から4群に変える。変更の順番に依存する差で、各要因が独立に効くとは限らない。
+
+```powershell
+$levels = @()
+foreach ($sample in "iterations","iterations-alt","private","private-alt") {
+    $name = "$dir/CO-$sample"
+    dotnet $solver sizes "$dir/$sample.json" library .local/cache "$dir/CO-control.json" $name
+    if ($LASTEXITCODE -ne 0) { throw $name }
+    node tools/sizes.mjs $name "--out=$name-results.json"
+    if ($LASTEXITCODE -ne 0) { throw $name }
+    $levels += "$name-results.json"
+}
+$levels += "$dir/CO-direct-screen-results.json","$dir/CO-direct-alternate-results.json"
+$levels += "$dir/CO-fine-results.json","$dir/CO-fine-alt-results.json"
+node tools/size-resolution.mjs "$dir/size-resolution.json" @levels
+```
+
+オープン表、配札、反復の設定と各額の収支を照合し、2標本とも4段階が揃ったときだけファイルを出力する。途中経過は出力先に `-` を指定して確認する。
+
 ## ポジション、コール、レーキの影響
 
 COが2.3bbでオープンした後の、応答者の判断1回あたりのEV差（bb）。3ベットを7.5bbから11.5bbへ変え、COの4ベットはどちらも2倍とした。正なら11.5bbの方がよい。フォールド、コール、オールインも含む。各セルは双方が戦略を選び直した2条件の差。

@@ -2,7 +2,7 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 import { seats } from "../viewer/strategy.js";
-import { sizingConfig, alternateSeed } from "./size-config.mjs";
+import { sizingConfig, alternateSeed, contrastBets } from "./size-config.mjs";
 
 const [folder, concurrency="3"] = process.argv.slice(2);
 if (!folder) throw Error("node tools/size-plans.mjs <folder> [workers]");
@@ -23,8 +23,17 @@ const save = (id, value) => writeFile(join(folder,id+".json"),JSON.stringify(val
 await save("screen",base);
 await save("alternate",{...base,chance:{...base.chance,seed:alternateSeed}});
 const fine = await sizingConfig(+concurrency,true);
-await save("fine",fine);
-await save("fine-alt",{...fine,chance:{...fine.chance,seed:alternateSeed}});
+const {publicFlops, ...noPublic} = fine.focus;
+const moreIterations = {...fine,chance:base.chance,focus:noPublic};
+const morePrivate = {...fine,focus:noPublic};
+for (const [id, cfg] of [["fine",fine],["iterations",moreIterations],["private",morePrivate]]) {
+  await save(id,cfg);
+  await save(id+"-alt",{...cfg,chance:{...cfg.chance,seed:alternateSeed}});
+}
+const control = {stack,opening:co.opening,searches:[
+  {defenders:grid.defenders,threeBets:contrastBets,fourFactors:[2]}]};
+await save("CO-control",control);
+await save("CO-control-field",{...control,field:true});
 const matched = {stack, opening:co.opening, searches:[{...grid,addMinimum:true},...coExamples]};
 await save("CO-fine",matched);
 // The first comparison reached the largest available 3-bet for both

@@ -1,11 +1,10 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import assert from "node:assert/strict";
-import { sizingConfig } from "./size-config.mjs";
+import { sizingConfig, contrastBets as threeBets } from "./size-config.mjs";
 
 const [action, root, out] = process.argv.slice(2);
 const defenders = ["BTN","SB","BB"];
-const threeBets = [7.5,11.5];
 const files = ["nl50","free"];
 if (!["prepare", "report"].includes(action) || !root)
   throw Error("node tools/size-controls.mjs <prepare|report> <folder> [output.json]");
