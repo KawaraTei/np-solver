@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { directId, groupKey, Library, responders } from "../viewer/strategy.js";
-import { checkGrid } from "./raise-grid.mjs";
+import { checkGrid, compareSamples } from "./raise-grid.mjs";
 
 const [library,out,...inputs] = process.argv.slice(2);
 if (!inputs.length) throw Error("node tools/raises.mjs <library> <output.json> <sizes-report.json> [...]");
@@ -53,7 +53,8 @@ for (const path of inputs) {
   const report = reports.get(opener);
   assert.deepEqual([open,source,digest],[report.open,report.source,report.digest]);
   const kind = c.field ? "field" : "direct";
-  assert(!report.models.some(m => m.kind === kind),"One grid per model for "+opener);
+  assert(!report.models.some(m => m.kind === kind && m.chance.seed === chance.seed),
+    "Duplicate sample for "+opener+" "+kind);
   const groups = {};
   for (const d of responders(opener)) {
     const rows = results.filter(g => g.defender === d && g.flat && !g.swapPosition);
@@ -70,10 +71,30 @@ for (const path of inputs) {
       "4B next",second.four,delta(best.openerEv-second.openerEv),"base",pair(fixed[baseline]),
       delta(best.defenderEv-fixed[baseline].defenderEv),"floor",fixed[robust].three);
   }
-  report.models.push({kind,chance,accuracy,groups});
+  report.models.push({kind,chance,accuracy,groups,...(c.field ? {samples:c.samples} : {})});
 }
 const rows = [...reports.values()];
 for (const r of rows) {
+  const samples = Map.groupBy(r.models,m => m.kind);
+  r.models = [];
+  for (const list of samples.values()) {
+    assert(list.length <= 2, "At most one paired sample");
+    const first = list.find(m => m.chance.seed === lib.data.chance.seed) ?? list[0];
+    r.models.push(first);
+    if (list.length === 1) continue;
+    const second = list.find(m => m !== first);
+    assert.equal(first.chance.seed,lib.data.chance.seed);
+    assert.deepEqual({...second.chance,seed:first.chance.seed},first.chance);
+    assert.deepEqual(second.accuracy,first.accuracy);
+    assert.equal(second.samples,first.samples);
+    for (const d of responders(r.opener)) {
+      const inspect = m => checkGrid(m.groups[d],r.open,r.standard[d]);
+      const pick = compareSamples(inspect(first),inspect(second));
+      console.log(r.opener,d,first.kind,"paired",pick.three,pick.four,"max gaps (mbb)",
+        (pick.defenderLoss*1000).toFixed(2),(pick.openerLoss*1000).toFixed(2));
+    }
+    first.alternate = {seed:second.chance.seed,groups:second.groups};
+  }
   r.models.sort((a,b) => (b.kind === "field") - (a.kind === "field"));
   if (r.models.length === 1) continue;
   const [field,direct] = r.models;

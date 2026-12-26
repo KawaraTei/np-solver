@@ -2,20 +2,20 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { sizingConfig } from "./size-config.mjs";
+import { sizingConfig, alternateSeed } from "./size-config.mjs";
 
 const [command, folder, ...args] = process.argv.slice(2);
 const kinds = ["Both", "AfterThreeBet", "AfterCall", "None"];
 const threeBets = [7.5, 9.5, 11.5];
 const coldFour = 23.8;
 const coldKey = "Cold-" + coldFour;
-const seeds = [1931, 2701];
+const config = await sizingConfig(command === "prepare" ? +(args[0] ?? 2) : 1);
+const seeds = [config.chance.seed, alternateSeed];
 const plan = {stack:100, opening:"CO.field", field:true,
   searches:[{defenders:["BTN"], threeBets, fourFactors:[2]}]};
 const save = (file, data) => writeFile(file, JSON.stringify(data, null, 2) + "\n");
 if (command === "prepare") {
   await mkdir(folder,{recursive:true});
-  const config = await sizingConfig(+(args[0] ?? 2));
   for (const seed of seeds)
     await save(join(folder,seed+".json"),{...config,chance:{...config.chance,seed}});
   for (const forceFolds of kinds)

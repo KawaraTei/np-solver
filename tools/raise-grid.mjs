@@ -18,6 +18,10 @@ export function checkGrid(fixed, open, standard) {
   for (const [i,p] of fixed.entries()) {
     const {three, four, initial, passed, reply, afterFour} = p;
     assert(three >= 2*open-1 && four + 1e-9 >= 2*three-open && four < 100);
+    if (i) {
+      const prev = fixed[i-1];
+      assert(three > prev.three || three === prev.three && four > prev.four,"Ascending sizing grid required");
+    }
     assert(!seen.has(three+"/"+four));
     seen.add(three+"/"+four);
     if (three === standard.three && four === standard.four) baseline = i;
@@ -35,4 +39,41 @@ export function checkGrid(fixed, open, standard) {
   for (const i of rank.picks)
     assert(fixed.filter(r => r.three === fixed[i].three).length >= 2, "One 4-bet size gives no comparison");
   return {fixed, baseline, ...rank};
+}
+
+// Compare size restrictions at the *same* decision. In each sample,
+// consider the opener's preferred reply and the least profitable reply
+// for the defender as distinct scenarios. Only compare EVs within a
+// scenario, without pooling the two seats' payoffs or the two samples.
+export function rankedSamples(primary, alternate) {
+  const grid = g => g.fixed.map(p => [p.three,p.four]);
+  assert.deepEqual(grid(primary),grid(alternate),"Matched 3-bet and 4-bet grids required");
+  const trials = [primary,alternate];
+  const preferred = trials.map(g => g.picks.map(i => g.fixed[i]));
+  const byThree = trials.map(g => Map.groupBy(g.fixed, p => p.three));
+  function byLoss(options) {
+    const maxima = options[0].values.map((_,i) => Math.max(...options.map(o => o.values[i])));
+    const score = options.map(({row,values}) => {
+      const losses = values.map((v,i) => maxima[i]-v);
+      return {row, losses, worst:Math.max(...losses), sum:losses.reduce((a,b) => a+b,0)};
+    });
+    // Ties in both criteria keep the smaller amount (ascending input).
+    return score.sort((a,b) => a.worst-b.worst || a.sum-b.sum);
+  }
+  const rows = preferred[0].map(({three},i) => {
+    const options = byThree.map(g => g.get(three));
+    const [four] = byLoss(options[0].map((p,j) =>
+      ({row:p.four, values:options.map(list => list[j].openerEv)})));
+    const values = preferred.flatMap((list,k) => [
+      list[i].defenderEv,Math.min(...options[k].map(p => p.defenderEv))
+    ]);
+    return {row:{three, four:four.row, openerLoss:four.worst},values};
+  });
+  return byLoss(rows).map(({row,worst,losses}) => ({...row,defenderLoss:worst,losses}));
+}
+
+export function compareSamples(primary, alternate) {
+  const [choice] = rankedSamples(primary,alternate);
+  const other = alternate.fixed[alternate.selected];
+  return {...choice,alternate:[other.three,other.four]};
 }

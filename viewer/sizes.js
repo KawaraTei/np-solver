@@ -14,7 +14,7 @@ export function sizePanel(opener, actor, name, hand, { el, button, selected }) {
   const box = el("div", "size-panel");
   let defender = actor === opener ? "BB" : actor;
   let individual = false;
-  let model = 0, amount = null;
+  let model = 0, sample = 0, amount = null;
   const note = text => el("p", "secondary", text);
   function tabs(title, rows, active, change) {
     const group = el("div", "segments");
@@ -99,10 +99,11 @@ export function sizePanel(opener, actor, name, hand, { el, button, selected }) {
     const { open, models } = data.raises;
     const { kind, groups, chance, accuracy } = models[model];
     const field = kind === "field";
-    const { fixed, selected:top, picks, robust, baseline } = groups[defender];
+    const group = groups[defender], paired = group.ranked?.[0];
+    const { fixed, selected:top, picks, robust, baseline } = sample && paired ? group.second : group;
     const best = fixed[top], base = fixed[baseline];
     const lines = picks.map(i => fixed[i]);
-    const active = lines.find(p => p.three === amount) ?? best;
+    const active = lines.find(p => p.three === (amount ?? paired?.three)) ?? best;
     const fours = fixed.filter(p => p.three === active.three);
     const pair = p => defender + " " + bb(p.three) + " → " + opener + " " + bb(p.four);
     const diff = (a,b) => a === b ? "—" : b-a < .00005 ? ">−0.0001" : "−"+(b-a).toFixed(4);
@@ -114,8 +115,28 @@ export function sizePanel(opener, actor, name, hand, { el, button, selected }) {
     if (models.length > 1) controls.push(tabs("参加する席",models.map(({kind},i) =>
       [i, kind === "field" ? "他の席を含む" : "2人のみ"]),model,i => { model = i; reset(); }));
     const headline = el("div","raise-choice");
-    headline.append(el("p","",opener + " " + bb(open) + " に対する候補 · " +
-        (field ? "他の席を含む" : "2人のみ")),el("strong","",pair(best)));
+    headline.append(el("p","",opener + " " + bb(open) + (paired ? " · 2標本での候補" : " に対する候補") +
+        " · " + (field ? "他の席を含む" : "2人のみ")),el("strong","",pair(paired ?? best)));
+    const individualResults = [];
+    if (paired) {
+      const method = el("details");
+      method.className = "size-method";
+      method.open = !!box.querySelector(".size-method[open]");
+      method.append(el("summary","","ほかの金額と選び方"),
+        table("2標本での最大差", ["3B","4B",defender+"の差",opener+"の差"],
+          [...group.ranked].sort((a,b) => a.three-b.three).map(p => ({base:p === paired,
+            values:[p.three,p.four,p.defenderLoss.toFixed(4),p.openerLoss.toFixed(4)]}))),
+        note("首位からの最大差と合計額をbbで表示。オープンレンジを固定し、配札の標本を替えて2回計算しました。"),
+        note("3ベットは、"+opener+"が自身のEVを最大にする4ベットを返す場合と、"+defender+
+          "のEVを最小にする額を返す場合を比較。2標本の計4条件で、各首位からの最大のEV差が最小の額を選びました。"),
+        note("4ベットはその3ベットに対し、2標本で"+opener+"の首位からの最大のEV差が最小の額です。"));
+      const bySample = el("div","size-title");
+      bySample.append(el("h3","","標本別の結果"),tabs("配札の標本",[[0,"標本1"],[1,"標本2"]],sample,
+        s => { sample = s; showRaises(data); }));
+      individualResults.push(note("首位からの最大差（bb）　3B "+paired.defenderLoss.toFixed(4)+
+        " / 4B "+paired.openerLoss.toFixed(4)),method,bySample,
+        el("p","sample-best","この標本の首位　"+pair(best)));
+    }
     function compare(list, pick, key, spread) {
       const runner = list.filter(p => p !== pick).sort((a,b) => b[key]-a[key])[0];
       const gap = pick[key] - runner[key];
@@ -139,13 +160,16 @@ export function sizePanel(opener, actor, name, hand, { el, button, selected }) {
         ev(p.defenderEv),diff(p.defenderEv,best.defenderEv)]})));
     grid.className = "three-options";
     const detail = el("section","four-replies");
-    detail.append(el("h3","",defender+" "+bb(active.three)+" に対する"+opener+"の応答"),
+    const caption = (paired ? "標本"+(sample+1)+" · " : "") + defender+" "+bb(active.three)+"への"+opener+"の応答";
+    detail.append(el("h3","",caption),
       table(opener+"の4ベット額",["4B","Fold","Call","4B率","All-in","EV差"],
         fours.map(p => ({base:p === active,values:[p.four,pct(p.reply[0]),pct(p.reply[1]),
           pct(p.reply[2]),pct(p.reply[3]),diff(p.openerEv,active.openerEv)]}))),
       note(compare(fours,active,"openerEv","openerSpread")),
       note("EV差は"+opener+"のオープン直後の最高EVが基準です。応答率は3ベットが"+opener+"に戻ったときの値です。"));
     const info = el("details");
+    info.className = "size-help";
+    info.open = !!box.querySelector(".size-help[open]");
     info.append(el("summary","","計算条件と差の読み方"),
       note(opener+"のオープンレンジは固定。3ベットごとに"+opener+"のEVが最大になる4ベットを選び、次に"+defender+"のEVで比べます。各額は別々に計算しました。"),
       note(field ? "他の席も順番に応答し、コール、スクイーズ、コールド4ベットが可能です。オープナーを含め3人参加すると新規参加を締め切ります。"
@@ -154,7 +178,7 @@ export function sizePanel(opener, actor, name, hand, { el, button, selected }) {
       note("4ベットごとの"+defender+"の最低EVを比べると、3ベットは"+bb(fixed[robust].three)+"が最高です。"),
       note("フロップ"+chance.flops+"群・ターン各"+chance.turns+"群。2人ポット"+(accuracy.headsUp ?? accuracy.postflop)
         +"反復、価格の更新"+accuracy.rounds+"回。候補外のサイズや分類の違いで順位は変わります。"));
-    box.replaceChildren(...controls,headline,note(compare(lines,best,"defenderEv","defenderSpread")),
+    box.replaceChildren(...controls,headline,...individualResults,note(compare(lines,best,"defenderEv","defenderSpread")),
       note("金額の組ごとに別々に計算。各3Bに対して"+opener+"のEVが最高の4Bを選び、"+defender+"の行動前EVを比べます。単位はbbです。"),
       grid,note("EV差は表内の最高値が基準です。3B額を押すと4Bの比較に移ります。3B・4B率はオールインを除きます。"),
       note("参考 · 両者を標準額（"+pair(base)+"）に固定した場合の"+defender+" EVは "+ev(base.defenderEv)+"bbです。"

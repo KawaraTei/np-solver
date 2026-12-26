@@ -1,9 +1,13 @@
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 
+// Compare independent chance samples while keeping the source opening locked.
+export const alternateSeed = 2701;
+
 export async function sizingConfig(workers=3, fine=false) {
   assert(Number.isInteger(workers) && workers >= 1 && workers <= 16);
   const cfg = JSON.parse(await readFile(new URL("../config/nl50.json", import.meta.url)));
+  assert.notEqual(cfg.chance.seed,alternateSeed);
   cfg.workers = workers;
   assert.equal(cfg.focus.stack,100);
   cfg.chance.flops = fine ? 16 : 8;

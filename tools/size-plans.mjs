@@ -2,7 +2,7 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 import { seats } from "../viewer/strategy.js";
-import { sizingConfig } from "./size-config.mjs";
+import { sizingConfig, alternateSeed } from "./size-config.mjs";
 
 const [folder, concurrency="3"] = process.argv.slice(2);
 if (!folder) throw Error("node tools/size-plans.mjs <folder> [workers]");
@@ -21,7 +21,9 @@ const examples = {
 await mkdir(folder,{recursive:true});
 const save = (id, value) => writeFile(join(folder,id+".json"),JSON.stringify(value,null,2)+"\n");
 await save("screen",base);
+await save("alternate",{...base,chance:{...base.chance,seed:alternateSeed}});
 await save("fine",await sizingConfig(+concurrency,true));
+await save("CO-fine",{stack, opening:co.opening, searches:[{...grid,addMinimum:true},...coExamples]});
 const wide = JSON.parse(await readFile(new URL("../config/size-co.json",import.meta.url)));
 assert.equal(wide.opening,co.opening);
 const [menu] = wide.searches;

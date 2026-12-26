@@ -554,6 +554,7 @@ button.study-row:hover {background:#27374d}
 
 #sizes {display:flex;align-items:center;width:100%;gap:8px;min-height:43px;color:var(--mint);font-size:.88rem;font-weight:600;border-top:1px solid var(--edge);margin:8px 0 -7px;text-align:left}
 #sizes svg:last-child {margin-left:auto;transform:rotate(-90deg);width:16px}
+dialog:has(.size-panel) {scroll-padding-top:66px}
 .size-title {display:flex;align-items:center;justify-content:space-between;gap:5px}
 .size-title h3 {font-size:1rem;font-weight:600}
 .size-panel > .size-title:not(:first-child) {margin-top:21px}
@@ -572,6 +573,9 @@ button.study-row:hover {background:#27374d}
 .raise-choice,.four-replies {margin-top:19px}
 .raise-choice p {font-size:.87rem;color:var(--soft)}
 .raise-choice strong {display:block;margin-top:4px;font-size:1.14rem;color:var(--mint)}
+.size-panel details + .size-title:not(:first-child) {margin-top:6px}
+.size-panel .size-method table {margin-top:0}
+.sample-best {margin-top:12px;font-size:.89rem;font-weight:600}
 .three-options td {padding-block:3px}
 .three-options .pick-three {border:1px solid #527086;border-radius:7px;min-width:48px;min-height:36px;color:var(--white);font-weight:600;background:#203044}
 .three-options .pick-three[aria-pressed=true] {background:var(--mint);border-color:var(--mint);color:#0d2627}

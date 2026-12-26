@@ -108,13 +108,15 @@ node tools/size-plans.mjs $dir 3
 $reports = @()
 foreach ($op in "CO","BTN","SB","HJ","UTG") {
     foreach ($model in "direct","field") {
-        $name = "$dir/$op-$model"
         if ($op -eq "SB" -and $model -eq "field") { continue }
-        dotnet $solver sizes "$dir/screen.json" library .local/cache "$name.json" $name
-        if ($LASTEXITCODE -ne 0) { throw $name }
-        node tools/sizes.mjs $name "--out=$name-results.json"
-        if ($LASTEXITCODE -ne 0) { throw $name }
-        $reports += "$name-results.json"
+        foreach ($sample in "screen","alternate") {
+            $name = "$dir/$op-$model-$sample"
+            dotnet $solver sizes "$dir/$sample.json" library .local/cache "$dir/$op-$model.json" $name
+            if ($LASTEXITCODE -ne 0) { throw $name }
+            node tools/sizes.mjs $name "--out=$name-results.json"
+            if ($LASTEXITCODE -ne 0) { throw $name }
+            $reports += "$name-results.json"
+        }
     }
 }
 node tools/raises.mjs library library/raises.json @reports
@@ -124,6 +126,23 @@ node tools/viewer.mjs check library
 オープナー単位で掲載できる。出力前に、元の解のダイジェスト、その席までのフォールドを追った標準額、各席の候補の有無、2条件の配札と候補額の一致を点検する。上段の3ベット額を押すと、その額を使った場合の4ベットの応答とEV差が下段に出る。標準額に両者を固定した場合のEVは、オープナーが選び直した4ベット額を返された場合を上回ることもある。
 
 他の席が先にコールや3ベットをした後は、対象の直接の額は使われない。初手を固定すると、先に参加した席の判断と対象席までのフォールドを、同じ実行内のほかの候補に使い回せる。外側・内側の各反復でフォールドの確率を記録し、SB・BBについては必ず同じ木で計算する。初手を解き直す通常計算には適用しない。1ワーカーでCOオープンに対するBB 7.5bbの短縮試験では、最初の条件150秒、4ベット額を替えた次の2条件は53秒・57秒。他の計算も同時実行中の測定。共有しない計算と一致し、途中保存は単独実行でも再開できる。
+
+### 2つの配札標本で1額ずつを選ぶ
+
+同じオープン表と同じ候補を使い、`screen` と `alternate` でポストフロップの配札および3人の勝率推定の乱数を変える。各候補で戦略を最初から計算する。ホールカードの重複と2人でのオールイン勝率は標本によらない。初手も解き直した場合の不確かさや、抽象化の誤差は含まない。
+
+1. 各標本で、オープナーのEVを最大にする4ベット額を返した場合と、3ベット側のEVを最小にする4ベット額を返した場合を別々に集計する。後者は厳しい応答を仮定した感度分析である。
+2. それぞれの条件で3ベット側の首位からのEV差を求める。2標本 × 2通りのうち最大の差がいちばん小さい3ベット額を採る。
+3. その3ベット額に対してオープナーのEVを比べる。2標本でそれぞれの首位からの最大差がいちばん小さい4ベット額を採る。どちらの選択も同点なら差の合計、さらに同点なら金額の小さい方を優先する。
+
+この2つの差は席も条件も違うため足せない。単独の標本で両者が順に金額を選ぶ場合は、ビュアーの「標本別の結果」で比較できる。金額の候補が少ないと特定の3ベット額だけ有利になり得る。表は設定間での感度を知るためのもので、2標本から統計的な信頼区間は計算していない。
+
+COのうち、共通の50組をより細かい分類で照合するには次を使う。2人だけの条件で、配札は最初の標本と同じ乱数から生成する。フロップの手札分類を8から16へ、公開分類を1から4へ増やし、反復も増やす。複数の設定が同時に違うため、結果の違いを一つの要因には帰せない。
+
+```powershell
+dotnet $solver sizes "$dir/fine.json" library .local/cache "$dir/CO-fine.json" "$dir/CO-fine"
+node tools/sizes.mjs "$dir/CO-fine" "--out=$dir/CO-fine-results.json"
+```
 
 ## ポジション、コール、レーキの影響
 
