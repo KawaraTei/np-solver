@@ -33,6 +33,7 @@
         <button id="river" aria-haspopup="dialog">リバー<span class="family-extra">解析</span></button>
       </div>
       <div class="tools">
+        <button id="guide" hidden aria-haspopup="dialog" aria-label="100bbのサイズ早見表">サイズ表</button>
         <button id="model" aria-label="計算条件と簡略化の内容"><span>簡略モデル</span><svg><use href="#i-info"/></svg></button>
         <button id="saved" aria-label="お気に入り一覧"><svg><use href="#i-star"/></svg><span>お気に入り</span></button>
       </div>
@@ -108,6 +109,7 @@
   </main>
   <dialog aria-labelledby="dialogTitle">
     <div class="dialog-head">
+      <button id="guideBack" class="text-button" hidden>‹ 早見表</button>
       <h2 id="dialogTitle"></h2>
       <button class="icon" id="close" aria-label="閉じる"><svg><use href="#i-close"/></svg></button>
     </div>

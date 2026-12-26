@@ -594,3 +594,37 @@ dialog:has(.size-panel) {scroll-padding-top:66px}
   .size-panel th,.size-panel table {font-size:.74rem}
   .size-panel .segments button {padding:0 4px}
 }
+#guide {color:var(--mint);white-space:nowrap}
+#guideBack {padding-right:10px;min-height:36px;font-size:1rem}
+#guideBack:not([hidden]) + h2 {margin-right:auto}
+.guide-row {display:grid;grid-template-columns:1.28fr 1fr 1fr;gap:5px;align-items:center;text-align:right;width:100%;padding:8px 4px;border-bottom:1px solid var(--edge);white-space:nowrap}
+.guide-row > :first-child {text-align:left}
+.guide-row small {display:block;font-size:.8rem;color:var(--muted);margin-top:4px}
+.guide-head {position:sticky;top:63px;background:#151f2e;color:var(--soft);font-size:.88rem;border-color:#46566d}
+.guide-head small {margin-top:0}
+button.guide-row {min-height:55px;font-size:.96rem}
+button.guide-row strong {color:var(--mint)}
+button.guide-row > :last-child {color:var(--soft)}
+button.guide-row:hover {background:#223044}
+@media(min-width:991px) and (max-width:1290px) {
+  .topbar:has(#guide:not([hidden])) {gap:10px}
+  .topbar:has(#guide:not([hidden])) .tools {gap:7px}
+  .topbar:has(#guide:not([hidden])) .family-extra {display:none}
+}
+@media(max-width:600px) {
+  .guide-head {top:57px}
+}
+@media(max-width:470px) {
+  .topbar:has(#guide:not([hidden])) #game span {display:none}
+  .guide-row {padding-inline:0;gap:2px}
+  button.guide-row {font-size:.86rem}
+  .guide-head {font-size:.82rem}
+  .guide-row small {font-size:.75rem}
+}
+@media(max-width:364px) {
+  .topbar:has(#guide:not([hidden])) #model span {display:none}
+}
+@media(max-width:360px) {
+  button.guide-row,.guide-head {font-size:.78rem}
+  .guide-row small {font-size:.72rem}
+}

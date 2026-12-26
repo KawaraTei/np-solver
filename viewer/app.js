@@ -4,7 +4,7 @@ import {
   groupKey, cutoff, reaches, threshold, minOwn, directId, comparisonSpots, profileFor, firstMix,
 } from "./strategy.js";
 import { defense, benchmark, compareToCall } from "./defense.js";
-import { sizePanel } from "./sizes.js";
+import { sizePanel, guidePanel } from "./sizes.js";
 
 const $ = q => document.querySelector(q);
 const main = $("main");
@@ -37,9 +37,10 @@ function icon(id) {
 }
 function selected(b, isOn) { b.setAttribute("aria-pressed", isOn); return b; }
 function showModal(name, ...elements) {
+  $("#guideBack").hidden = true;
   $("#dialogTitle").textContent = name;
   $("#dialogBody").replaceChildren(...elements);
-  dialog.showModal();
+  if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
 }
 function notify(text) {
@@ -509,6 +510,7 @@ function studyControls() {
 function controls() {
   const opening = tree.opener;
   const list = study;
+  $("#guide").hidden = !lib.data.sizeGuide;
   $("#stack span").textContent = list ? "局面一覧" : bb(tree.stack);
   $("#stack").querySelector("use").setAttribute("href", list ? "#i-bars" : "#i-stack");
   const available = lib.data.entries.filter(e => e.caller && e.stack === tree.stack &&
@@ -575,6 +577,24 @@ function controls() {
     "到達率" + cutoff(node) + "のため、頻度とEVは参考値です";
 }
 
+$("#guide").onclick = () => {
+  const controls = {el,button,selected};
+  const title = "サイズ早見表 · 100bb";
+  const panel = guidePanel(lib.data.sizeGuide,tree.opener,node.actor,controls,(row,trigger) => {
+    const offset = dialog.scrollTop;
+    const details = sizePanel(row.opener,row.defender,lib.data.hands[hand],hand,controls);
+    showModal(row.opener + " · 100bb",details);
+    const back = $("#guideBack");
+    back.hidden = false;
+    back.focus({preventScroll:true});
+    back.onclick = () => {
+      showModal(title,panel);
+      dialog.scrollTop = offset;
+      trigger.focus({preventScroll:true});
+    };
+  });
+  showModal(title,panel);
+};
 $("#river").onclick = async () => {
   const list = el("div", "option-list river-list");
   const manual = button("レンジと金額を自分で入力", () => location.href = "./river.html#manual", "text-button");

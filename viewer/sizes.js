@@ -1,4 +1,4 @@
-import { bb, ev, pct, readJson, responders } from "./strategy.js";
+import { bb, ev, pct, readJson, responders, seats } from "./strategy.js";
 
 const cache = new Map();
 function load(opener) {
@@ -10,13 +10,8 @@ function load(opener) {
   return cache.get(opener);
 }
 
-export function sizePanel(opener, actor, name, hand, { el, button, selected }) {
-  const box = el("div", "size-panel");
-  let defender = actor === opener ? "BB" : actor;
-  let individual = false;
-  let model = 0, sample = 0, amount = null;
-  const note = text => el("p", "secondary", text);
-  function tabs(title, rows, active, change) {
+function tabGroup(box, { el, button, selected }) {
+  return (title, rows, active, change) => {
     const group = el("div", "segments");
     group.setAttribute("role", "group");
     group.setAttribute("aria-label", title);
@@ -26,7 +21,61 @@ export function sizePanel(opener, actor, name, hand, { el, button, selected }) {
       box.querySelector('[aria-label="' + title + '"] [aria-pressed="true"]')?.focus({preventScroll:true});
     }), active === id));
     return group;
+  };
+}
+
+export function guidePanel(rows, opener, actor, controls, inspect) {
+  const { el, button } = controls;
+  const box = el("div","size-panel size-guide");
+  const select = tabGroup(box,controls);
+  const choices = key => seats.filter(s => rows.some(r => r[key] === s));
+  const current = {
+    opener:choices("opener").includes(opener) ? opener : choices("opener")[0],
+    defender:seats.indexOf(actor) > seats.indexOf(opener) && choices("defender").includes(actor)
+      ? actor : "BB"
+  };
+  let mode = actor === opener && current.opener === opener ? "opener" : "defender";
+  function draw() {
+    const visible = rows.filter(r => mode === "all" || r[mode] === current[mode]);
+    const filter = select("サイズ表の表示",[["defender","3ベット側"],["opener","オープン側"],["all","全局面"]],
+      mode, key => { mode = key; draw(); });
+    const tabs = mode === "all" ? [] : [select("自分の席",choices(mode).map(s => [s,s]),
+      current[mode],s => { current[mode] = s; draw(); })];
+    const table = el("div","guide-list");
+    const head = el("div","guide-row guide-head");
+    const stack = (top,lower) => {
+      const cell = el("span","",top);
+      cell.append(el("small","",lower));
+      return cell;
+    };
+    head.append(stack("オープン → 3B","席と初手額"),stack("計算候補","3B → 4B"),stack("レンジ表","3B → 4B"));
+    table.append(head);
+    for (const row of visible) {
+      const {opener,defender,open,kind,samples,pick,standard} = row;
+      const b = button(null,() => inspect(row,b),"guide-row");
+      const label = kind === "field" ? "他席あり" : kind === "fine" ? "2人精細" : "2人のみ";
+      b.append(stack(opener+" "+open+" → "+defender,label+" · "+samples+"標本"),
+        el("strong","",pick.join(" → ")),el("span","",standard.join(" → ")));
+      b.setAttribute("aria-label",opener+" "+bb(open)+"に対する"+defender+"の3ベット "+bb(pick[0])+
+        "、"+opener+"の4ベット "+bb(pick[1])+"。"+label+"・"+samples+"標本。レンジ表 "+standard.join("、")+"bb。EVを比較");
+      table.append(b);
+    }
+    box.replaceChildren(filter,...tabs,
+      el("p","secondary","間の席はフォールド。3ベット → オープンした席の4ベット。投入済みを含む合計額（bb）です。"),
+      table,el("p","secondary","レンジ表は標準額で計算しています。候補は比較した額と計算条件によって変わります。行を押すとEVを比較できます。"));
   }
+  draw();
+  return box;
+}
+
+export function sizePanel(opener, actor, name, hand, controls) {
+  const { el, button, selected } = controls;
+  const box = el("div", "size-panel");
+  const tabs = tabGroup(box,controls);
+  let defender = actor === opener ? "BB" : actor;
+  let individual = false;
+  let model = 0, sample = 0, amount = null;
+  const note = text => el("p", "secondary", text);
   function table(title, headings, rows) {
     const grid = el("table");
     grid.setAttribute("aria-label", title);

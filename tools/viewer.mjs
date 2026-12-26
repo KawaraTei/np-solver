@@ -9,7 +9,7 @@ import { strict as assert } from "node:assert";
 import { groupKey as key, comboCount, comparisonSpots, directId, firstMix, Library, profileFor } from "../viewer/strategy.js";
 import { responseToThreeBet, threeBetReplies } from "./fold-response.mjs";
 import { continuationReader } from "./continuation.mjs";
-import { sizeReports } from "./size-reports.mjs";
+import { sizeReports, sizeGuide } from "./size-reports.mjs";
 
 const ui = fileURLToPath(new URL("../viewer/", import.meta.url));
 const assets = ["index.html", "mark.svg", "app.js", "strategy.js", "defense.js", "sizes.js", "theme.css",
@@ -47,7 +47,7 @@ async function catalogBytes(catalog, sizes) {
   }
   const studies = Object.fromEntries([...sizes].map(([seat, report]) =>
     [seat, ["opens","raises"].filter(k => report[k])]));
-  return encode({ ...catalog, entries, comparison, studies });
+  return encode({ ...catalog, entries, comparison, studies, sizeGuide:sizeGuide(sizes) });
 }
 
 // Include the control mix only in the requested hand table. In particular it

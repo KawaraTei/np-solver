@@ -5,6 +5,24 @@ import { join } from "node:path";
 import { seats, groupKey, responders } from "../viewer/strategy.js";
 import { checkGrid, rankedSamples } from "./raise-grid.mjs";
 
+// Read from the same validated model, grid and rankings as the detail card.
+// Do not send the much larger EV tables for every seat on the first visit.
+export function sizeGuide(files) {
+  const rows = [];
+  for (const opener of seats.slice(0,-1)) {
+    const raises = files.get(opener)?.raises;
+    if (!raises) continue;
+    const {kind,groups} = raises.models[0];
+    for (const defender of responders(opener)) {
+      const g = groups[defender];
+      const pair = p => [p.three,p.four];
+      rows.push({opener,defender,open:raises.open,kind,samples:g.second ? 2 : 1,
+        standard:pair(g.fixed[g.baseline]),pick:pair(g.ranked?.[0] ?? g.fixed[g.selected])});
+    }
+  }
+  return rows.length ? rows : undefined;
+}
+
 // Keep the phone's initial catalogue small. Each optional report is keyed
 // to the model it actually used and loaded only when its opener is requested.
 export async function sizeReports(catalog, library, strict) {
