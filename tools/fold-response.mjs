@@ -30,6 +30,18 @@ function foldWeights(indices, frequencies) {
 // Thus it is defined even when the hand rarely takes that action.
 export function responseToThreeBet(names, tree, bb, detail = false) {
   if (bb.actor !== "BB" || bb.level !== 2) return;
+  return directResponse(names, tree, bb, detail);
+}
+
+// In the basic game, every intervening pass conditions only on the
+// opening hand, and a direct raise always takes us back to the opener.
+export function basicReach(names, tree, node) {
+  if (tree.nodes[0].id !== tree.opener || node.id !== tree.opener + "-" + node.actor)
+    throw Error("Expected a basic response to the open");
+  return directResponse(names, tree, node, false).reach;
+}
+
+function directResponse(names, tree, bb, detail) {
   const raise = bb.actions.find(a => a.move === "ThreeBet");
   if (!raise) return;
   const [open, ...folds] = previous(tree, bb.id);
