@@ -28,7 +28,7 @@ function foldWeights(indices, frequencies) {
 // Reconstruct the opener's fold probability against each BB holding from the
 // saved strategy. This uses the opponent ranges BEFORE applying BB's own action.
 // Thus it is defined even when the hand rarely takes that action.
-export function responseToThreeBet(names, tree, bb) {
+export function responseToThreeBet(names, tree, bb, detail = false) {
   if (bb.actor !== "BB" || bb.level !== 2) return;
   const raise = bb.actions.find(a => a.move === "ThreeBet");
   if (!raise) return;
@@ -49,19 +49,28 @@ export function responseToThreeBet(names, tree, bb) {
     return w;
   });
   const reach = [];
+  const branches = detail && reply.actions.map(action => ({ action, probability: [], opponent: [] }));
   const fold = names.map(name => {
     // Without a public board all suit permutations of one class are equivalent.
     const h = byClass.get(name)[0];
     let total = 0, folded = 0;
+    const range = detail && new Float64Array(names.length);
     for (const v of combos) {
       if (clashes(h, v) || !weights[v.id]) continue;
       let w = weights[v.id];
       for (const p of prior) if (p.conditional) w *= p.weight(v, h);
       total += w;
       folded += w * givesUp[indices[v.id]];
+      if (detail) range[indices[v.id]] += w;
+    }
+    if (detail) for (const branch of branches) {
+      const conditioned = range.map((p, i) => p * branch.action.mix[i]);
+      const weight = conditioned.reduce((s, v) => s + v, 0);
+      branch.probability.push(total ? weight / total : 0);
+      branch.opponent.push(conditioned);
     }
     reach.push(total / 1225);
     return total ? +Math.min(1, folded / total).toFixed(7) : null;
   });
-  return { fold, reach, reply };
+  return { fold, reach, reply, branches };
 }

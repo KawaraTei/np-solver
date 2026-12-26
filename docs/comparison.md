@@ -51,7 +51,16 @@
 python tools/measure_charts.py .local/charts .local/reference.json --name "資料名" --url "https://example.org/source"
 node tools/ranges.mjs library .local/reference.json --detail=BTN-BB --out=library/comparison.json
 node tools/viewer.mjs check library
-node tools/bb.mjs library 100 BTN.SB.BB.joint-o-f A5s Q2s 99 K8o T9o
+node tools/bb.mjs library 100 BTN.SB.BB.joint-o-f --split A5s Q2s 99 K8o T9o
 ```
 
 図の各マスで高さ60〜85%の範囲のRGB中央値を列ごとに取り、左右の罫線近くを除いて最大の色成分で分類する。54〜70%と74〜91%でも枠の除外幅を変えて測定した。上記17図では標準と別の読み取りの差は全変動距離で最大約0.8ポイント。これは読み取り位置に対する感度であり、元の戦略に対する誤差上限ではない。
+
+## BBの3ベットを分析する
+
+`tools/bb.mjs` の `--split` はBBの3ベットに対するオープナーの応答を分解する。`own range` はオープナー自身がその手をオープンする確率で重み付けし、`reached` は途中のフォールドとBBの3ベット率、手札の重複も含む。次の表の各列は「その手をBBが持っていたときの相手の応答率 / BBの3ベットEVへの寄与（bb）」。全て足すとフォールド基準の3ベットEVになる。
+
+- 相手がフォールドすればBBの判断時点にあったポットが利益。相手がレイズすれば、次のBBの判断の平均EVから、既に追加した3ベットの費用を引く。
+- `EV|called` は3ベットをコールされた場合の推定収支。他の応答の寄与を合計EVから引き、コール率で割って求める。丸めで誤差が増幅しやすいコール率0.5%未満は省略する。
+- `HU checkdown` は同じ条件で残った相手のレンジに対し、両者が最後までチェックしたと仮定する目安。2人以外のカードは未知として勝率表を使う。3人の木の途中で降りた人のカードがボードに与える効果はこの目安には入らない。差分にはバケットによる近似誤差も含まれる。
+- 相手の続行時に赤字になる手でも、3ベットの意図や価値は手札の形だけでは決められない。コールEV、フォールド率、リレイズ後の戦略も合わせて確認する。
