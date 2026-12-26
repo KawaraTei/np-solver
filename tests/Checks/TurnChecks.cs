@@ -147,7 +147,38 @@ internal static class TurnChecks
             Near(row.Replay.Betting.Sum(), row.Played - row.Checkdown, 1e-9, "Street betting increments");
             That(row.Replay.Responding.All(x => x >= -1e-9), "In-sample responses should never lose");
         }
-        Console.WriteLine("Hand recall: IP export, equity, singleton and frozen response replay OK.");
+        // The solver exports a value for every hand (also hands absent
+        // from its own range). Compare both seat orders and reuse the
+        // very same buffers for the next, different pair of ranges.
+        var grouped = Runouts.Load(path, eq, RangeGrouping.All);
+        var leaf = new CallPayoff(eq, rules, Seat.BTN, Seat.BB, .5, 3);
+        using var auditFile = new BinaryReader(File.OpenRead(path));
+        var audit = new HandRecall(auditFile, eq, null, null);
+        oop[b] = .35;
+        ip[Array.IndexOf(Names, "AA")] = .5;
+        for (int pass = 0; pass < 2; ++pass)
+        {
+            const double pot = 6.5;
+            Postflop.Reprice(grouped, eq, rules, pot, 97, oop, ip, leaf, 1, 9);
+            bool inPosition = pass == 0;
+            var other = inPosition ? oop : ip;
+            var result = audit.Evaluate(rules, pot, 97, inPosition ? ip : oop, other, inPosition, 9,
+                grouping: RangeGrouping.All);
+            for (int h = 0; h < Classes; ++h)
+            {
+                double value = 0, prob = 0;
+                for (int v = 0; v < Classes; ++v)
+                {
+                    int k = h * Classes + v;
+                    value += leaf.Matrix(inPosition)[k] * other[v];
+                    prob += eq.Given[k] * other[v];
+                }
+                Near(value / prob + (inPosition ? 3 : 2), result.Hands[h].Played, 1e-6,
+                    "Repriced call must match the fixed strategy for this hand");
+            }
+            (oop, ip) = (ip, oop);
+        }
+        Console.WriteLine("Hand recall: IP/OOP exports, equity, repricing and frozen response replay OK.");
     }
 
     private static void Discounting()

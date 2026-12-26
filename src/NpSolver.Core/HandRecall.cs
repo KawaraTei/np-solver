@@ -211,8 +211,9 @@ internal sealed partial class Postflop
         for (int h = 0; h < Classes; ++h)
         {
             one[h] = 1;
-            chance.Recondition(data, eq, seat == 0 ? one : opponent, seat == 0 ? opponent : one, thirdFold, seat);
-            evaluation?.chance.Recondition(data, eq, seat == 0 ? one : opponent, seat == 0 ? opponent : one, thirdFold, seat);
+            var buckets = chance.Buckets;
+            chance.Recondition(data, eq, seat == 0 ? one : opponent, seat == 0 ? opponent : one, thirdFold, buckets, seat);
+            evaluation?.chance.Recondition(data, eq, seat == 0 ? one : opponent, seat == 0 ? opponent : one, thirdFold, buckets, seat);
             hands[h] = Replay(hero[h] * chance.Deals / total, h);
             one[h] = 0;
         }

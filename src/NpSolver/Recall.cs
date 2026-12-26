@@ -26,16 +26,18 @@ internal static partial class Batch
             chance.Turns ?? 1, chance.PublicFlops ?? 1, chance.StrengthDraws ?? 1, chance.RiverSignal ?? RiverSignal.None);
         string file = normal;
         string? holdout = null;
-        var grouping = RangeGrouping.Table;
+        RangeGrouping? requested = null;
         var hands = new List<int>();
         foreach (var arg in args)
         {
             if (arg.StartsWith("--table=", StringComparison.Ordinal)) file = arg[8..];
             else if (arg.StartsWith("--replay=", StringComparison.Ordinal)) holdout = arg[9..];
-            else if (arg is "--range-river" or "--range-all")
+            else if (arg is "--range-table" or "--range-river" or "--range-all")
             {
-                if (grouping != RangeGrouping.Table) throw new ArgumentException("Choose one grouping.");
-                grouping = arg == "--range-river" ? RangeGrouping.River : RangeGrouping.All;
+                if (requested.HasValue) throw new ArgumentException("Choose one grouping.");
+                requested = arg switch {
+                    "--range-all" => RangeGrouping.All, "--range-river" => RangeGrouping.River, _ => RangeGrouping.Table
+                };
             }
             else if (arg.StartsWith("--steps=", StringComparison.Ordinal)) steps = int.Parse(arg[8..]);
             else if (Array.IndexOf(Names, arg) is int h and >= 0) hands.Add(h);
@@ -45,6 +47,7 @@ internal static partial class Batch
             throw new ArgumentException("Specify a cache name and 1–10,000 steps.");
         if (hands.Count == 0) hands.AddRange(Enumerable.Range(0, Classes));
 
+        var grouping = requested ?? chance.RangeGrouping ?? RangeGrouping.Table;
         var eq = new Equity();
         var rules = new Rules(stack, index.Rake, index.Cap);
         var nodes = tree.Nodes.ToDictionary(n => n.Id);
@@ -100,7 +103,8 @@ internal static partial class Batch
         if (audit.CacheName != file || audit.HoldoutName != holdout)
             throw new InvalidDataException("Table name and header disagree.");
         if (holdout != null) log($"Replay without adapting strategies on {holdout}");
-        if (grouping != RangeGrouping.Table) log($"Range-based classification: {grouping} (training deals only).");
+        if (requested.HasValue || grouping != RangeGrouping.Table)
+            log($"Range-based classification: {grouping} (training deals only).");
         var reached = audit.OpponentMass(opening);
         var called = audit.OpponentMass(continued);
 

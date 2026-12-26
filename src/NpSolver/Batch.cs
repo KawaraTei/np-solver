@@ -9,13 +9,14 @@ internal sealed record Chance(int Flops, int Samples, int Seed,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Turns = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PublicFlops = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? StrengthDraws = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RiverSignal? RiverSignal = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RiverSignal? RiverSignal = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RangeGrouping? RangeGrouping = null);
 internal sealed record Line(Seat Opener, Seat Caller,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool SolveOpen = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Stack = null);
 internal sealed record FieldSettings(int Stack, Seat[] Openers);
 internal sealed record Focus(int Stack, int Turns, int Postflop, int? PublicFlops = null, int? StrengthDraws = null,
-    RiverSignal? RiverSignal = null);
+    RiverSignal? RiverSignal = null, RangeGrouping? RangeGrouping = null);
 internal sealed record ActiveProfile(int Stack, Chance Chance, Accuracy Accuracy, MultiAccuracy? ThreeWayAccuracy);
 internal sealed record ThreeSettings(Line[] Lines, double Squeeze, int Samples, MultiAccuracy Accuracy,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FieldSettings? Field = null,
@@ -32,7 +33,8 @@ internal sealed record Settings(string Name, int[] Stacks, Seat[] Seats, double 
     public Settings ForStack(int stack) => Focus is { } f && f.Stack == stack ? this with
     {
         Chance = Chance with { Turns = f.Turns, PublicFlops = f.PublicFlops ?? Chance.PublicFlops,
-            StrengthDraws = f.StrengthDraws ?? Chance.StrengthDraws, RiverSignal = f.RiverSignal ?? Chance.RiverSignal },
+            StrengthDraws = f.StrengthDraws ?? Chance.StrengthDraws, RiverSignal = f.RiverSignal ?? Chance.RiverSignal,
+            RangeGrouping = f.RangeGrouping ?? Chance.RangeGrouping },
         Accuracy = Accuracy with { Postflop = f.Postflop },
         ThreeWay = ThreeWay == null ? null : ThreeWay with { Accuracy = ThreeWay.Accuracy with { HeadsUp = f.Postflop } },
         Focus = null
@@ -93,6 +95,8 @@ internal sealed record Settings(string Name, int[] Stacks, Seat[] Seats, double 
             throw new ArgumentException($"Use 1–{Runouts.MaxDraws} strength draws.");
         if (Chance.RiverSignal is { } signal && !Enum.IsDefined(signal))
             throw new ArgumentException("Choose a supported public river observation.");
+        if (Chance.RangeGrouping is { } grouping && !Enum.IsDefined(grouping))
+            throw new ArgumentException("Choose Table, River or All for rangeGrouping.");
         if (Workers is < 1 or > 16 || Chance.Flops is < 4 or > 20 || Chance.Samples is < 1 or > 64)
             throw new ArgumentException("Use 1–16 workers, 4–20 flop groups, and 1–64 samples.");
         if (Focus is { } f)
@@ -197,7 +201,7 @@ internal static partial class Batch
         var c = cfg.Chance;
         var path = EnsureRunouts(cfg, cacheDir, eq, log, cancel);
         log($"Loading {Path.GetFileName(path)}");
-        var table = Runouts.Load(path, eq);
+        var table = Runouts.Load(path, eq, c.RangeGrouping ?? RangeGrouping.Table);
         if (table.Flops != c.Flops || table.Samples != c.Samples || table.Seed != c.Seed ||
             table.Turns != (c.Turns ?? 1) || table.PublicFlops != (c.PublicFlops ?? 1) ||
             table.StrengthDraws != (c.StrengthDraws ?? 1) || table.Signal != (c.RiverSignal ?? RiverSignal.None))

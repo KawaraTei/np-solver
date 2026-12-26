@@ -63,15 +63,17 @@ internal sealed partial class Postflop
     internal static double Reprice(Runouts data, Equity eq, Rules rules, double pot, double stack,
         double[] oop, double[] ip, CallPayoff leaf, double blend, int steps, double[]? thirdFold = null)
     {
+        var buckets = data.Grouping == RangeGrouping.Table ? null :
+            new RangeBuckets(data, eq, oop, ip, thirdFold, null, default, data.Grouping);
         if (data.Buffers.TryPop(out var slot))
         {
-            slot.Chance.Recondition(data, eq, oop, ip, thirdFold);
+            slot.Chance.Recondition(data, eq, oop, ip, thirdFold, buckets);
             slot.Values.Clear();
         }
-        else slot = (new Joint(data, eq, oop, ip, thirdFold), new ReturnTable(data.Cells));
+        else slot = (new Joint(data, eq, oop, ip, thirdFold, buckets: buckets), new ReturnTable(data.Cells));
         var game = new Postflop(slot.Chance, rules, pot, stack);
         double gain = game.Solve(steps, slot.Values).Gain;
-        slot.Values.Apply(data, leaf, eq, blend);
+        slot.Values.Apply(data, leaf, eq, blend, buckets);
         data.Buffers.Push(slot);
         return gain;
     }

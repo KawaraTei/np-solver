@@ -33,14 +33,13 @@ internal sealed class Joint
     public readonly int States;
     public double Deals { get; private set; }
     private readonly Runouts.Indexed? indexed;
-    private readonly RangeBuckets? buckets;
-    internal RangeBuckets? Buckets => buckets;
+    internal RangeBuckets? Buckets { get; private set; }
 
     public Joint(Runouts runouts, Equity eq, double[] oop, double[] ip, double[]? thirdFold = null,
         Runouts.Indexed? indexed = null, RangeBuckets? buckets = null)
     {
         this.indexed = indexed;
-        this.buckets = buckets;
+        Buckets = buckets;
         int groups = runouts.PublicFlops, width = runouts.States;
         Flops = runouts.Flops * groups;
         States = width * groups * runouts.RiverBlocks;
@@ -52,8 +51,9 @@ internal sealed class Joint
     }
 
     internal void Recondition(Runouts runouts, Equity eq, double[] oop, double[] ip, double[]? thirdFold,
-        int refinedSeat = -1)
+        RangeBuckets? buckets, int refinedSeat = -1)
     {
+        Buckets = buckets;
         // The transpose and the reverse river matrices are fully assigned.
         // Clear just the accumulators before adding the next ranges.
         foreach (var street in Streets)
@@ -71,6 +71,7 @@ internal sealed class Joint
         int refinedSeat = -1)
     {
         int groups = runouts.PublicFlops, width = runouts.States;
+        var buckets = Buckets;
         var mass = River.Mass[0];
         var win = River.Win[0];
         double total = 0;
@@ -148,9 +149,11 @@ internal sealed class ReturnTable(int cells)
         Array.Clear(Visits);
     }
 
-    public void Apply(Runouts data, CallPayoff leaf, Equity eq, double blend)
+    public void Apply(Runouts data, CallPayoff leaf, Equity eq, double blend, RangeBuckets? buckets = null)
     {
-        if (Vector256.IsHardwareAccelerated)
+        // With range-dependent ranks, the reverse game uses a different
+        // mapping. Its prices cannot be packed using just the transpose.
+        if (buckets == null && Vector256.IsHardwareAccelerated)
         {
             ApplyBothOrders(data, leaf, eq, blend);
             return;
@@ -162,6 +165,8 @@ internal sealed class ReturnTable(int cells)
             foreach (var p in data.Distributions[h * Classes + v])
             {
                 int i = p.Index, j = data.Transpose[i];
+                if (buckets != null)
+                    (i, j) = (buckets.Remap(h, v, i, j), buckets.Remap(v, h, j, i));
                 double w = p.Win, l = p.Loss, m = w + l;
                 x += m * Oop[i] + w * Pot[i];
                 y += m * Ip[i] + l * Pot[i];

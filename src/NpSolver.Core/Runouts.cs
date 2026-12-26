@@ -32,6 +32,8 @@ public sealed class Runouts
     public int Turns { get; }
     public int StrengthDraws { get; }
     public RiverSignal Signal { get; }
+    // Reclassification is a solve option, independent of the sampled cards.
+    internal RangeGrouping Grouping { get; private set; }
     public int RiverBlocks => Signal == RiverSignal.None ? 1 : 2;
     // Players observe the same public class. Distributions store only the
     // diagonal blocks of the hypothetical (public x private)^2 matrix.
@@ -274,10 +276,13 @@ public sealed class Runouts
         finally { File.Delete(tmp); }
     }
 
-    public static Runouts Load(string path, Equity eq)
+    public static Runouts Load(string path, Equity eq, RangeGrouping grouping = RangeGrouping.Table)
     {
+        if (!Enum.IsDefined(grouping)) throw new ArgumentOutOfRangeException(nameof(grouping));
         using var reader = new BinaryReader(File.OpenRead(path));
-        return Read(reader, eq, null);
+        var data = Read(reader, eq, null);
+        data.Grouping = grouping;
+        return data;
     }
 
     // A diagnostic can replay a complete table with only a single pair
