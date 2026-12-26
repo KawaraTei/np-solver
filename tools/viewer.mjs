@@ -14,22 +14,62 @@ const [cmd, folder = "library", arg] = process.argv.slice(2);
 const data = resolve(folder, "data");
 const group = "(?:UTG|HJ|CO|BTN|SB)(?:\\.(?:HJ|CO|BTN|SB)\\.BB)?";
 const namePattern = new RegExp("^\\d+-" + group + "-[a-f0-9]{16}\\.json$");
-const summaryPattern = new RegExp("^data/(" + group + ")-summary\\.json$");
+const packPattern = new RegExp("^(" + group + ")(?:-summary|(?:-(?:HJ|CO|BTN|SB|BB|[cfrjl]))*-hands)\\.json$");
 const key = e => e.caller ? [e.opener, e.caller, "BB"].join(".") : e.opener;
+const encode = value => Buffer.from(JSON.stringify(value));
 
-// The overview is derived from the same checked files as the detail views. Reading
-// the depth chart or validating a jump needs only one small file per opening seat.
-async function summary(catalog, seat) {
-  const rows = [];
-  for (const entry of catalog.entries.filter(e => key(e) === seat)) {
-    assert(namePattern.test(entry.file));
-    const tree = JSON.parse(await readFile(join(data, entry.file)));
-    const nodes = tree.nodes.map(({ id, probability, actions }) => ({
-      id, probability, actions: actions.map(({ move, to, frequency }) => ({ move, to, frequency }))
-    }));
-    rows.push({ stack: entry.stack, nodes });
+function catalogBytes(catalog) {
+  const entries = catalog.entries.map(({stack, opener, caller, decisions}) => ({stack, opener, caller, decisions}));
+  return encode({ ...catalog, entries });
+}
+
+// Transpose stack-major files into one navigation summary per line and one
+// hand table per decision. Comparing 15 depths never fetches 15 whole trees.
+function bundle(trees) {
+  const details = new Map();
+  const rows = trees.map(t => {
+    const nodes = t.nodes.map(({ own, actions, ...n }) => {
+      const file = n.id + "-hands.json";
+      assert(packPattern.test(file));
+      if (!details.has(file)) details.set(file, []);
+      const hands = actions.map(({ move, mix, ev }) => ({ move, mix, ev }));
+      details.get(file).push({ stack: t.stack, own, actions: hands });
+      return { ...n, actions: actions.map(({ mix, ev, ...a }) => a) };
+    });
+    return { stack: t.stack, opener: t.opener, history: [t.history.at(-1)], nodes };
+  });
+  const files = new Map();
+  files.set(trees[0].nodes[0].id + "-summary.json", encode(rows));
+  for (const [file, hands] of details) files.set(file, encode(hands));
+  return files;
+}
+
+async function checkedTree(e) {
+  assert(namePattern.test(e.file));
+  const buf = await readFile(join(data, e.file));
+  assert.equal(createHash("sha256").update(buf).digest("hex"), e.digest, e.file);
+  return { tree: JSON.parse(buf), size: buf.length };
+}
+
+// Cache only projections of verified local files. A new completed solve
+// replaces the affected group without restarting the loopback server.
+const cache = new Map();
+async function servePack(name) {
+  const seat = packPattern.exec(name)?.[1];
+  if (!seat && name !== "index.json") throw new Error();
+  const catalog = JSON.parse(await readFile(join(data, "index.json")));
+  if (name === "index.json") return catalogBytes(catalog);
+  const entries = catalog.entries.filter(e => key(e) === seat);
+  if (!entries.length) throw new Error();
+  const revision = entries.map(e => e.digest).join("-");
+  if (cache.get(seat)?.revision !== revision) {
+    const files = Promise.all(entries.map(checkedTree)).then(rows => bundle(rows.map(r => r.tree)));
+    cache.set(seat, { revision, files });
+    files.catch(() => { if (cache.get(seat)?.files === files) cache.delete(seat); });
   }
-  return Buffer.from(JSON.stringify(rows));
+  const buf = (await cache.get(seat).files).get(name);
+  if (!buf) throw new Error();
+  return buf;
 }
 
 async function inspect(writeTo) {
@@ -40,23 +80,18 @@ async function inspect(writeTo) {
   const liveFiles = new Set(catalog.entries.map(e => e.file));
   assert.equal(liveFiles.size, catalog.entries.length);
   assert(liveFiles.size > 0);
-  const seats = new Set(catalog.entries.map(key));
+  const trees = new Map();
   const groups = new Map(catalog.entries.map(e => [e.stack + "/" + key(e), e]));
   assert.equal(groups.size, liveFiles.size);
-  const allowance = new Set([...liveFiles, "index.json", ...[...seats].map(s => s + "-summary.json")]);
+  const allowance = new Set(["index.json"]);
   if (writeTo) {
     await mkdir(join(writeTo, "data"), { recursive: true });
     for (const item of await readdir(writeTo))
       assert(item === "data" || assets.includes(item), "Use a dedicated export directory");
-    for (const item of await readdir(join(writeTo, "data")))
-      assert(allowance.has(item), "Stale data present. Export into a new directory.");
   }
   let count = 0, bytes = index.length, maxGain = 0, maxDelta = 0, maxPost = 0;
   for (const e of catalog.entries) {
-    assert(namePattern.test(e.file));
-    const buf = await readFile(join(data, e.file));
-    assert.equal(createHash("sha256").update(buf).digest("hex"), e.digest, e.file);
-    const tree = JSON.parse(buf);
+    const { tree, size } = await checkedTree(e);
     assert.equal(e.file, e.stack + "-" + key(e) + "-" + tree.id + ".json");
     assert.equal(tree.stack, e.stack);
     assert.equal(tree.opener, e.opener);
@@ -99,17 +134,25 @@ async function inspect(writeTo) {
         assert(Math.abs(n.actions.reduce((s, a) => s + a.mix[h], 0) - 1) <= .000021, msg);
       count++;
     }
-    bytes += buf.length;
-    if (writeTo) await writeFile(join(writeTo, "data", e.file), buf);
+    bytes += size;
+    if (writeTo) {
+      if (!trees.has(key(e))) trees.set(key(e), []);
+      trees.get(key(e)).push(tree);
+      allowance.add(key(e) + "-summary.json");
+      for (const id of ids) allowance.add(id + "-hands.json");
+    }
   }
   if (writeTo) {
-    for (const seat of seats) {
-      const name = seat + "-summary.json";
-      assert(summaryPattern.test("data/" + name));
-      await writeFile(join(writeTo, "data", name), await summary(catalog, seat));
+    for (const item of await readdir(join(writeTo, "data")))
+      assert(allowance.has(item), "Stale data present. Export into a new directory.");
+    for (const groupTrees of trees.values()) {
+      for (const [name, contents] of bundle(groupTrees)) {
+        assert(packPattern.test(name) && allowance.has(name));
+        await writeFile(join(writeTo, "data", name), contents);
+      }
     }
     for (const name of assets) await writeFile(join(writeTo, name), await readFile(join(ui, name)));
-    await writeFile(join(writeTo, "data", "index.json"), index);
+    await writeFile(join(writeTo, "data", "index.json"), catalogBytes(catalog));
   }
   console.log({ depths: new Set(catalog.entries.map(e => e.stack)).size, files: liveFiles.size,
     decisions: count, bytes, maxGain, maxDelta, maxPost });
@@ -120,11 +163,10 @@ if (cmd === "serve") {
   createServer(async (req, res) => {
     try {
       const file = new URL(req.url, "http://localhost").pathname.slice(1) || "index.html";
-      const path = assets.includes(file) ? join(ui, file) :
-        file.startsWith("data/") && (file === "data/index.json" || namePattern.test(file.slice(5))) ? join(data, file.slice(5)) : null;
-      const seat = summaryPattern.exec(file)?.[1];
-      if ((!path && !seat) || !["GET", "HEAD"].includes(req.method)) throw new Error();
-      const buf = seat ? await summary(JSON.parse(await readFile(join(data, "index.json"))), seat) : await readFile(path);
+      if (!["GET", "HEAD"].includes(req.method)) throw new Error();
+      const buf = file.startsWith("data/") ? await servePack(file.slice(5)) :
+        assets.includes(file) ? await readFile(join(ui, file)) : null;
+      if (!buf) throw new Error();
       res.writeHead(200, { "Content-Type": types[extname(file)] + "; charset=utf-8",
         "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" });
       res.end(req.method === "HEAD" ? null : buf);

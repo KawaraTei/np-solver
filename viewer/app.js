@@ -65,7 +65,7 @@ function hash() {
 function syncUrl(replace = true) {
   const route = hash();
   if (location.hash !== route) history[replace ? "replaceState" : "pushState"](null, "", route);
-  document.title = describe(tree, node) + " · " + bb(tree.stack) + "｜NP Solver";
+  document.title = (tree.caller ? "3人" : "基本") + " · " + describe(tree, node) + " · " + bb(tree.stack) + "｜NP Solver";
   refreshStar();
 }
 async function go(stack, id, options = {}) {
@@ -74,7 +74,7 @@ async function go(stack, id, options = {}) {
   const opener = id.split("-")[0];
   main.setAttribute("aria-busy", "true");
   try {
-    const loaded = await lib.get(stack, opener);
+    const loaded = await lib.get(stack, opener, id);
     if (token !== request) return;
     const target = loaded.nodes.find(n => n.id === id);
     if (!target) {
@@ -512,7 +512,8 @@ $("#saved").onclick = () => {
       if (location.hash === row.url) restore();
       else location.hash = row.url;
     });
-    b.append(el("strong", "", row.info), el("span", "secondary", row.name));
+    const category = row.url.split("/")[1]?.includes(".") ? "3人" : "基本";
+    b.append(el("strong", "", category + " · " + row.info), el("span", "secondary", row.name));
     list.append(b);
   }
   if (!list.childElementCount) list.append(el("p", "", "局面名の横の星を押すと、このブラウザに保存できます。"));
@@ -580,17 +581,8 @@ $("#model").onclick = () => {
 $("#allDepths").onclick = () => { chartHand = false; loadChart(); };
 $("#oneDepth").onclick = () => { chartHand = true; loadChart(); };
 
-async function detailsFor(seat) {
-  const group = new Map();
-  const queue = lib.depths.filter(d => lib.has(d, seat));
-  async function worker() {
-    while (queue.length) {
-      const d = queue.shift();
-      group.set(d, await lib.get(d, seat));
-    }
-  }
-  await Promise.all([worker(), worker(), worker()]);
-  return group;
+function detailsFor(seat) {
+  return lib.details(seat, node.id);
 }
 
 async function loadChart() {

@@ -117,24 +117,47 @@ export class Library {
     }
     return this.overviews.get(seat);
   }
-  async get(stack, opener) {
-    const entry = this.entries.get(stack + "/" + opener);
-    if (!entry) throw new Error("Missing scenario");
-    if (!this.cache.has(entry.file)) {
-      const promise = readJson("./data/" + entry.file).then(tree => {
-        if (tree.stack !== stack || tree.opener !== entry.opener || tree.nodes[0].id !== opener ||
-            tree.nodes.length !== entry.decisions)
-          throw new Error("Mismatched scenario");
-        tree.key = opener;
-        tree.caller = entry.caller;
-        return tree;
-      }).catch(err => {
-        this.cache.delete(entry.file);
-        throw err;
-      });
-      this.cache.set(entry.file, promise);
+  async details(key, id) {
+    const headers = await this.overview(key);
+    if (!this.cache.has(id)) {
+      // Only IDs supplied by the catalogue's navigation tree become file names.
+      if (![...headers.values()].some(t => t.nodes.some(n => n.id === id))) throw new Error("Unknown decision");
+      const promise = readJson("./data/" + id + "-hands.json").then(rows => {
+        const group = new Map();
+        for (const row of rows) {
+          const t = headers.get(row.stack);
+          const entry = this.entries.get(row.stack + "/" + key);
+          if (!t || !entry) continue;
+          const index = t.nodes.findIndex(n => n.id === id);
+          const n = t.nodes[index];
+          if (t.opener !== entry.opener || t.nodes[0].id !== key || t.nodes.length !== entry.decisions ||
+              !n || row.own.length !== 169 || n.actions.length !== row.actions.length)
+            throw new Error("Mismatched scenario");
+          const nodes = t.nodes.slice();
+          const actions = n.actions.map((a, i) => {
+            const values = row.actions[i];
+            if (a.move !== values.move || values.ev.length !== 169 || values.mix.length !== 169)
+              throw new Error("Mismatched action");
+            return { ...a, ...values };
+          });
+          nodes[index] = { ...n, own: row.own, actions };
+          group.set(t.stack, { ...t, key, caller: entry.caller, nodes });
+        }
+        return group;
+      }).catch(err => { this.cache.delete(id); throw err; });
+      // One item is a decision across all stack depths; bound memory on phones.
+      if (this.cache.size >= 32) this.cache.delete(this.cache.keys().next().value);
+      this.cache.set(id, promise);
     }
-    return this.cache.get(entry.file);
+    return this.cache.get(id);
+  }
+  async get(stack, key, id) {
+    if (!this.has(stack, key)) throw new Error("Missing scenario");
+    const t = (await this.overview(key)).get(stack);
+    const target = t.nodes.some(n => n.id === id) ? id : key;
+    const tree = (await this.details(key, target)).get(stack);
+    if (!tree) throw new Error("Incomplete scenario");
+    return tree;
   }
 }
 export async function readJson(path) {
