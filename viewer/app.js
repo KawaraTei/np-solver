@@ -1,7 +1,7 @@
 import {
   Library, readJson, seats, steps, moves, pct, ev, bb, label, color, sortActions, active, comboCount,
   expected, responders, gradient, stage, previous, title, describe, jamName, actionLine, rare, actionOrder,
-  groupKey, cutoff, reaches, threshold,
+  groupKey, cutoff, reaches, threshold, minOwn,
 } from "./strategy.js";
 
 const $ = q => document.querySelector(q);
@@ -267,8 +267,11 @@ function controls() {
   }
   if (tree.caller) story.append(el("span", "arrival", "到達率 " + reaches(node)));
   story.append(el("span", "small-pot", "ポット " + bb(node.pot)));
-  $("#message").hidden = !rare(node);
-  $("#message").textContent = "到達率" + cutoff(node) + "のため、頻度とEVは参考値です";
+  const empty = !node.own.some(x => x >= minOwn);
+  const message = $("#message");
+  message.hidden = !rare(node) && !empty;
+  message.textContent = empty ? node.actor + "の全ハンドで残存率が" + pct(minOwn) + "未満のため、全体の頻度のみ表示します" :
+    "到達率" + cutoff(node) + "のため、頻度とEVは参考値です";
 }
 
 $("#river").onclick = async () => {
@@ -574,6 +577,7 @@ $("#model").onclick = () => {
   function section(name, text) {
     details.append(el("h3", "", name), el("p", "", text));
   }
+  const evNote = "選択後も自分と相手は計算時の平均戦略を使います。ほぼ選ばないアクションのEVは、その後の打ち方により大きく変わります。";
   section(m.name + " · 6-max · " + bb(tree.stack), "ブラインドは0.5 / 1bb、アンティなし。フロップを見た場合のレーキは" +
     +(m.rake * 100).toFixed(2) + "%、上限は" + bb(m.cap) + "です。");
   section("ベットサイズ", "オープンは" + s.opens.map((size, i) => seats[i] + " " + bb(size)).join("、") + "。3ベットはIPで" +
@@ -587,7 +591,7 @@ $("#model").onclick = () => {
     section("配札と勝率", "3人の6枚は重複しないように配り、途中で降りた人の手札も考慮します。配れる手札の組み合わせごとに" +
       cfg.samples.toLocaleString("ja") + "回ボードを抽選し、同着時はポットを等分します。");
     section("コール後の近似", "フロップとリバーでポットの50%、80%をベットできます。2人なら各ラウンドで1回までレイズできます。3人でフロップを見た場合、ベットに対してはコールかフォールドです。ターン単独の判断は省略します。");
-    section("頻度とEV", "全体はこの局面に来たレンジでの頻度、残存率はその手札で自分がここまでの行動を取る確率です。残存率0.5%未満をレンジ外とします。EVはここで降りたときとの差です。コールの金額は追加分です。");
+    section("頻度とEV", "全体はこの局面に来たレンジでの頻度、残存率はその手札で自分がここまでの行動を取る確率です。残存率" + pct(minOwn) + "未満をレンジ外とします。コールの金額は追加分です。EVはここで降りたときとの差です。" + evNote);
     section("到達率と精度", tree.opener + "の初手からこの局面に進む確率は" + reaches(node) +
       "です。到達率" + cutoff(node) + "の頻度・EVは参考値です。コール後の価値を固定すると、各席が単独で戦略を変えて得られる改善幅の合計は、オープン1回あたり" +
       p.gain.toFixed(5) + "bbです。抽選誤差や省略した分岐の影響は含みません。");
@@ -603,7 +607,7 @@ $("#model").onclick = () => {
     (m.threeWay ? "3人の分岐は「コールドコール・スクイーズ」で別に計算しています。" : ""));
   section("コール後の近似", "オールインの勝率は全ボードから集計。通常のコール後は、フロップで手札を" + m.chance.flops +
     "組、リバーで8段階に分け、対戦の組合せをサンプリングします。ベットはフロップでポットの50%、リバーで80%。各ラウンドのレイズは1回までで、ターン単独の判断は省いています。");
-  section("頻度とEVの読み方", "「全体」はこの局面に来たレンジでの頻度です。残存率は、その手札で自分がここまでのアクションを選ぶ確率です。0.5%未満のハンドは暗く表示します。フォールドできる局面では、ここで降りたときとの差をEVで示します。コール額は追加で支払う額です。アクション名を押すと、その頻度だけを表示できます。");
+  section("頻度とEVの読み方", "「全体」はこの局面に来たレンジでの頻度です。残存率は、その手札で自分がここまでのアクションを選ぶ確率です。" + pct(minOwn) + "未満のハンドは暗く表示します。コール額は追加で支払う額です。アクション名を押すと、その頻度だけを表示できます。フォールドできる局面では、ここで降りたときとの差をEVで示します。" + evNote);
   const reach = reaches(node);
   section("反復と到達率", "初手からこの局面に進む確率は" + reach + "です。レンジを" + p.round + "回更新し、各回でプリフロップを" +
     a.preflop.toLocaleString("ja") + "回、コール後を" + a.postflop.toLocaleString("ja") + "回反復しました。直近の更新で" +

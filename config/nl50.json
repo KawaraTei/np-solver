@@ -19,6 +19,7 @@
   "threeWay": {
     "lines": [
       { "opener": "CO", "caller": "BTN" },
+      { "opener": "BTN", "caller": "SB" },
       { "opener": "HJ", "caller": "BTN" },
       { "opener": "UTG", "caller": "BTN" }
     ],

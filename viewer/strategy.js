@@ -18,7 +18,7 @@ export const moves = {
   Call: { name: "コール", color: "call" },
   Fold: { name: "フォールド", color: "fold" },
 };
-export const pct = n => n < .0005 ? "0.0%" : (100 * n).toFixed(1) + "%";
+export const pct = n => n > 0 && n < .0005 ? "<0.1%" : (100 * n).toFixed(1) + "%";
 export const threshold = n => n.id.includes(".") ? .001 : .0001;
 export const rare = n => n.probability < threshold(n);
 export const cutoff = n => threshold(n) * 100 + "%未満";
@@ -27,7 +27,8 @@ export const reaches = n => n.probability < .000001 ? "0.0001%未満" :
 export const ev = n => Math.abs(n) < .0005 ? "0.000" : (n > 0 ? "+" : "−") + Math.abs(n).toFixed(3);
 export const bb = n => +n.toFixed(2) + "bb";
 export const color = a => "var(--" + moves[a.move].color + ")";
-export const active = (spot, h) => spot.own[h] >= .005;
+export const minOwn = .005;
+export const active = (spot, h) => spot.own[h] >= minOwn;
 export const actionOrder = ["Jam", "FourBet", "Squeeze", "ThreeBet", "Open", "Iso", "Limp", "Call", "Check", "Fold"];
 export const sortActions = n => n.actions.slice().sort((a, b) => actionOrder.indexOf(a.move) - actionOrder.indexOf(b.move));
 export const label = a => moves[a.move].name + (["Fold", "Call", "Check", "Limp"].includes(a.move) ? "" : " " + bb(a.to));
