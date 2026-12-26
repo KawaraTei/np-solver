@@ -33,17 +33,29 @@ internal sealed class Range3
 public sealed class Projection
 {
     internal const int Stride = 176; // round 169 up to a whole 512-bit vector
+    private readonly DealRows? rows;
     private const int Length = Stride * Classes * Classes;
-    private readonly double[] mass = new double[Length];
-    private readonly double[] three = new double[Length];
-    private readonly double[] pair = new double[Length];
+    private readonly double[] mass;
+    private readonly double[] three;
+    private readonly double[] pair;
     internal readonly Equity Eq;
     internal readonly ThreeWayChance Table;
 
-    public Projection(Equity eq, ThreeWayChance table)
+    public Projection(Equity eq, ThreeWayChance table) : this(eq, table, DealRows.Supported) { }
+
+    internal Projection(Equity eq, ThreeWayChance table, bool useRows)
     {
         Eq = eq;
         Table = table;
+        if (useRows && DealRows.Supported)
+        {
+            rows = new(table);
+            mass = three = pair = [];
+            return;
+        }
+        mass = new double[Length];
+        three = new double[Length];
+        pair = new double[Length];
         for (int h = 0; h < Classes; h++)
         for (int v = 0; v < Classes; v++)
         for (int z = 0; z < Classes; z++)
@@ -114,7 +126,9 @@ public sealed class Projection
             for (int j = 0; j < y.Count; ++j)
             {
                 int z = y.Ids[j];
-                AddConditional(values, mass, (v * Classes + z) * Stride, xv * y.Weight[z], prior, third, v, z);
+                double w = xv * y.Weight[z];
+                if (rows != null) rows.Add(values, v, z, w, prior, third);
+                else AddConditional(values, mass, (v * Classes + z) * Stride, w, prior, third, v, z);
             }
         }
         values[..Classes].CopyTo(dest);
@@ -142,8 +156,12 @@ public sealed class Projection
                 int z = y.Ids[j];
                 int start = (v * Classes + z) * Stride;
                 double w = xv * y.Weight[z];
-                AddConditional(chances, mass, start, w, prior, third, v, z);
-                AddConditional(values, wins, start, w * pot, prior, third, v, z);
+                if (rows != null) rows.AddBoth(chances, values, v, z, w, pot, all, prior, third);
+                else
+                {
+                    AddConditional(chances, mass, start, w, prior, third, v, z);
+                    AddConditional(values, wins, start, w * pot, prior, third, v, z);
+                }
             }
             if (byOpponent)
                 for (int h = 0; h < Classes; h++)

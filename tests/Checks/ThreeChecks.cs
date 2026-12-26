@@ -11,6 +11,7 @@ internal static class ThreeChecks
         var prior = new FoldCondition();
         var projector = new FoldProjector(projection);
         projector.Project(folds, null, prior);
+        if (opener == Seat.CO && DealRows.Supported) CompareRows(projection, prior);
         var exact = projection.FoldWeights(folds);
         for (int i = 0; i < Classes; i++)
         for (int j = 0; j < Classes; j++)
@@ -120,6 +121,31 @@ internal static class ThreeChecks
             Near(bb.Ev[1][h], share / mass * (pot - rules.Fee(pot)) - bb.Facing + 1, 1e-9, "Overcall EV");
         }
         Console.WriteLine($"{group} {nodes.Count} decisions, {count} steps in {clock.Elapsed.TotalSeconds:F3}s, open={result.OpenRate:P3}, gain={result.Gain:F7}bb");
+    }
+
+    private static void CompareRows(Projection compact, FoldCondition fold)
+    {
+        var dense = new Projection(compact.Eq, compact.Table, false);
+        var x = new Range3();
+        var y = new Range3();
+        x.Set(Enumerable.Range(0, Classes).Select(i => (i % 7) / 7d).ToArray());
+        y.Set(Enumerable.Range(0, Classes).Select(i => (i % 11) / 11d).ToArray());
+        var a = new double[Classes];
+        var b = new double[Classes];
+        foreach (var third in new[] { -1, 0, 1, 2 })
+        {
+            var prior = third < 0 ? null : fold;
+            dense.Probability(x, y, a, -2.3, prior, third);
+            compact.Probability(x, y, b, -2.3, prior, third);
+            That(a.SequenceEqual(b), "Packed deal masses");
+            foreach (bool all in new[] { false, true })
+            {
+                var adjustment = all ? y.Weight : compact.Eq.Share;
+                dense.Showdown(x, y, a, all, 22.4, 10.5, adjustment, prior, third);
+                compact.Showdown(x, y, b, all, 22.4, 10.5, adjustment, prior, third);
+                That(a.SequenceEqual(b), "Packed showdown values");
+            }
+        }
     }
 
     public static void Joint(Equity eq, string file, int count)
