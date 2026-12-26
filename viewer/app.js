@@ -1,7 +1,7 @@
 import {
   Library, readJson, seats, steps, moves, pct, ev, bb, label, color, sortActions, active, comboCount,
   expected, responders, gradient, stage, previous, title, describe, jamName, actionLine, rare, actionOrder,
-  groupKey, cutoff, reaches, threshold, minOwn,
+  groupKey, cutoff, reaches, threshold, minOwn, directId, comparisonSpots,
 } from "./strategy.js";
 import { defense, benchmark } from "./defense.js";
 
@@ -12,6 +12,8 @@ let lib, tree, node, hand, opponent = "BB", view = "strategy", focusAction = nul
 let chartHand = false, chartVisible = false, chartGeneration = 0, request = 0, toastTimer;
 const storageKey = "np-favorites";
 let shownDepths, currentSeat;
+let study = false, studyStack;
+const studyTitle = () => bb(studyStack) + "詳細";
 
 function el(name, cls, text) {
   const e = document.createElement(name);
@@ -53,20 +55,22 @@ dialog.onclick = e => {
 };
 
 function urlState() {
-  const [d, id = "BTN", name = "A5s", mode] = location.hash.slice(1).split("/");
+  const [d, id = (studyStack && directId(lib, "BTN")) || "BTN", name = "A5s", mode, tab] = location.hash.slice(1).split("/");
   const first = lib.data.entries[0];
-  const stack = Number(d) || 100;
+  const stack = Number(d) || studyStack || 100;
   const ok = lib.has(stack, id.split("-")[0]);
-  return { stack: ok ? stack : first.stack, id: ok ? id : first.opener, name, mode };
+  return { stack: ok ? stack : first.stack, id: ok ? id : first.opener, name, mode, study: tab === "study" };
 }
 function hash() {
+  const mode = view === "ev" ? "ev" : focusAction || "";
+  const shared = study && tree.opener === "SB";
   return "#" + tree.stack + "/" + node.id + "/" + lib.data.hands[hand] +
-    (view === "ev" ? "/ev" : focusAction ? "/" + focusAction : "");
+    (mode || shared ? "/" + mode : "") + (shared ? "/study" : "");
 }
 function syncUrl(replace = true) {
   const route = hash();
   if (location.hash !== route) history[replace ? "replaceState" : "pushState"](null, "", route);
-  document.title = (tree.solveOpen ? "初手から3人" : tree.caller ? "オープン固定" : "基本") + " · " + describe(tree, node) + " · " + bb(tree.stack) + "｜NP Solver";
+  document.title = (study ? studyTitle() : tree.solveOpen ? "初手から3人" : tree.caller ? "オープン固定" : "基本") + " · " + describe(tree, node) + " · " + bb(tree.stack) + "｜NP Solver";
   refreshStar();
 }
 async function go(stack, id, options = {}) {
@@ -85,9 +89,11 @@ async function go(stack, id, options = {}) {
       }
       notify("この局面がないため、オープンを表示します");
     }
+    study = !!loaded.field || (stack === studyStack &&
+      (loaded.solveOpen && loaded.opener === "BTN" || loaded.opener === "SB" && (options.study ?? study)));
     tree = loaded;
     node = target || tree.nodes[0];
-    if (!tree.caller && node.defender) opponent = node.defender;
+    if (!tree.caller && !tree.field && node.defender) opponent = node.defender;
     if (!responders(tree.opener).includes(opponent)) opponent = "BB";
     const idx = lib.data.hands.indexOf(options.name);
     hand = idx >= 0 ? idx : hand ?? 9;
@@ -182,7 +188,7 @@ function raiseControls(opening) {
   }));
 }
 function threeControls() {
-  const lines = lib.data.threeWay.lines;
+  const lines = lib.data.threeWay.lines.filter(l => !(tree.stack === studyStack && l.solveOpen && l.opener === "BTN"));
   const keep = node.id.slice(tree.key.length).replace(/^-o/, "");
   const pick = line => {
     if (groupKey(line) === tree.key) return;
@@ -231,14 +237,19 @@ function threeControls() {
       .sort(([a], [b]) => b.length - a.length)[0];
     return selected(b, match?.[0] === suffix && (path === suffix || suffix !== ""));
   }));
+  branchControls();
+}
+function branchControls() {
   const parent = previous(tree, node.id).at(-1)?.node;
   const next = $("#branches");
   next.replaceChildren();
   if (parent) next.append(button("‹ 戻る", () => go(tree.stack, parent.id), "previous"));
   const options = node.actions.filter(a => a.next);
+  next.classList.toggle("many", options.length >= 4);
   if (options.length) next.append(el("span", "", "次の局面"));
   for (const a of options) {
-    const key = { Open: "Open", Fold: "Fold", Call: "Call", Squeeze: "SQ", Jam: "All-in", ThreeBet: "3bet", FourBet: "4bet" };
+    const key = { Open: "Open", Fold: "Fold", Call: "Call", Squeeze: "SQ", Jam: "All-in",
+      ThreeBet: "3bet", FourBet: "4bet", Limp: "リンプ", Iso: "アイソ" };
     const child = tree.nodes.find(n => n.id === a.next);
     const b = button(key[a.move] + "後", () => go(tree.stack, a.next));
     b.title = node.actor + " " + label(a) + " → " + title(child);
@@ -247,22 +258,150 @@ function threeControls() {
   }
 }
 
+function comparisonSource() {
+  const source = lib.data.comparison.source;
+  const p = el("p", "secondary");
+  const a = el("a", "", source.name);
+  a.href = source.url;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  p.append(source.estimated ? "公開図の色幅から推定。出典 " : "出典 ", a);
+  return p;
+}
+function studyList() {
+  const rows = studyStack === 100 && lib.data.comparison?.report;
+  const grid = el("div", "study-list");
+  const heading = el("div", "study-row study-label");
+  if (rows) {
+    const legend = el("span", "", "上段 計算値");
+    legend.append(el("small", "", "下段 公開図"));
+    heading.append(legend);
+    for (const t of ["コール", "レイズ", "参加一致"]) heading.append(el("span", "", t));
+    grid.append(heading);
+  }
+  let last = null;
+  for (const spot of comparisonSpots) {
+    const [opener, actor] = spot.split("-");
+    const id = directId(lib, opener, actor);
+    if (!id) continue;
+    const row = rows && rows.find(r => r.id === id);
+    const b = button(null, () => go(studyStack, id, { study: true, toTop: true }), "study-row");
+    if (last !== opener) b.classList.add("first");
+    last = opener;
+    const caption = el("strong", "", actor ? opener + " → " + actor : opener + " 初手");
+    if (opener === "SB" && actor) caption.append(el("small", "", "オープン後"));
+    b.append(caption);
+    if (row) {
+      for (const i of [1,2]) {
+        const v = el("span", "");
+        if (!actor && opener !== "SB" && i === 1) v.append("—");
+        else v.append(pct(row.model[i]), el("small", "", pct(row.observed[i])));
+        b.append(v);
+      }
+      b.append(el("strong", "score", pct(row.scores[1])));
+    }
+    grid.append(selected(b, id === node.id));
+  }
+  const body = [];
+  body.push(el("p", "secondary", "オープン後、応答する席まで全員フォールド。BBまで全員が降りるとBBがポットを獲得します。"));
+  if (rows) body.push(el("p", "secondary", "全1,326コンボを均等に集計。SB初手のリンプはコールに、オールインはレイズに含めます。"));
+  body.push(grid);
+  if (rows) body.push(el("p", "secondary", "参加一致はフォールドを除き、同じ手で同じ行動を取る量を両表の平均参加量で割った値です。"), comparisonSource());
+  showModal(bb(studyStack) + " · 初手と応答", ...body);
+}
+function drawMatch() {
+  const box = $("#match");
+  const row = study && tree.stack === 100 && lib.data.comparison?.report.find(r => r.id === node.id);
+  box.hidden = !row;
+  box.replaceChildren();
+  if (!row) return;
+  const head = el("div", "chart-head");
+  head.append(el("h2", "", "公開図との一致度"), button("局面一覧", studyList, "text-button"));
+  const pair = el("div", "score-pair");
+  for (const [i, t] of ["全体", "参加一致"].entries()) {
+    const p = el("div", "");
+    p.append(t, el("strong", "", pct(row.scores[i])));
+    pair.append(p);
+  }
+  box.append(head, pair);
+  const line = (...items) => {
+    const p = el("div", "match-line");
+    for (const t of items) p.append(el("span", "", t));
+    box.append(p);
+  };
+  const root = node.level === 1;
+  line("1,326コンボ", "フォールド", root && tree.opener === "SB" ? "リンプ" : "コール", "レイズ");
+  for (const [k, label] of [["model", "計算値"], ["observed", "公開図"]])
+    line(label, ...row[k].map((v,i) => i === 1 && root && tree.opener !== "SB" ? "—" : pct(v)));
+  const help = button("集計方法と分類別の一致度", () => {
+    const d = el("div", "explanation");
+    d.append(el("h3", "", "全体と参加一致"),
+      el("p", "", "全体は各ハンドでフォールド・コール・レイズの配分が重なる割合を、コンボ数で平均します。参加一致はコールとレイズで重なる量を、両方の表の平均参加量で割ります。オールインはレイズに含めます。"),
+      el("h3", "", "分類ごとの全体一致"),
+      el("p", "", ["ペア", "スーテッド", "オフスート"].map((t,i) => t + " " + pct(row.byClass[i])).join("、")),
+      el("h3", "", "参加したアクションごとの一致"),
+      el("p", "", [root ? "リンプ" : "コール", "レイズ"].map((t,i) =>
+        t + " " + (row.scores[i+2] == null ? "対象外" : pct(row.scores[i+2]))).join("、")),
+      el("h3", "", "比較条件"),
+      el("p", "", "NL50・6人卓・100bb。手札の詳細欄の「到達時」は局面への到達率で加重します。公開図との比較には全1,326コンボを使います。フロップ以降の手札分類やベット額、参加人数の制限による差があります。"),
+      el("p", "", "BBの内訳が参照する公式記事と公開図では、BTN対BBの頻度に最大約0.5ポイントの差があります。"), comparisonSource());
+    showModal("一致度の見方", d);
+  }, "text-button");
+  box.append(el("p", "secondary", "全1,326コンボを均等に集計。レイズにはオールインを含みます。"), help, comparisonSource());
+}
+
+function studyControls() {
+  const opening = tree.opener;
+  $("#responders").hidden = true;
+  const direct = responders(opening).find(s => directId(lib, opening, s) === node.id);
+  $("#seats").replaceChildren(...seats.slice(0,5).map(s => {
+    const id = directId(lib, s, direct) || directId(lib, s);
+    const b = button(s, () => go(studyStack, id, { study: true, keepFilter: true }));
+    b.disabled = !id;
+    return selected(b, s === opening);
+  }));
+  const choices = [[directId(lib, opening), opening + " 初手"], ...responders(opening).map(s =>
+    [directId(lib, opening, s), opening === "SB" ? "BB vs Open" : s])];
+  if (opening === "SB" && tree.nodes.some(n => n.id === "SB-BB-l")) choices.push(["SB-BB-l", "BB vs リンプ"]);
+  $("#steps").replaceChildren(...choices.map(([id, name]) => {
+    const b = button(name, () => go(studyStack, id, { study: true }));
+    if (seats.includes(name)) b.title = opening + " オープン → " + name + " の判断";
+    b.disabled = !tree.nodes.some(n => n.id === id);
+    return selected(b, node.id === id);
+  }));
+  branchControls();
+}
+
 function controls() {
   const opening = tree.opener;
-  $("#stack span").textContent = bb(tree.stack);
-  const available = lib.data.entries.filter(e => e.caller && e.stack === tree.stack);
+  const list = study;
+  $("#stack span").textContent = list ? "局面一覧" : bb(tree.stack);
+  $("#stack").querySelector("use").setAttribute("href", list ? "#i-bars" : "#i-stack");
+  const available = lib.data.entries.filter(e => e.caller && e.stack === tree.stack &&
+    !(e.stack === studyStack && e.solveOpen && e.opener === "BTN"));
   $("#families").hidden = false;
-  $("#multi").hidden = !lib.data.entries.some(e => e.caller);
-  selected($("#basic"), !tree.caller).onclick = () => {
-    if (!tree.caller) return;
+  $("#field").hidden = !studyStack;
+  selected($("#field"), study).onclick = () => {
+    if (study) return studyList();
+    const actor = node.level === 2 && !tree.caller && node.id === opening + "-" + node.actor ? node.actor : null;
+    const id = directId(lib, opening, actor) || directId(lib, opening) ||
+      lib.data.entries.find(e => e.field).opener + ".field";
+    go(studyStack, id, { study: true, keepFilter: !!actor });
+  };
+  $("#multi").hidden = !lib.data.entries.some(e => e.caller && !(e.solveOpen && e.opener === "BTN" && e.stack === studyStack));
+  selected($("#basic"), !study && !tree.caller).onclick = () => {
+    if (!tree.caller && !study) return;
     const suffix = node.id.slice(tree.key.length);
     const direct = tree.solveOpen && suffix.startsWith("-o-f");
-    go(tree.stack, direct ? opening + "-BB" + suffix.slice(4) : opening, { keepFilter: direct });
+    const actor = responders(opening).find(s => directId(lib, opening, s) === node.id);
+    const id = study && opening === "SB" ? node.id : direct ? opening + "-BB" + suffix.slice(4) :
+      study && actor ? opening + "-" + actor : opening;
+    go(tree.stack, id, { study: false, keepFilter: direct || !!actor });
   };
-  const multi = selected($("#multi"), !!tree.caller);
+  const multi = selected($("#multi"), !!tree.caller && !study);
   multi.disabled = !available.length;
   multi.onclick = () => {
-    if (tree.caller) return;
+    if (tree.caller && !study) return;
     const line = available.find(e => e.opener === opening && e.solveOpen) ||
       available.find(e => e.opener === opening) || available[0];
     const direct = line.solveOpen && node.id.startsWith(opening + "-BB") && line.opener === opening;
@@ -271,8 +410,9 @@ function controls() {
   };
   const sb = tree.nodes[0].actions.some(a => a.move === "Limp");
   $("#responders").classList.toggle("subline", sb);
-  $("#branches").hidden = !tree.caller;
-  if (tree.caller) threeControls();
+  $("#branches").hidden = !tree.caller && !study;
+  if (study) studyControls();
+  else if (tree.caller) threeControls();
   else {
     $("#seats").replaceChildren(...seats.slice(0, 5).map(s => {
       const b = button(s, () => navigateSeat(s, responders(s).includes(opponent) ? opponent : "BB"));
@@ -291,7 +431,7 @@ function controls() {
     for (const text of actionLine(tree, node)) trail.append(el("span", "", text));
     story.append(trail);
   }
-  if (tree.caller) story.append(el("span", "arrival", "到達率 " + reaches(node)));
+  if ((tree.caller || study) && node.level > 1) story.append(el("span", "arrival", "到達率 " + reaches(node)));
   story.append(el("span", "small-pot", "ポット " + bb(node.pot)));
   const empty = !node.own.some(x => x >= minOwn);
   const message = $("#message");
@@ -304,7 +444,7 @@ $("#river").onclick = async () => {
   const list = el("div", "option-list river-list");
   const manual = button("レンジと金額を自分で入力", () => location.href = "./river.html#manual", "text-button");
   const note = el("p", "secondary", "2人でフロップへ進む経路を選びます。レンジと金額はリバーの画面で変更できます。" +
-    (tree.caller ? "3人でフロップに進む場合は対象外です。" : ""));
+    (tree.caller || tree.field ? "3人でフロップに進む場合は対象外です。" : ""));
   showModal("リバーに引き継ぐ局面", note, manual, list);
   try {
     const { endings } = await import("./river-source.js");
@@ -335,6 +475,7 @@ $("#river").onclick = async () => {
 };
 
 $("#stack").onclick = async () => {
+  if (study) return studyList();
   const grid = el("div", "depth-picker");
   const note = el("p", "secondary", "局面を確認しています…");
   const seat = tree.key, id = node.id;
@@ -367,7 +508,11 @@ function situation() {
   }
   for (const { node: n, action: a } of path)
     statuses.set(n.actor, a.move === "Fold" ? "フォールド" : bb(a.to));
-  if (!tree.caller && node.level > 2) {
+  if (tree.field) {
+    const entered = new Set(path.filter(e => e.action.move !== "Fold").map(e => e.node.actor));
+    if (entered.size === 3) for (const s of seats)
+      if (!entered.has(s)) statuses.set(s, "フォールド");
+  } else if (!tree.caller && node.level > 2) {
     for (const s of seats)
       if (s !== tree.opener && s !== node.defender) statuses.set(s, "フォールド");
   }
@@ -386,7 +531,9 @@ function render() {
   situation();
   renderMatrix();
   detail();
-  loadChart();
+  $("#depthBox").hidden = study;
+  if (!study) loadChart();
+  drawMatch();
 }
 
 function paint(n, i, max) {
@@ -454,7 +601,7 @@ function renderMatrix() {
     return selected(b, focusAction === a.move);
   }));
   totals.classList.toggle("many", actions.length > 2);
-  totals.prepend(el("span", "overall", "全体"));
+  totals.prepend(el("span", "overall", "到達時"));
 }
 function filter(a) {
   focusAction = focusAction === a.move ? null : a.move;
@@ -513,7 +660,7 @@ function detail() {
   } else quick.append(el("span", "", "レンジ外"));
   const table = el("table");
   const header = table.createTHead().insertRow();
-  for (const s of ["アクション", "全体", name, "EV (bb)"]) header.append(el("th", "", s));
+  for (const s of ["アクション", "到達時", name, "EV (bb)"]) header.append(el("th", "", s));
   const body = table.createTBody();
   for (const a of sortActions(node)) {
     const row = body.insertRow();
@@ -548,7 +695,7 @@ $("#defense").onclick = () => {
   if (!stats) return;
   const ref = benchmark(lib.data, tree, node);
   const panel = el("div", "defense-panel");
-  const caption = actionLine(tree, node).join(" / ") + " · " + (tree.solveOpen ? "初手から3人" : "基本");
+  const caption = actionLine(tree, node).join(" / ") + " · " + (study ? studyTitle() : tree.solveOpen ? "初手から3人" : "基本");
   panel.append(el("p", "secondary", caption));
   const table = el("table");
   const head = table.createTHead().insertRow();
@@ -565,7 +712,7 @@ $("#defense").onclick = () => {
     tr.insertCell().textContent = !ref ? a.combos.toFixed(1) :
       ref.shares[a.move] == null ? "—" : pct(ref.shares[a.move]);
   }
-  panel.append(table, el("p", "secondary", "元の表の「全体」は到達時の頻度です。相手の行動とカードの重複を考慮します。全1,326は全コンボを等しく集計します。"));
+  panel.append(table, el("p", "secondary", "到達時は相手の行動とカードの重複を考慮した頻度です。全1,326は全コンボを等しく集計します。"));
   if (ref) {
     const source = el("a", "", ref.name + "の公開例");
     source.href = ref.url;
@@ -665,7 +812,8 @@ $("#saved").onclick = () => {
       else location.hash = row.url;
     });
     const id = row.url.split("/")[1];
-    const category = id?.includes(".joint") ? "初手から3人" : id?.includes(".") ? "オープン固定" : "基本";
+    const category = id?.includes(".field") || row.url.endsWith("/study") || (studyStack && id?.startsWith("BTN.SB.BB.joint") && row.url.startsWith("#" + studyStack + "/")) ?
+      bb(Number(row.url.slice(1).split("/")[0])) + "詳細" : id?.includes(".joint") ? "初手から3人" : id?.includes(".") ? "オープン固定" : "基本";
     b.append(el("strong", "", category + " · " + row.info), el("span", "secondary", row.name));
     list.append(b);
   }
@@ -695,34 +843,38 @@ $("#model").onclick = () => {
   const evNote = "選択後も自分と相手は計算時の平均戦略を使います。ほぼ選ばないアクションのEVは、その後の打ち方により大きく変わります。";
   section(m.name + " · 6-max · " + bb(tree.stack), "ブラインドは0.5 / 1bb、アンティなし。フロップを見た場合のレーキは" +
     +(m.rake * 100).toFixed(2) + "%、上限は" + bb(m.cap) + "です。");
-  section("ベットサイズ", "オープンは" + s.opens.map((size, i) => seats[i] + " " + bb(size)).join("、") + "。3ベットはIPで" +
-    s.threeIp + "倍、SBで" + s.threeSb + "倍、OOPのBBで" + s.threeBb + "倍。4ベットはIPで" + s.fourIp + "倍、OOPで" + s.fourOop + "倍です。" +
-    (s.btnBb ? "ただしBTNオープン、SBフォールド後のBBは" + bb(s.btnBb.threeBet) +
-      "、それに対するBTNは" + bb(s.btnBb.fourBet) + "にレイズします。スタック以上ならオールインのみです。" : "") +
-    "レイズ額には投入済みのチップを含みます。");
+  const lines = s.direct?.stack === tree.stack ? s.direct.lines.filter(l => l.opener === tree.opener) : [];
+  section("ベットサイズ", "オープンは" + s.opens.map((size, i) => seats[i] + " " + bb(size)).join("、") + "。" +
+    (lines.length ? tree.opener + "への直接の3ベットは" + lines.map(l => l.defender + " " + bb(l.threeBet) +
+      (l.fourBet ? "（4ベット " + bb(l.fourBet) + "）" : "")).join("、") + "です。その他の" : "") +
+    "3ベットはIPで" + s.threeIp + "倍、SBで" + s.threeSb + "倍、OOPのBBで" + s.threeBb +
+    "倍。4ベットは個別指定がなければIPで" + s.fourIp + "倍、OOPで" + s.fourOop + "倍です。レイズ額には投入済みのチップを含みます。");
   const headsUp = "2人でフロップに進む場合、手札をフロップで" + m.chance.flops + "組、" +
     (m.chance.turns ? "ターンで各" + m.chance.turns + "組、" : "") +
-    "リバーで8段階に分けます。ベットはポットの50%、" +
+    "リバーで8段階に分けます。" + (m.chance.publicFlops ?
+      "フロップの最高ランクを両者共通の" + m.chance.publicFlops + "組に分けます。" : "") +
+    "ベットはポットの50%、" +
     (m.chance.turns ? "75%、" : "") + "80%で、各ストリートのレイズは1回までです。" +
     (m.chance.turns ? "" : "ターン単独の判断は省略します。");
-  if (tree.caller) {
+  if (tree.caller || tree.field) {
     const cfg = m.threeWay, t = cfg.accuracy;
     const trio = tree.opener + "・" + tree.caller + "・BB";
     const scope = tree.solveOpen ? trio + "の3人を" + tree.opener + "の初手から同時に計算します。" +
       tree.caller + "が降りた後もBBに手番が回ります。" :
       "基本モデルの" + tree.opener + "のオープンレンジを固定し、" + trio + "の3人で計算します。";
-    section("コールドコールとスクイーズ", scope + "他の席はフォールド固定です。" + tree.caller +
+    if (tree.field) section("後続席の判断", tree.opener + "の初手から後ろの席を順に計算します。2人が応じると残りの未参加席はフォールド固定です。先行フォールドは、参加済みの1人または2人の手札を条件に独立と近似します。スクイーズはオープンの" + cfg.squeeze + "倍です。");
+    else section("コールドコールとスクイーズ", scope + "他の席はフォールド固定です。" + tree.caller +
       "がコールした後のBBのレイズ（SQ）は、オープンの" + cfg.squeeze + "倍です。");
     section("配札と勝率", "3人の6枚は重複しないように配り、途中で降りた人の手札も考慮します。配れる手札の組み合わせごとに" +
       cfg.samples.toLocaleString("ja") + "回ボードを抽選し、同着時はポットを等分します。");
     section("コール後の近似", headsUp + "3人でフロップを見た場合はフロップとリバーでポットの50%、80%をベットでき、応答はコールとフォールドです。");
-    section("頻度とEV", "全体はこの局面に来たレンジでの頻度、残存率はその手札で自分がここまでの行動を取る確率です。残存率" + pct(minOwn) + "未満をレンジ外とします。コールの金額は追加分です。EVはここで降りたときとの差です。" + evNote);
+    section("頻度とEV", "到達時はこの局面に来たレンジでの頻度、残存率はその手札で自分がここまでの行動を取る確率です。残存率" + pct(minOwn) + "未満をレンジ外とします。コールの金額は追加分です。EVはここで降りたときとの差です。" + evNote);
     section("到達率と精度", tree.opener + "の初手からこの局面に進む確率は" + reaches(node) +
       "です。到達率" + cutoff(node) + "の頻度・EVは参考値です。コール後の価値を固定すると、各席が単独で戦略を変えて得られる改善幅の合計は、" +
-      (tree.solveOpen ? "1配札あたり" : "オープン1回あたり") +
+      (tree.solveOpen || tree.field ? "1配札あたり" : "オープン1回あたり") +
       p.gain.toFixed(5) + "bbです。抽選誤差や省略した分岐の影響は含みません。");
     section("反復", p.round + "回の更新で、プリフロップは各" + t.warmup + "回、最後は" +
-      t.preflop.toLocaleString("ja") + "回反復しました。最後の更新で" + (tree.solveOpen ? tree.opener : tree.caller) +
+      t.preflop.toLocaleString("ja") + "回反復しました。最後の更新で" + (tree.solveOpen || tree.field ? tree.opener : tree.caller) +
       "の初手の配分は平均" + (100 * p.rangeDelta).toFixed(2) + "ポイント変化しました。");
     showModal("計算条件", details);
     return;
@@ -732,7 +884,7 @@ $("#model").onclick = () => {
   section("基本モデルの範囲", "オープンにコールできるのはBBだけです。1人が参加した後の判断は、オープンした人とその相手に限ります。手札の重複はオープンした人と各相手の間だけで考慮します。" +
     (m.threeWay ? "3人の分岐は「コールドコール・スクイーズ」で別に計算しています。" : ""));
   section("コール後の近似", "オールインの勝率は全ボードから集計します。" + headsUp);
-  section("頻度とEVの読み方", "「全体」はこの局面に来たレンジでの頻度です。残存率は、その手札で自分がここまでのアクションを選ぶ確率です。" + pct(minOwn) + "未満のハンドは暗く表示します。コール額は追加で支払う額です。アクション名を押すと、その頻度だけを表示できます。フォールドできる局面では、ここで降りたときとの差をEVで示します。" + evNote);
+  section("頻度とEVの読み方", "「到達時」はこの局面に来たレンジでの頻度です。残存率は、その手札で自分がここまでのアクションを選ぶ確率です。" + pct(minOwn) + "未満のハンドは暗く表示します。コール額は追加で支払う額です。アクション名を押すと、その頻度だけを表示できます。フォールドできる局面では、ここで降りたときとの差をEVで示します。" + evNote);
   const reach = reaches(node);
   section("反復と到達率", "初手からこの局面に進む確率は" + reach + "です。レンジを" + p.round + "回更新し、各回でプリフロップを" +
     a.preflop.toLocaleString("ja") + "回、コール後を" + a.postflop.toLocaleString("ja") + "回反復しました。直近の更新で" +
@@ -876,6 +1028,8 @@ function fail() {
 }
 try {
   lib = new Library(await readJson("./data/index.json"));
+  studyStack = lib.data.entries.find(e => e.field)?.stack;
+  if (studyStack) $("#field").textContent = studyTitle();
   $("#game").replaceChildren(lib.data.name, el("span", "", " · 6-max"));
   restore();
 } catch (e) { console.error(e); fail(); }

@@ -36,13 +36,16 @@ export function responseToThreeBet(names, tree, bb) {
   if (open?.action.move !== "Open" || folds.some(e => e.action.move !== "Fold")) return;
   const reply = tree.nodes.find(n => n.id === raise.next);
   const givesUp = reply.actions.find(a => a.move === "Fold").mix;
-  const joint = bb.id.includes(".");
+  const field = bb.id.includes(".field-");
+  const joint = bb.id.includes(".") && !field;
   const indices = combos.map(c => names.indexOf(c.hand));
-  const prior = folds.map(e => foldWeights(indices, e.action.mix));
+  const prior = folds.map(e => ({ conditional: joint || (field && e.node.actor === "SB"),
+    weight: foldWeights(indices, e.action.mix) }));
   const weights = combos.map(v => {
     let w = open.action.mix[indices[v.id]];
-    // The basic tree conditions each earlier fold on the opener alone.
-    if (!joint) for (const p of prior) w *= p(v);
+    // Earlier passes in the field depend on the opener. The last SB
+    // fold before the direct BB decision also depends on the BB's cards.
+    for (const p of prior) if (!p.conditional) w *= p.weight(v);
     return w;
   });
   const reach = [];
@@ -53,7 +56,7 @@ export function responseToThreeBet(names, tree, bb) {
     for (const v of combos) {
       if (clashes(h, v) || !weights[v.id]) continue;
       let w = weights[v.id];
-      if (joint) for (const p of prior) w *= p(v, h);
+      for (const p of prior) if (p.conditional) w *= p.weight(v, h);
       total += w;
       folded += w * givesUp[indices[v.id]];
     }

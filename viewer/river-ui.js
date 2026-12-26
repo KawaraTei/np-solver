@@ -285,7 +285,8 @@ function fill(s) {
     if (typeof source.id === "string" && Number.isFinite(source.probability) && rare(source))
       chain.append(el("span", "caution", "プリフロップ到達率 " + reaches(source) + "（参考）"));
     $("#carryNote").textContent = "引き継ぎ元はプリフロップ終了時です。フロップ・ターンの経過に合わせてレンジと金額を変更してください。" +
-      (source.three ? " 降りた3人目の手札による偏りは省略します。" : "");
+      (source.field ? " 途中で降りた席による手札の偏りは省略します。" :
+        source.three ? " 降りた3人目の手札による偏りは省略します。" : "");
   }
   for (const key of fields) $("#" + key).value = s[key] ?? "";
   $("#rake").value = +(s.rake * 100).toFixed(6);

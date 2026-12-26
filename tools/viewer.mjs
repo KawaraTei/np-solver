@@ -6,7 +6,7 @@ import { join, resolve, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { strict as assert } from "node:assert";
-import { groupKey as key, comboCount } from "../viewer/strategy.js";
+import { groupKey as key, comboCount, comparisonSpots, directId, Library } from "../viewer/strategy.js";
 import { responseToThreeBet } from "./fold-response.mjs";
 
 const ui = fileURLToPath(new URL("../viewer/", import.meta.url));
@@ -16,14 +16,34 @@ const assets = ["index.html", "mark.svg", "app.js", "strategy.js", "defense.js",
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml" };
 const [cmd, folder = "library", arg] = process.argv.slice(2);
 const data = resolve(folder, "data");
-const group = "(?:UTG|HJ|CO|BTN|SB)(?:\\.(?:HJ|CO|BTN|SB)\\.BB(?:\\.joint)?)?";
+const group = "(?:UTG|HJ|CO|BTN|SB)(?:\\.field|\\.(?:HJ|CO|BTN|SB)\\.BB(?:\\.joint)?)?";
 const namePattern = new RegExp("^\\d+-" + group + "-[a-f0-9]{16}\\.json$");
 const packPattern = new RegExp("^(" + group + ")(?:-summary|(?:-(?:HJ|CO|BTN|SB|BB|[ocfrjl]))*-hands)\\.json$");
 const encode = value => Buffer.from(JSON.stringify(value));
 
-function catalogBytes(catalog) {
-  const entries = catalog.entries.map(({stack, opener, caller, solveOpen, decisions}) => ({stack, opener, caller, solveOpen, decisions}));
-  return encode({ ...catalog, entries });
+// Benchmarks are annotations, never solver inputs. Ship a row only with
+// the precise strategy used to compute it, including in the local server.
+async function catalogBytes(catalog) {
+  const entries = catalog.entries.map(({stack, opener, caller, solveOpen, field, decisions}) =>
+    ({stack, opener, caller, solveOpen, field, decisions}));
+  const local = join(data, "..", "comparison.json");
+  const compared = existsSync(local) ? local : join(ui, "..", "benchmarks", "nl50-100.json");
+  let comparison;
+  if (existsSync(compared)) {
+    const { report, revisions, source } = JSON.parse(await readFile(compared));
+    assert(source.name && /^https:\/\//.test(source.url) && source.stack === 100 && source.rake === .05 && source.cap === 4);
+    assert.deepEqual(report.map(r => r.spot), comparisonSpots);
+    const library = new Library(catalog);
+    const exact = report.every(row => {
+      const group = row.id.split("-")[0];
+      const [opener, actor] = row.spot.split("-");
+      const target = directId(library, opener, actor, 100);
+      return (!target || target === row.id) && catalog.entries.some(e => e.stack === 100 && key(e) === group && revisions[group] === e.digest);
+    });
+    if (exact && catalog.rake === .05 && catalog.cap === 4) comparison = { report, source };
+    else if (compared === local && cmd !== "serve") throw Error("Comparison is stale. Regenerate it for the solved trees before export.");
+  }
+  return encode({ ...catalog, entries, comparison });
 }
 
 // Transpose stack-major files into one navigation summary per line and one
@@ -79,6 +99,7 @@ async function servePack(name) {
 async function inspect(writeTo) {
   const index = await readFile(join(data, "index.json"));
   const catalog = JSON.parse(index);
+  const packedIndex = await catalogBytes(catalog);
   assert.equal(catalog.version, "pf-1");
   assert.equal(new Set(catalog.hands).size, 169);
   const liveFiles = new Set(catalog.entries.map(e => e.file));
@@ -120,7 +141,7 @@ async function inspect(writeTo) {
       assert(Math.abs(blind.pot - (2 * blind.facing + (e.caller === "SB" ? 1 : 1.5))) < 1e-5);
     }
     const last = tree.history.at(-1);
-    assert.equal(last.round, e.caller ? catalog.threeWay.accuracy.rounds :
+    assert.equal(last.round, e.caller || e.field ? catalog.threeWay.accuracy.rounds :
       e.opener === "SB" && catalog.limpRounds || catalog.accuracy.rounds);
     assert(last.gain >= -1e-8 && last.maxPostGainFraction >= -1e-8);
     maxGain = Math.max(maxGain, last.gain);
@@ -151,7 +172,7 @@ async function inspect(writeTo) {
       assert(Math.abs(n.actions.reduce((s, a) => s + a.frequency, 0) - 1) < 1e-6, msg);
       for (const a of n.actions) {
         assert(!a.next || ids.has(a.next), msg);
-        if (e.caller && a.next) {
+        if ((e.caller || e.field) && a.next) {
           const child = tree.nodes.find(n => n.id === a.next);
           assert(Math.abs(child.probability - n.probability * a.frequency) < 1e-7, msg + " reach");
           assert(Math.abs(child.pot - n.pot - (a.to - n.paid)) < 1e-5, msg + " pot");
@@ -182,7 +203,7 @@ async function inspect(writeTo) {
       }
     }
     for (const name of assets) await writeFile(join(writeTo, name), await readFile(join(ui, name)));
-    await writeFile(join(writeTo, "data", "index.json"), catalogBytes(catalog));
+    await writeFile(join(writeTo, "data", "index.json"), packedIndex);
   }
   console.log({ depths: new Set(catalog.entries.map(e => e.stack)).size, files: liveFiles.size,
     decisions: count, bytes, maxGain, maxDelta, maxPost });

@@ -456,3 +456,51 @@ dialog::backdrop {background:#030811af;backdrop-filter:blur(3px)}
 @media (max-width:370px) {
   #families button {font-size:.77rem}
 }
+#match .text-button,.study-list + .secondary {margin-top:9px}
+#match .chart-head .text-button {margin:0}
+#match h2 {font-size:1rem}
+#match .secondary {margin-top:6px;font-size:.78rem}
+#dialogBody a,#match a {color:var(--mint);text-underline-offset:3px}
+.score-pair,.match-line,.study-row {display:grid;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+.score-pair {grid-template-columns:1fr 1fr;margin:12px 0 8px}
+.score-pair div {font-size:.84rem;color:var(--soft);display:flex;align-items:baseline;gap:10px}
+.score-pair strong {font-size:1.17rem;color:var(--white)}
+.score-pair div:last-child strong,.study-row .score {color:var(--mint)}
+.match-line,.study-row {grid-template-columns:1.4fr 1fr 1fr 1fr;text-align:right;border-top:1px solid var(--edge)}
+.match-line {font-size:.88rem;line-height:2.1}
+.match-line > :first-child,.study-row > :first-child {text-align:left}
+dialog[open]:has(.study-list) {display:flex;flex-direction:column;overflow:hidden}
+dialog:has(.study-list) .dialog-head {flex:none}
+#dialogBody:has(.study-list) {overflow-y:auto;overscroll-behavior:contain;padding-block-start:0}
+#dialogBody:has(.study-list) > p:first-child {padding-top:12px}
+.match-line:first-of-type,.match-line:nth-child(3),.study-label {font-size:.78rem;color:var(--muted)}
+.study-row {width:100%;font-size:.94rem;min-height:48px;padding:5px 8px}
+.study-row strong {font-weight:600}
+.study-row small {display:block;color:var(--muted);font-size:.81rem;margin-top:2px}
+.study-row[aria-pressed=true] {background:var(--tint)}
+.study-row.first {border-color:#46566d}
+button.study-row:hover {background:#27374d}
+.study-label {position:sticky;top:0;color:var(--soft);background:#151f2e;border:0;border-bottom:1px solid #46566d;font-size:.83rem;min-height:38px}
+.study-label + .study-row {border-top:0}
+@media(max-width:1160px) {
+  #families:has(#field:not([hidden])) .family-extra {display:none}
+}
+@media(max-width:815px) {
+  #match {margin-top:12px}
+  #branches.many span {display:none}
+}
+@media(max-width:600px) {
+  #families:has(#field:not([hidden])) {grid-template-columns:1.2fr .7fr 1.2fr .8fr}
+  #families:has(#field:not([hidden])):has(#multi[hidden]) {grid-template-columns:1.2fr .8fr .9fr}
+  #dialogBody:has(.study-list) {padding:0 12px 12px}
+  .study-row {gap:4px;padding-inline:4px;font-size:.87rem}
+  .study-row small,.study-label {font-size:.78rem}
+  .match-line {font-size:.84rem;gap:4px}
+}
+@media(max-width:360px) {
+  #branches.many button {font-size:.75rem;padding-inline:2px}
+  .score-pair div {gap:5px}
+  .study-row {font-size:.8rem}
+  .study-label {font-size:.72rem}
+  .match-line:nth-child(3) {font-size:.69rem}
+}

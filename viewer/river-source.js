@@ -14,7 +14,8 @@ export function endings(tree) {
     for (const action of node.actions) {
       if (action.next || !["Fold", "Call", "Check"].includes(action.move)) continue;
       const path = [...previous(tree, node.id), { node, action }];
-      const live = tree.caller ? [tree.opener, tree.caller, "BB"] : [tree.opener, node.defender];
+      const live = tree.field ? path.map(e => e.node.actor) :
+        tree.caller ? [tree.opener, tree.caller, "BB"] : [tree.opener, node.defender];
       const out = new Set(path.filter(e => e.action.move === "Fold").map(e => e.node.actor));
       const seats = order.filter(s => live.includes(s) && !out.has(s));
       if (seats.length !== 2) continue;
@@ -62,7 +63,7 @@ export async function transfer(library, stack, id, move) {
   }));
   const names = library.data.hands;
   for (const step of steps) {
-    if (step.move === "Fold" && !tree.caller) {
+    if (step.move === "Fold" && !tree.caller && !tree.field) {
       applyFold(ranges.get(tree.opener), names, step.mix);
       continue;
     }
@@ -76,6 +77,6 @@ export async function transfer(library, stack, id, move) {
     ...defaultTree, board: "", pot: end.pot, stack: end.stack,
     rake: library.data.rake, cap: library.data.cap, oop, ip,
     source: { stack, id, move, seats: end.seats, line: end.line, pot: end.pot, behind: end.stack,
-      probability: end.probability, three: !!tree.caller },
+      probability: end.probability, three: !!tree.caller, field: !!tree.field },
   };
 }

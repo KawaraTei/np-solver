@@ -1,4 +1,6 @@
 export const seats = ["UTG", "HJ", "CO", "BTN", "SB", "BB"];
+export const comparisonSpots = seats.slice(0, -1).flatMap(opener =>
+  [opener, ...["BTN", "SB", "BB"].filter(d => seats.indexOf(d) > seats.indexOf(opener)).map(d => opener + "-" + d)]);
 export const steps = [
   { label: "オープン", short: "Open", suffix: null },
   { label: "vs オープン", short: "vs Open", suffix: "" },
@@ -81,6 +83,23 @@ export function jamName(n) {
   return n.level + "ベット・オールイン";
 }
 export function actionLine(tree, n, comparison = false) {
+  if (tree.field) {
+    const line = [];
+    let folds = [];
+    const flush = () => {
+      if (folds.length) line.push(folds.join("・") + " フォールド");
+      folds = [];
+    };
+    for (const {node, action} of previous(tree, n.id)) {
+      if (action.move === "Fold") { folds.push(node.actor); continue; }
+      flush();
+      const amount = action.move === "Call" ? label(action) : action.move === "Squeeze" ?
+        "SQ " + bb(action.to) : action.move === "Jam" ? label(action) : bb(action.to);
+      line.push(node.actor + " " + amount);
+    }
+    flush();
+    return line;
+  }
   if (tree.caller) {
     const line = tree.solveOpen ? [] : [tree.opener + " " + bb(tree.nodes[0].facing)];
     for (const {node, action} of previous(tree, n.id)) {
@@ -98,7 +117,18 @@ export function actionLine(tree, n, comparison = false) {
   });
 }
 
-export const groupKey = e => e.caller ? [e.opener, e.caller, "BB"].join(".") + (e.solveOpen ? ".joint" : "") : e.opener;
+export const groupKey = e => e.field ? e.opener + ".field" :
+  e.caller ? [e.opener, e.caller, "BB"].join(".") + (e.solveOpen ? ".joint" : "") : e.opener;
+// A first-in or a direct decision, with all intervening seats folding.
+// The blinds-only game already includes every remaining player.
+export function directId(lib, opener, actor = null, depth = lib.data.threeWay?.field?.stack ?? 100) {
+  if (actor && !responders(opener).includes(actor)) return null;
+  if (lib.has(depth, opener + ".field")) return opener + ".field" + (actor ? "-" + actor : "");
+  if (opener === "BTN" && lib.has(depth, "BTN.SB.BB.joint"))
+    return "BTN.SB.BB.joint" + (actor === "SB" ? "-o" : actor === "BB" ? "-o-f" : "");
+  if (opener === "SB" && lib.has(depth, "SB")) return actor ? "SB-BB" : "SB";
+  return null;
+}
 export class Library {
   constructor(index) {
     this.data = index;
@@ -147,7 +177,7 @@ export class Library {
             if (row.foldAfterRaise.length !== 169) throw new Error("Mismatched BB responses");
             nodes[index].foldAfterRaise = row.foldAfterRaise;
           }
-          group.set(t.stack, { ...t, key, caller: entry.caller, solveOpen: entry.solveOpen, nodes });
+          group.set(t.stack, { ...t, key, caller: entry.caller, solveOpen: entry.solveOpen, field: entry.field, nodes });
         }
         return group;
       }).catch(err => { this.cache.delete(id); throw err; });
