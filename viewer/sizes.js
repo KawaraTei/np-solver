@@ -2,6 +2,14 @@ import { bb, ev, pct, readJson, responders, seats } from "./strategy.js";
 import { openRaiseHands } from "./raise-hands.js";
 
 const cache = new Map();
+function signedDelta(n, aggregate = false) {
+  if (n === 0) return "0.0000";
+  const digits = aggregate && Math.abs(n) < .00005 ? 6 : 4;
+  if (Math.abs(n) < .5 * 10 ** -digits)
+    return (n < 0 ? ">−" : "<+") + (10 ** -digits).toFixed(digits);
+  return (n < 0 ? "−" : "+") + Math.abs(n).toFixed(digits);
+}
+
 // Compare only replies to this exact 3-bet, using opener EV throughout.
 // Never substitute the response to a nearby amount not in the grid.
 export function fourBetAt(group, three, reference) {
@@ -148,7 +156,7 @@ export function sizePanel(opener, actor, name, hand, controls, startThree = null
       opens.map(row => {
         const { raise, call, value } = first(row);
         return { base:row.baseline, values:[start(row),pct(raise),...(hasLimp ? [pct(call)] : []),
-          ev(value),row.baseline ? "—" : ev(value - first(standard).value)] };
+          ev(value),row.baseline ? "—" : signedDelta(value - first(standard).value,!individual)] };
       }));
     const action = el("div","size-title");
     action.append(el("h3","",defender + "の応答" + (individual ? " · " + name : "")));
@@ -168,7 +176,8 @@ export function sizePanel(opener, actor, name, hand, controls, startThree = null
       "オープンに合わせて3ベット額、次に4ベット額を同じ倍率で動かし、各段階で0.1bbに丸めます。"
       + (hasLimp ? "リンプ後のアイソレイズは固定です。" : "")
       + "各額で基本表を初手から別々に解きました。"),
-      note("各席でフォールドを0bbとします。到達時は、その局面に来たハンドで重み付けします。"));
+      note("各席でフォールドを0bbとします。到達時は、その局面に来たハンドで重み付けします。"),
+      note("EV差は丸める前の値から計算します。小さな差は配札や反復数によって逆転することがあります。"));
     box.replaceChildren(...switcher(data,"opens"), head, open, note("両表のEVは行動前の期待値です。フォールドを含む全行動を集計し、EV差は標準額（*）と比較します。"),
       note("基本表で3ベット・4ベットの倍率を維持。"),
       action, ...(select ? [select] : []), response, note("3B / 4B は合計額（bb）。3B率はオールインを含みます。"),
@@ -188,7 +197,7 @@ export function sizePanel(opener, actor, name, hand, controls, startThree = null
     const requested = amount ?? (answering ? base.three : paired?.three ?? best.three);
     const active = lines.find(p => p.three === requested);
     const pair = p => defender + " " + bb(p.three) + " → " + opener + " " + bb(p.four);
-    const diff = (a,b) => a === b ? "—" : b-a < .00005 ? ">−0.0001" : "−"+(b-a).toFixed(4);
+    const diff = (a,b) => a === b ? "—" : signedDelta(a-b);
     const reset = () => { amount = null; showRaises(data); };
     const seats = responders(opener);
     const controls = switcher(data,"raises");
@@ -302,7 +311,7 @@ export function sizePanel(opener, actor, name, hand, controls, startThree = null
           "。首位からの最大EV差が最小の額を選びました。最大差 "+choice.maxLoss.toFixed(4)+"bb。"),
         tabs("配札の標本",[[0,"標本1"],[1,"標本2"]],sample,s => { sample = s; showRaises(data); })] : [];
       const delta = current.delta == null ? [] : [note("EV差（候補 − 標準"+bb(base.four)+"） "+
-        (current.delta > 0 ? "+" : "")+current.delta.toFixed(4)+"bb")];
+        signedDelta(current.delta)+"bb")];
       detail.querySelector("h3").after(note("この標本の首位 "+bb(current.best)),...delta);
       if (group.rangeFile) headline.append(rangeButton("この候補のレンジ",choice,1,"range-link"));
       box.replaceChildren(...controls,headline,...how,detail,
