@@ -29,9 +29,13 @@ internal sealed class Joint
     public Street River => Streets[^1];
     public readonly int Flops;
     public readonly int States;
+    public double Deals { get; private set; }
+    private readonly Runouts.Indexed? indexed;
 
-    public Joint(Runouts runouts, Equity eq, double[] oop, double[] ip, double[]? thirdFold = null)
+    public Joint(Runouts runouts, Equity eq, double[] oop, double[] ip, double[]? thirdFold = null,
+        Runouts.Indexed? indexed = null)
     {
+        this.indexed = indexed;
         int groups = runouts.PublicFlops, width = runouts.States;
         Flops = runouts.Flops * groups;
         States = width * groups;
@@ -73,7 +77,8 @@ internal sealed class Joint
             double b = h == v ? 0 : oop[v] * ip[h] * (eq.Deals[k] * (thirdFold?[v * Classes + h] ?? 1));
             if (a + b == 0) continue;
             total += a + b;
-            foreach (var p in runouts.Distributions[k])
+            ReadOnlySpan<Point> row = indexed == null ? runouts.Distributions[k] : indexed.Points(k);
+            foreach (var p in row)
             {
                 int i = p.Index, j = runouts.Transpose[i];
                 double w = p.Win, l = p.Loss;
@@ -84,6 +89,7 @@ internal sealed class Joint
             }
         }
         if (!(total > 0)) throw new InvalidOperationException("Empty postflop ranges.");
+        Deals = total;
         for (int group = 0; group < groups; ++group)
         for (int x = 0; x < width; ++x)
         for (int y = 0; y < width; ++y)

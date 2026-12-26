@@ -4,6 +4,30 @@ using static Check;
 
 internal static class TurnChecks
 {
+    public static void Recall(Equity eq, string path)
+    {
+        int a = Array.IndexOf(Names, "A7o"), b = Array.IndexOf(Names, "J9s");
+        double[] oop = new double[Classes], ip = new double[Classes];
+        oop[a] = 1;
+        ip[b] = 1;
+        var rules = new Rules(100, .05, 4);
+        var joint = new Joint(Runouts.Load(path, eq), eq, oop, ip);
+        var (values, gain) = new Postflop(joint, rules, 6, 97).Solve(9);
+        double expected = 0;
+        for (int i = 0; i < values.Ip.Length; ++i)
+        {
+            double m = joint.River.Mass[0][i];
+            expected += m * values.Ip[i] + (m - joint.River.Win[0][i]) * values.Pot[i];
+        }
+        using var reader = new BinaryReader(File.OpenRead(path));
+        var replay = new HandRecall(reader, eq, null, null).Evaluate(rules, 6, 97, ip, oop, true, 9);
+        Near(replay.GameGain, gain, 1e-9, "Indexed runouts changed the game");
+        Near(replay.Hands[b].Played, expected, 1e-8, "Replay differs from exported IP values");
+        Near(replay.Hands[b].Checkdown, 5.7 * eq.Share[b * Classes + a], 1e-5, "Checkdown vs known hand");
+        Near(replay.WeightedBest, replay.Pooled.Best, 1e-9, "A singleton has no extra information");
+        Console.WriteLine("Hand recall: IP export, equity, singleton and best response OK.");
+    }
+
     private static void Discounting()
     {
         var unit = Enumerable.Repeat(1d, 48).ToArray();

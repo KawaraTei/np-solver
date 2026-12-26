@@ -125,7 +125,7 @@ internal sealed record Solution(string Id, int Stack, Seat Opener, Progress[] Hi
     }
 }
 
-internal static class Batch
+internal static partial class Batch
 {
     private sealed record Job(int Stack, Seat Seat, string Key, Seat? Caller = null, bool SolveOpen = false, bool Field = false)
     {

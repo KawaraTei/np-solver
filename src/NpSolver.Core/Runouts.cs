@@ -235,6 +235,38 @@ public sealed class Runouts
     public static Runouts Load(string path, Equity eq)
     {
         using var reader = new BinaryReader(File.OpenRead(path));
+        return Read(reader, eq, null);
+    }
+
+    // A diagnostic can replay a complete table with only a single pair
+    // resident. The normal, multi-threaded solver always uses the arrays.
+    internal sealed class Indexed
+    {
+        private readonly (long Offset, int Length)[] entries = new (long, int)[Classes * Classes];
+        private readonly Stream input;
+        private readonly Point[] buffer;
+        public Runouts Layout { get; }
+
+        public Indexed(BinaryReader reader, Equity eq)
+        {
+            input = reader.BaseStream;
+            Layout = Read(reader, eq, entries);
+            buffer = new Point[entries.Max(e => e.Length)];
+        }
+
+        public ReadOnlySpan<Point> Points(int key)
+        {
+            var (offset, length) = entries[key];
+            if (length == 0) throw new InvalidOperationException("Empty runout index.");
+            if (input.Position != offset) input.Position = offset;
+            var row = buffer.AsSpan(0, length);
+            input.ReadExactly(MemoryMarshal.AsBytes(row));
+            return row;
+        }
+    }
+
+    private static Runouts Read(BinaryReader reader, Equity eq, (long, int)[]? index)
+    {
         var format = reader.ReadString();
         var (groups, turns) = format switch {
             Format => (1, 1), TurnFormat => (1, reader.ReadInt32()),
@@ -242,37 +274,44 @@ public sealed class Runouts
             _ => throw new InvalidDataException("Incompatible runout cache.")
         };
         var result = new Runouts(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(), turns, groups, format == WeightedFormat);
+        var scratch = index == null ? null : new Point[result.Cells];
         for (int h = 0; h < Classes; ++h)
         for (int v = h; v < Classes; ++v)
         {
             int length = reader.ReadInt32();
             if (length <= 0 || length > result.Cells)
                 throw new InvalidDataException("Bad runout length.");
-            var row = new Point[length];
-            reader.BaseStream.ReadExactly(MemoryMarshal.AsBytes(row.AsSpan()));
-            result.Distributions[h * Classes + v] = row;
+            int k = h * Classes + v;
+            var row = scratch ?? new Point[length];
+            if (index == null) result.Distributions[k] = row;
+            else index[k] = (reader.BaseStream.Position, length);
+            var points = row.AsSpan(0, length);
+            reader.BaseStream.ReadExactly(MemoryMarshal.AsBytes(points));
+            result.ValidatePair(eq, k, points);
         }
         if (reader.BaseStream.Position != reader.BaseStream.Length) throw new InvalidDataException("Unexpected cache data.");
-        for (int h = 0; h < Classes; ++h) result.ValidateRow(eq, h);
         return result;
     }
 
     private void ValidateRow(Equity eq, int h)
     {
         for (int v = h; v < Classes; ++v)
+            ValidatePair(eq, h * Classes + v, Distributions[h * Classes + v]);
+    }
+
+    private void ValidatePair(Equity eq, int k, ReadOnlySpan<Point> row)
+    {
+        int prev = -1;
+        double x = 0, y = 0;
+        foreach (var point in row)
         {
-            int k = h * Classes + v, prev = -1;
-            double x = 0, y = 0;
-            foreach (var point in Distributions[k])
-            {
-                if (point.Index <= prev || point.Index >= Cells || !(point.Win >= 0 && point.Loss >= 0))
-                    throw new InvalidDataException("Invalid chance distribution.");
-                x += point.Win;
-                y += point.Loss;
-                prev = point.Index;
-            }
-            if (Math.Abs(x + y - 1) > 1e-6 || Math.Abs(x - eq.Share[k]) > 1e-6)
-                throw new InvalidDataException($"Equity calibration error {h} / {v}.");
+            if (point.Index <= prev || point.Index >= Cells || !(point.Win >= 0 && point.Loss >= 0))
+                throw new InvalidDataException("Invalid chance distribution.");
+            x += point.Win;
+            y += point.Loss;
+            prev = point.Index;
         }
+        if (Math.Abs(x + y - 1) > 1e-6 || Math.Abs(x - eq.Share[k]) > 1e-6)
+            throw new InvalidDataException($"Equity calibration error {k / Classes} / {k % Classes}.");
     }
 }

@@ -2,7 +2,7 @@ namespace NpSolver;
 
 // Each street permits a bet and one raise. Joint chance weights apply only
 // at terminals. A turn observation, when enabled, refines the flop bucket.
-internal sealed class Postflop
+internal sealed partial class Postflop
 {
     private sealed record Edge(Node? Child = null, int Folded = -1, double Matched = 0);
 
@@ -76,7 +76,8 @@ internal sealed class Postflop
         return gain;
     }
 
-    public (ReturnTable Values, double Gain) Solve(int steps, ReturnTable? values = null)
+    public (ReturnTable Values, double Gain) Solve(int steps, ReturnTable? values = null,
+        double[][][][]? byGroup = null)
     {
         // Both seats know the public group. No information set or private
         // observation spans two groups. Working on one at a time keeps the
@@ -94,7 +95,13 @@ internal sealed class Postflop
                 Visit(root, 0, ones, ones, output, false);
                 Visit(root, 1, ones, ones, output, false);
             }
-            foreach (var n in nodes) n.Policy.SetPlay(n.Policy.Average());
+            if (byGroup != null) byGroup[group] = new double[nodes.Count][][];
+            for (int i = 0; i < nodes.Count; ++i)
+            {
+                var average = nodes[i].Policy.Average();
+                nodes[i].Policy.SetPlay(average);
+                if (byGroup != null) byGroup[group][i] = average;
+            }
             t = 0;
             for (int hero = 0; hero < 2; ++hero)
             {
