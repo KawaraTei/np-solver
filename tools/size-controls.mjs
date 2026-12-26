@@ -1,6 +1,7 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import assert from "node:assert/strict";
+import { sizingConfig } from "./size-config.mjs";
 
 const [action, root, out] = process.argv.slice(2);
 const defenders = ["BTN","SB","BB"];
@@ -10,13 +11,7 @@ if (!["prepare", "report"].includes(action) || !root)
   throw Error("node tools/size-controls.mjs <prepare|report> <folder> [output.json]");
 if (action === "prepare") {
   await mkdir(root,{recursive:true});
-  const cfg = JSON.parse(await readFile(new URL("../config/nl50.json", import.meta.url)));
-  cfg.workers = 3;
-  cfg.chance.flops = 8;
-  cfg.accuracy.rounds = 7;
-  cfg.accuracy.preflop = 750;
-  cfg.focus = {stack:100,turns:3,postflop:180};
-  Object.assign(cfg.threeWay.accuracy, { rounds:7, warmup:240, preflop:950, sampleSteps:120, batch:384, draws:1024 });
+  const cfg = await sizingConfig();
   await writeFile(join(root,"solver.json"),JSON.stringify(cfg,null,2)+"\n");
   for (const name of files) {
     const searches = [];

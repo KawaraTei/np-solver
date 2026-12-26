@@ -1,0 +1,44 @@
+import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import assert from "node:assert/strict";
+import { seats } from "../viewer/strategy.js";
+import { sizingConfig } from "./size-config.mjs";
+
+const [folder, concurrency="3"] = process.argv.slice(2);
+if (!folder) throw Error("node tools/size-plans.mjs <folder> [workers]");
+const base = await sizingConfig(+concurrency);
+const stack = base.focus.stack;
+const co = JSON.parse(await readFile(new URL("../config/size-field-co.json",import.meta.url)));
+assert.equal(co.stack,stack);
+const [grid, ...coExamples] = co.searches;
+// The numbers in the published sizing examples are experimental cases.
+// They do not change the standard ranges or the target used for ranking.
+const examples = {
+  UTG: [["SB",10,19],["BB",12,24]],
+  HJ: [["SB",11,21],["BB",12,24]],
+  BTN: [["SB",12,24],["BB",13,27]]
+};
+await mkdir(folder,{recursive:true});
+const save = (id, value) => writeFile(join(folder,id+".json"),JSON.stringify(value,null,2)+"\n");
+await save("screen",base);
+await save("fine",await sizingConfig(+concurrency,true));
+for (const op of seats.slice(0,-1)) {
+  const field = base.threeWay.field.openers.includes(op);
+  const joint = base.threeWay.lines.find(l => l.opener === op && l.solveOpen && l.stack === stack);
+  const opening = field ? op+".field" : joint ? op+"."+joint.caller+".BB.joint" : op;
+  const defenders = seats.slice(seats.indexOf(op)+1);
+  // Run late seats first to reuse the prefix up to SB. The earlier
+  // in-position callers still have to face the full remaining field.
+  const searches = defenders.toReversed().map(d => {
+    const ip = !["SB","BB"].includes(d) || op === "SB";
+    return {...grid,defenders:[d],threeBets:ip ? [6.5,...grid.threeBets] : [...grid.threeBets,16],
+      addMinimum:true};
+  });
+  if (op === "CO") searches.push(...coExamples);
+  for (const [d,t,f] of examples[op] ?? [])
+    searches.push({defenders:[d],threeBets:[t],fourBets:[f]});
+  const plan = {stack,opening,searches};
+  await save(op+"-direct",plan);
+  if (field || joint) await save(op+"-field",{...plan,field:true});
+  console.log(opening,defenders.join(" "),field || joint ? "direct + field" : "direct");
+}
