@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { rankPairs, compareSamples, rankedSamples } from "../tools/raise-grid.mjs";
+import { rankPairs, compareSamples, rankedSamples, sharedChoices } from "../tools/raise-grid.mjs";
 import { fourBetAt } from "../viewer/sizes.js";
 
 // Same six cells, deliberately different score origins across samples.
@@ -30,4 +30,13 @@ assert.equal(fourBetAt(single,11.5).samples[0].delta,null);
 assert.equal(fourBetAt(single,11.5,[11.5,25]).samples[0].delta,4);
 assert.throws(()=>fourBetAt(single,11.5,[11.5,27]),/Missing reference/);
 assert.equal(fourBetAt(group,10),undefined);
+const menu = rows => rows.map(([rule,...losses])=>({rule,amount:rule,losses}));
+const left = menu([[7,0,1],[9,3,4],[11,7,5]]);
+const right = menu([[9,3,2],[11,0,1]]);
+const shared = sharedChoices([left,right]);
+assert.deepEqual(shared.map(x=>x.rule),[9,11]);
+assert.deepEqual(shared[0].bySpot,[4,3]);
+assert.deepEqual(shared[0].excess,[3,2]);
+assert.deepEqual(sharedChoices([left.slice(1),right],[left,right])[0].excess,[3,2]);
+assert.deepEqual(sharedChoices([left,menu([[10,1,0]])]),[]);
 console.log("Sizing sensitivity checks passed.");

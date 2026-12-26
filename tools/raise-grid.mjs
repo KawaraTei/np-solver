@@ -77,3 +77,29 @@ export function compareSamples(primary, alternate) {
   const other = alternate.fixed[alternate.selected];
   return {...choice,alternate:[other.three,other.four]};
 }
+
+// Keep the original per-spot baselines even if a better amount is not
+// available everywhere. A missing amount has no measured payoff.
+export function sharedChoices(menus, unrestricted = menus) {
+  assert(menus.length && menus.every(m => m.length));
+  assert.equal(menus.length,unrestricted.length);
+  const maps = menus.map(list => {
+    const map = new Map(list.map(p => [p.rule,p]));
+    assert.equal(map.size,list.length);
+    for (const {losses} of list)
+      assert(losses.length && losses.every(x => Number.isFinite(x) && x >= 0));
+    return map;
+  });
+  const separate = unrestricted.map(list => Math.min(...list.map(p => Math.max(...p.losses))));
+  const results = [];
+  for (const rule of maps[0].keys()) {
+    const cells = maps.map(m => m.get(rule));
+    if (cells.some(c => !c)) continue;
+    const losses = cells.flatMap(p => p.losses);
+    const excess = cells.map((p,i) => Math.max(...p.losses) - separate[i]);
+    assert(excess.every(v => Number.isFinite(v) && v >= 0));
+    results.push({rule,amounts:cells.map(p => p.amount),worst:Math.max(...losses),
+      sum:losses.reduce((n,x) => n+x,0),bySpot:cells.map(p=>Math.max(...p.losses)),excess});
+  }
+  return results.sort((a,b) => a.worst-b.worst || a.sum-b.sum || a.amounts[0]-b.amounts[0]);
+}
