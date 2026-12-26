@@ -11,9 +11,8 @@ try
 {
     if (args is ["prepare", var path, var buckets, var samples, var seed, var workers, .. var tail] && tail.Length <= 1)
     {
-        var table = Runouts.Build(new Equity(), int.Parse(buckets), int.Parse(samples), int.Parse(seed),
+        Runouts.Prepare(path, new Equity(), int.Parse(buckets), int.Parse(samples), int.Parse(seed),
             int.Parse(workers), Log, stop.Token, tail.Length == 0 ? 1 : int.Parse(tail[0]));
-        table.Save(path);
         Log($"Saved {new FileInfo(path).Length / 1048576.0:F1} MiB");
     }
     else if (args is ["prepare3", var destination, var draws, var triSeed, var count])
@@ -24,11 +23,14 @@ try
     }
     else if (args is ["solve", var config, var output, var cache, .. var targets])
         Batch.Solve(Batch.ReadSettings(config), output, cache, Log, stop.Token, targets);
+    else if (args is ["cache", var spec, var directory, var stack])
+        Batch.Prepare(Batch.ReadSettings(spec), directory, int.Parse(stack), Log, stop.Token);
     else if (args is ["audit", var settings, var cacheDir, var depth, var decision, .. var hands])
         Batch.Audit(Batch.ReadSettings(settings), cacheDir, int.Parse(depth), decision, hands, Log, stop.Token);
     else
     {
         Console.Error.WriteLine("NpSolver solve <config.json> <output folder> <cache folder> [stack or stack-tree] ...");
+        Console.Error.WriteLine("NpSolver cache <config.json> <cache folder> <stack>");
         Console.Error.WriteLine("NpSolver audit <config.json> <cache folder> <stack> <decision ID> <hand> ...");
         Console.Error.WriteLine("NpSolver prepare <cache file> <flop groups> <samples> <seed> <workers> [turn groups per flop]");
         Console.Error.WriteLine("NpSolver prepare3 <cache file> <samples per triple> <seed> <workers>");

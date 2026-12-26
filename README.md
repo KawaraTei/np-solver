@@ -56,6 +56,7 @@ node tools/viewer.mjs serve .local/experiment 7362
 ```
 
 - `workers` は同時実行数の上限です。PCをほかの作業にも使う場合は小さくしてください。
+- `dotnet run -c Release --project src/NpSolver -- cache config/nl50.json .local/cache 100` で、100bb用の前処理だけを先に実行できます。`solve` から始めても不足分は自動で作ります。前処理を中断した場合は未完成のファイルを最初から作り直します。
 - `library/data/index.json` が閲覧対象を決めます。設定や計算方式が変わった結果は別のファイルになります。以前のファイルは自動削除しません。
 - `.local/cache` は再生成可能な計算用データです。ビュアーの閲覧には不要です。
 - `node tools/viewer.mjs export library .local/site` で静的配布用ファイルを生成します。空の専用ディレクトリを使い、生成したディレクトリの中身だけを静的ホストへ配置してください。スマホには公開ページのURLを共有します。ローカルサーバーは同じPC内からのアクセスに限定しています。

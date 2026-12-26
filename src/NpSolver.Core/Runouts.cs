@@ -48,7 +48,7 @@ public sealed class Runouts
         for (int j = 0; j < States; j++) Transpose[block + i * States + j] = block + j * States + i;
     }
 
-    public static Runouts Build(Equity eq, int flops, int samples, int seed, int threads, Action<string> log,
+    public static void Prepare(string path, Equity eq, int flops, int samples, int seed, int threads, Action<string> log,
         CancellationToken cancel = default, int turns = 1, int publicFlops = 1, bool bestOfThree = false)
     {
         if (threads is < 1 or > 32) throw new ArgumentOutOfRangeException(nameof(threads));
@@ -59,15 +59,45 @@ public sealed class Runouts
         var options = new ParallelOptions { MaxDegreeOfParallelism = threads, CancellationToken = cancel };
         var buckets = turns == 1 ? null : TurnBuckets.Build(data, flops, turns, options, log, reference);
         log($"Sampling {samples} opponent(s) per holding, board orbit and flop subset");
-        int finished = 0;
-        Parallel.For(0, Classes, options, h =>
+        result.Write(path, writer =>
         {
-            result.SampleRow(h, data, buckets, eq, blocks, cancel);
-            int n = Interlocked.Increment(ref finished);
-            if (n % 25 == 0) log($"Runout rows {n}/{Classes}");
+            // A 16 x 3 game with four public groups needs up to 760 MiB
+            // of counters per worker. Reuse them, and bound the number of
+            // completed rows waiting to be written in canonical hand order.
+            var buffers = new (int Win, int Loss)[threads][];
+            int batch = 3 * threads;
+            for (int start = 0; start < Classes; start += batch)
+            {
+                int end = Math.Min(Classes, start + batch);
+                int cursor = start - 1;
+                Parallel.For(0, threads, options, worker =>
+                {
+                    for (int h; (h = Interlocked.Increment(ref cursor)) < end;)
+                    {
+                        int size = (Classes - h) * result.Cells;
+                        var counts = buffers[worker];
+                        if (counts == null) counts = buffers[worker] = new (int, int)[size];
+                        else Array.Clear(counts, 0, size);
+                        result.SampleRow(h, data, buckets, eq, blocks, counts, cancel);
+                        result.ValidateRow(eq, h);
+                    }
+                });
+                for (int h = start; h < end; ++h)
+                {
+                    cancel.ThrowIfCancellationRequested();
+                    for (int v = h; v < Classes; ++v)
+                    {
+                        int k = h * Classes + v;
+                        var row = result.Distributions[k];
+                        writer.Write(row.Length);
+                        writer.Write(MemoryMarshal.AsBytes(row.AsSpan()));
+                        result.Distributions[k] = null!;
+                    }
+                    if ((h + 1) % 25 == 0) log($"Runout rows {h + 1}/{Classes}");
+                }
+            }
+            cancel.ThrowIfCancellationRequested();
         });
-        result.Validate(eq);
-        return result;
     }
 
     // Only the exposed three cards may determine the common information.
@@ -90,12 +120,12 @@ public sealed class Runouts
 
     // Each worker owns a full row. Rejecting incompatible deals instead of retrying
     // preserves the correct conditional frequency because all deals have equal mass.
-    private void SampleRow(int h, Strength.Table data, TurnBuckets? turns, Equity eq, int[] blocks, CancellationToken cancel)
+    private void SampleRow(int h, Strength.Table data, TurnBuckets? turns, Equity eq, int[] blocks,
+        (int Win, int Loss)[] counts, CancellationToken cancel)
     {
         var hands = Enumerable.Range(0, Pairs).Where(i => All[i].Id == h).ToArray();
         var rng = new Random(unchecked(Seed + h * 7919));
         int size = Cells;
-        var counts = new (int Win, int Loss)[(Classes - h) * size];
         int boardNumber = 0;
         foreach (var board in data.Boards)
         {
@@ -177,7 +207,7 @@ public sealed class Runouts
         }
     }
 
-    public void Save(string path)
+    private void Write(string path, Action<BinaryWriter> writeRows)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         string tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -191,12 +221,7 @@ public sealed class Runouts
                 writer.Write(Flops);
                 writer.Write(Samples);
                 writer.Write(Seed);
-                foreach (var row in Distributions)
-                {
-                    if (row == null) continue;
-                    writer.Write(row.Length);
-                    writer.Write(MemoryMarshal.AsBytes(row.AsSpan()));
-                }
+                writeRows(writer);
             }
             File.Move(tmp, path, true);
         }
@@ -224,13 +249,12 @@ public sealed class Runouts
             result.Distributions[h * Classes + v] = row;
         }
         if (reader.BaseStream.Position != reader.BaseStream.Length) throw new InvalidDataException("Unexpected cache data.");
-        result.Validate(eq);
+        for (int h = 0; h < Classes; ++h) result.ValidateRow(eq, h);
         return result;
     }
 
-    private void Validate(Equity eq)
+    private void ValidateRow(Equity eq, int h)
     {
-        for (int h = 0; h < Classes; ++h)
         for (int v = h; v < Classes; ++v)
         {
             int k = h * Classes + v, prev = -1;

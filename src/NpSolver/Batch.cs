@@ -162,22 +162,36 @@ internal static class Batch
         finally { File.Delete(tmp); }
     }
 
-    private static Runouts LoadRunouts(Settings cfg, string cacheDir, Equity eq, Action<string> log, CancellationToken cancel)
+    private static string EnsureRunouts(Settings cfg, string cacheDir, Equity eq, Action<string> log, CancellationToken cancel)
     {
         var c = cfg.Chance;
         int turns = c.Turns ?? 1;
         int groups = c.PublicFlops ?? 1;
         string path = Path.Combine(cacheDir, Runouts.CacheName(c.Flops, c.Samples, c.Seed, turns, groups, c.BestOfThree));
         if (!File.Exists(path))
-        {
-            var created = Runouts.Build(eq, c.Flops, c.Samples, c.Seed, cfg.Workers, log, cancel, turns, groups, c.BestOfThree);
-            created.Save(path);
-            return created;
-        }
+            Runouts.Prepare(path, eq, c.Flops, c.Samples, c.Seed, cfg.Workers, log, cancel, turns, groups, c.BestOfThree);
+        return path;
+    }
+
+    public static void Prepare(Settings cfg, string cacheDir, int stack, Action<string> log, CancellationToken cancel)
+    {
+        cfg.Check();
+        if (!cfg.Stacks.Contains(stack)) throw new ArgumentException("Unknown stack.");
+        var profile = cfg.ForStack(stack);
+        var eq = new Equity();
+        var path = EnsureRunouts(profile, cacheDir, eq, log, cancel);
+        log($"{Path.GetFileName(path)}: {new FileInfo(path).Length / 1048576.0:F1} MiB");
+        if (profile.ThreeWay != null) LoadProjection(profile, cacheDir, eq, log, cancel);
+    }
+
+    private static Runouts LoadRunouts(Settings cfg, string cacheDir, Equity eq, Action<string> log, CancellationToken cancel)
+    {
+        var c = cfg.Chance;
+        var path = EnsureRunouts(cfg, cacheDir, eq, log, cancel);
         log($"Loading {Path.GetFileName(path)}");
         var table = Runouts.Load(path, eq);
         if (table.Flops != c.Flops || table.Samples != c.Samples || table.Seed != c.Seed ||
-            table.Turns != turns || table.PublicFlops != groups || table.BestOfThree != c.BestOfThree)
+            table.Turns != (c.Turns ?? 1) || table.PublicFlops != (c.PublicFlops ?? 1) || table.BestOfThree != c.BestOfThree)
             throw new InvalidDataException("Cache does not match config: " + path);
         return table;
     }
