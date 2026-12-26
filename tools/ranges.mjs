@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { basename, join } from "node:path";
-import { comboCount, groupKey, comparisonSpots, directId, Library } from "../viewer/strategy.js";
+import { comboCount, groupKey, comparisonSpots, directId, firstMix, firstAction as bin, Library } from "../viewer/strategy.js";
 
 const [folder, file, ...args] = process.argv.slice(2);
 if (!file) throw new Error("node tools/ranges.mjs library observations.json [--basic] [--out=report.json] [--detail=BTN-BB]");
@@ -35,7 +35,6 @@ assert(args.every(s => ["--basic", "--out=" + out, "--detail=" + details].includ
 const pct = p => p == null ? "  —  " : (p * 100).toFixed(1).padStart(5);
 const sum = a => a.reduce((s, p) => s + p, 0);
 const rates = v => v.map(pct).join(" ");
-const bin = { Fold: 0, Limp: 1, Call: 1, Open: 2, ThreeBet: 2, Jam: 2 };
 const report = [];
 const revisions = {};
 console.log("100bb     | observed F / C / R | solver F / C / R  | all   C+R     C     R   | decision");
@@ -62,17 +61,10 @@ for (const spot of spots) {
     const q = ref[spot][h];
     assert(q?.length === 3 && q.every(p => Number.isFinite(p) && p >= 0 && p <= 1) &&
       Math.abs(sum(q) - 1) < .0001, "Invalid reference " + spot + " " + h);
-    const v = [0,0,0];
-    for (const a of n.actions) {
-      assert(Object.hasOwn(bin, a.move));
-      v[bin[a.move]] += a.mix[i];
-    }
-    const total = sum(v);
-    assert(v.every(p => p >= 0) && Math.abs(total - 1) < .0001);
+    const v = firstMix(n, i);
     const w = comboCount(h) / 1326;
     let diff = 0;
     for (let k = 0; k < 3; ++k) {
-      v[k] /= total;
       observed[k] += w * q[k];
       model[k] += w * v[k];
       shared[k] += w * Math.min(q[k], v[k]);

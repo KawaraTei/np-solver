@@ -43,6 +43,18 @@ export const actionOrder = ["Jam", "FourBet", "Squeeze", "ThreeBet", "Open", "Is
 export const sortActions = n => n.actions.slice().sort((a, b) => actionOrder.indexOf(a.move) - actionOrder.indexOf(b.move));
 export const label = a => moves[a.move].name + (["Fold", "Call", "Check", "Limp"].includes(a.move) ? "" : " " + bb(a.to));
 export const comboCount = hand => hand.endsWith("o") ? 12 : hand.endsWith("s") ? 4 : 6;
+// At a first decision, group jams with the other raises for comparison.
+export const firstAction = { Fold: 0, Limp: 1, Call: 1, Open: 2, ThreeBet: 2, Squeeze: 2, Jam: 2 };
+export function firstMix(node, i) {
+  const mix = [0, 0, 0];
+  for (const a of node.actions) {
+    if (!Object.hasOwn(firstAction, a.move)) throw Error("Unexpected action " + a.move);
+    mix[firstAction[a.move]] += a.mix[i];
+  }
+  const total = mix.reduce((s, x) => s + x, 0);
+  if (!(Math.abs(total - 1) < .0001 && mix.every(p => p >= 0))) throw Error("Invalid mix in " + node.id);
+  return mix.map(p => p / total);
+}
 export const expected = (n, i) => n.actions.reduce((sum, a) => sum + a.mix[i] * a.ev[i], 0);
 export const responders = opener => seats.slice(seats.indexOf(opener) + 1);
 export function gradient(actions, probability, direction = "right") {
@@ -180,6 +192,7 @@ export class Library {
             return { ...a, ...values };
           });
           nodes[index] = { ...n, own: row.own, actions };
+          if (row.squeezeStudy) nodes[index].squeezeStudy = row.squeezeStudy;
           if (row.foldAfterRaise) {
             if (row.foldAfterRaise.length !== 169) throw new Error("Mismatched BB responses");
             nodes[index].foldAfterRaise = row.foldAfterRaise;

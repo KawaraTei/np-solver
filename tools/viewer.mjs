@@ -6,7 +6,7 @@ import { join, resolve, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { strict as assert } from "node:assert";
-import { groupKey as key, comboCount, comparisonSpots, directId, Library, profileFor } from "../viewer/strategy.js";
+import { groupKey as key, comboCount, comparisonSpots, directId, firstMix, Library, profileFor } from "../viewer/strategy.js";
 import { responseToThreeBet } from "./fold-response.mjs";
 
 const ui = fileURLToPath(new URL("../viewer/", import.meta.url));
@@ -46,9 +46,53 @@ async function catalogBytes(catalog) {
   return encode({ ...catalog, entries, comparison });
 }
 
+// Include the control mix only in the requested hand table. In particular it
+// never increases the catalogue or the first load of a different stack.
+async function priceStudies(catalog) {
+  const local = join(data, "..", "squeezes.json");
+  const path = existsSync(local) ? local : join(ui, "..", "benchmarks", "squeezes-nl50-100.json");
+  if (!existsSync(path)) return;
+  const bytes = await readFile(path);
+  const { revisions, baseline, report } = JSON.parse(bytes);
+  const exact = catalog.threeWay?.squeezePlusCallStack === 100 &&
+    Object.entries(revisions).every(([group, digest]) => catalog.entries.some(e =>
+      e.stack === 100 && (e.field || e.solveOpen) && key(e) === group && e.digest === digest));
+  if (!exact) {
+    if (path === local && cmd !== "serve") throw Error("Squeeze comparison is stale. Regenerate it for the solved trees.");
+    return;
+  }
+  const rows = new Map();
+  for (const { id, ...row } of report) {
+    const group = id.split("-")[0];
+    assert(!rows.has(id) && revisions[group] && /^[0-9a-f]{64}$/.test(baseline[group]));
+    assert(row.controlMix.length === 169 && row.frequencies.length === 2);
+    rows.set(id, row);
+  }
+  return { rows, revision: createHash("sha256").update(bytes).digest("hex") };
+}
+function checkPrices(row, names, n) {
+  const size = n.actions.find(a => a.move === "Squeeze")?.to ?? null;
+  assert.equal(row.sizes[1], size);
+  assert.equal(row.sizes[0], size === null ? null : Math.round(n.facing * 50) / 10);
+  const rates = [[0,0,0], [0,0,0]];
+  let tv = 0;
+  for (const [i, h] of names.entries()) {
+    const w = comboCount(h) / 1326;
+    const p = row.controlMix[i], q = firstMix(n, i);
+    assert(p.length === 3 && p.every(v => v >= 0 && v <= 1) && Math.abs(p[0]+p[1]+p[2]-1) < .000003);
+    for (let k = 0; k < 3; ++k) {
+      tv += w * Math.abs(p[k] - q[k]) / 2;
+      rates[0][k] += w * p[k];
+      rates[1][k] += w * q[k];
+    }
+  }
+  assert(Math.abs(tv - row.tv) < .000002, n.id);
+  assert(rates.every((a,i) => a.every((v,k) => Math.abs(v - row.frequencies[i][k]) < .000002)), n.id);
+}
+
 // Transpose stack-major files into one navigation summary per line and one
 // hand table per decision. Comparing 15 depths never fetches 15 whole trees.
-function bundle(trees, names) {
+function bundle(trees, names, prices) {
   const details = new Map();
   const rows = trees.map(t => {
     const nodes = t.nodes.map(({ own, actions, ...n }) => {
@@ -57,7 +101,8 @@ function bundle(trees, names) {
       if (!details.has(file)) details.set(file, []);
       const hands = actions.map(({ move, mix, ev }) => ({ move, mix, ev }));
       const foldAfterRaise = responseToThreeBet(names, t, { ...n, actions })?.fold;
-      details.get(file).push({ stack: t.stack, own, actions: hands, foldAfterRaise });
+      const squeezeStudy = t.stack === 100 ? prices?.rows.get(n.id) : undefined;
+      details.get(file).push({ stack: t.stack, own, actions: hands, foldAfterRaise, squeezeStudy });
       return { ...n, actions: actions.map(({ mix, ev, ...a }) => a) };
     });
     return { stack: t.stack, opener: t.opener, history: [t.history.at(-1)], nodes };
@@ -85,9 +130,10 @@ async function servePack(name) {
   if (name === "index.json") return catalogBytes(catalog);
   const entries = catalog.entries.filter(e => key(e) === seat);
   if (!entries.length) throw new Error();
-  const revision = entries.map(e => e.digest).join("-");
+  const prices = entries.some(e => e.field || e.solveOpen) ? await priceStudies(catalog) : undefined;
+  const revision = entries.map(e => e.digest).join("-") + (prices?.revision ?? "");
   if (cache.get(seat)?.revision !== revision) {
-    const files = Promise.all(entries.map(checkedTree)).then(rows => bundle(rows.map(r => r.tree), catalog.hands));
+    const files = Promise.all(entries.map(checkedTree)).then(rows => bundle(rows.map(r => r.tree), catalog.hands, prices));
     cache.set(seat, { revision, files });
     files.catch(() => { if (cache.get(seat)?.files === files) cache.delete(seat); });
   }
@@ -100,6 +146,8 @@ async function inspect(writeTo) {
   const index = await readFile(join(data, "index.json"));
   const catalog = JSON.parse(index);
   const packedIndex = await catalogBytes(catalog);
+  const prices = await priceStudies(catalog);
+  let priceRows = 0;
   assert.equal(catalog.version, "pf-1");
   assert.equal(new Set(catalog.hands).size, 169);
   const liveFiles = new Set(catalog.entries.map(e => e.file));
@@ -150,6 +198,10 @@ async function inspect(writeTo) {
     maxPost = Math.max(maxPost, last.maxPostGainFraction);
     for (const n of tree.nodes) {
       const msg = e.file + " " + n.id;
+      if (e.stack === 100 && prices?.rows.has(n.id)) {
+        checkPrices(prices.rows.get(n.id), catalog.hands, n);
+        priceRows++;
+      }
       assert(n.probability >= 0 && n.probability <= 1 && n.pot >= 1.5, msg);
       assert.equal(n.own.length, 169);
       assert(n.own.every(x => x >= 0 && x <= 1));
@@ -194,11 +246,12 @@ async function inspect(writeTo) {
       for (const id of ids) allowance.add(id + "-hands.json");
     }
   }
+  assert.equal(priceRows, prices?.rows.size ?? 0, "Unknown decision in squeeze report");
   if (writeTo) {
     for (const item of await readdir(join(writeTo, "data")))
       assert(allowance.has(item), "Stale data present. Export into a new directory.");
     for (const groupTrees of trees.values()) {
-      for (const [name, contents] of bundle(groupTrees, catalog.hands)) {
+      for (const [name, contents] of bundle(groupTrees, catalog.hands, prices)) {
         assert(packPattern.test(name) && allowance.has(name));
         await writeFile(join(writeTo, "data", name), contents);
       }

@@ -473,7 +473,12 @@ dialog[open]:has(.study-list) {display:flex;flex-direction:column;overflow:hidde
 dialog:has(.study-list) .dialog-head {flex:none}
 #dialogBody:has(.study-list) {overflow-y:auto;overscroll-behavior:contain;padding-block-start:0}
 #dialogBody:has(.study-list) > p:first-child {padding-top:12px}
-.match-line:first-of-type,.match-line:nth-child(3),.study-label {font-size:.78rem;color:var(--muted)}
+.match-head,.study-label {font-size:.78rem;color:var(--muted)}
+.squeeze:not(:first-child) {margin-top:12px;border-top:1px solid var(--edge)}
+.squeeze summary {cursor:pointer;font-weight:600;padding-block:10px}
+.squeeze summary::marker {color:var(--mint)}
+.squeeze .match-head {margin-top:10px}
+.squeeze .match-line:last-child span:first-child,#squeezeHand .match-head span:first-child {color:var(--mint);font-weight:600}
 .study-row {width:100%;font-size:.94rem;min-height:48px;padding:5px 8px}
 .study-row strong {font-weight:600}
 .study-row small {display:block;color:var(--muted);font-size:.81rem;margin-top:2px}
@@ -496,11 +501,12 @@ button.study-row:hover {background:#27374d}
   .study-row {gap:4px;padding-inline:4px;font-size:.87rem}
   .study-row small,.study-label {font-size:.78rem}
   .match-line {font-size:.84rem;gap:4px}
+  .match-head {font-size:.77rem}
 }
 @media(max-width:360px) {
   #branches.many button {font-size:.75rem;padding-inline:2px}
   .score-pair div {gap:5px}
   .study-row {font-size:.8rem}
   .study-label {font-size:.72rem}
-  .match-line:nth-child(3) {font-size:.69rem}
+  .match-head {font-size:.69rem}
 }

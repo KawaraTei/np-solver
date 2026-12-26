@@ -1,7 +1,7 @@
 import {
   Library, readJson, seats, steps, moves, pct, ev, bb, label, color, sortActions, active, comboCount,
   expected, responders, gradient, stage, previous, title, describe, jamName, actionLine, rare, actionOrder,
-  groupKey, cutoff, reaches, threshold, minOwn, directId, comparisonSpots, profileFor,
+  groupKey, cutoff, reaches, threshold, minOwn, directId, comparisonSpots, profileFor, firstMix,
 } from "./strategy.js";
 import { defense, benchmark } from "./defense.js";
 
@@ -310,12 +310,54 @@ function studyList() {
   if (rows) body.push(el("p", "secondary", "参加一致はフォールドを除き、同じ手で同じ行動を取る量を両表の平均参加量で割った値です。"), comparisonSource());
   showModal(bb(studyStack) + " · 初手と応答", ...body);
 }
+function matchLine(...items) {
+  const p = el("div", "match-line");
+  for (const t of items) p.append(el("span", "", t));
+  return p;
+}
+function squeezeTable(parent, caption, values) {
+  const { sizes } = node.squeezeStudy;
+  const root = node.level === 1;
+  const head = matchLine(caption, "フォールド", "コール", "レイズ");
+  head.classList.add("match-head");
+  parent.replaceChildren(head);
+  for (const [i, row] of values.entries()) {
+    const name = sizes[i] == null ? ["5倍", "現行 ＋1人分"][i] : (i ? "現行 " : "") + bb(sizes[i]);
+    parent.append(matchLine(name, ...row.map((p, j) => root && j === 1 ? "—" : pct(p))));
+  }
+}
+function squeezeHand() {
+  const t = $("#squeezeHand");
+  if (t && node.squeezeStudy)
+    squeezeTable(t, lib.data.hands[hand], [node.squeezeStudy.controlMix[hand], firstMix(node, hand)]);
+}
+function drawSqueeze(box, collapse) {
+  const { frequencies, tv, sizes } = node.squeezeStudy;
+  const details = el("details", "squeeze");
+  details.open = !collapse;
+  const totals = el("div", "");
+  const selected = el("div", "");
+  selected.id = "squeezeHand";
+  squeezeTable(totals, "1,326コンボ", frequencies);
+  const price = sizes[0] == null ? "この局面のベット額は同じです。" :
+    "この局面では" + bb(sizes[0]) + "から" + bb(sizes[1]) + "に変わります。";
+  details.append(el("summary", "", "スクイーズ額の影響"),
+    el("p", "secondary", "コール後のスクイーズ額をオープンの5倍から、直接の3ベット額＋コール1人分に変えて再計算。" + price),
+    totals, selected, el("p", "secondary", "2つの金額設定で行動の配分が重ならない割合は、全1,326コンボの平均で" +
+      pct(tv) + "です。レイズにはオールインを含みます。"));
+  box.append(details);
+  squeezeHand();
+}
 function drawMatch() {
   const box = $("#match");
   const row = study && tree.stack === 100 && lib.data.comparison?.report.find(r => r.id === node.id);
-  box.hidden = !row;
+  const prices = study && node.squeezeStudy;
+  box.hidden = !row && !prices;
   box.replaceChildren();
-  if (!row) return;
+  if (row) drawReference(box, row);
+  if (prices) drawSqueeze(box, !!row);
+}
+function drawReference(box, row) {
   const head = el("div", "chart-head");
   head.append(el("h2", "", "公開図との一致度"), button("局面一覧", studyList, "text-button"));
   const pair = el("div", "score-pair");
@@ -325,15 +367,12 @@ function drawMatch() {
     pair.append(p);
   }
   box.append(head, pair);
-  const line = (...items) => {
-    const p = el("div", "match-line");
-    for (const t of items) p.append(el("span", "", t));
-    box.append(p);
-  };
   const root = node.level === 1;
-  line("1,326コンボ", "フォールド", root && tree.opener === "SB" ? "リンプ" : "コール", "レイズ");
+  const heading = matchLine("1,326コンボ", "フォールド", root && tree.opener === "SB" ? "リンプ" : "コール", "レイズ");
+  heading.classList.add("match-head");
+  box.append(heading);
   for (const [k, label] of [["model", "計算値"], ["observed", "公開図"]])
-    line(label, ...row[k].map((v,i) => i === 1 && root && tree.opener !== "SB" ? "—" : pct(v)));
+    box.append(matchLine(label, ...row[k].map((v,i) => i === 1 && root && tree.opener !== "SB" ? "—" : pct(v))));
   const help = button("集計方法と分類別の一致度", () => {
     const d = el("div", "explanation");
     d.append(el("h3", "", "全体と参加一致"),
@@ -385,8 +424,8 @@ function controls() {
   selected($("#field"), study).onclick = () => {
     if (study) return studyList();
     const actor = node.level === 2 && !tree.caller && node.id === opening + "-" + node.actor ? node.actor : null;
-    const id = directId(lib, opening, actor) || directId(lib, opening) ||
-      lib.data.entries.find(e => e.field).opener + ".field";
+    const id = directId(lib, opening, actor) || directId(lib, opening) || directId(lib, "BTN") ||
+      groupKey(lib.data.entries.find(e => e.field));
     go(studyStack, id, { study: true, keepFilter: !!actor });
   };
   $("#multi").hidden = !lib.data.entries.some(e => e.caller && !(e.solveOpen && e.opener === "BTN" && e.stack === studyStack));
@@ -559,6 +598,7 @@ function chooseHand(i, focus = false) {
   if (focus) cells[i].focus({ preventScroll: true });
   syncUrl();
   detail();
+  squeezeHand();
   drawChart();
 }
 function renderMatrix() {
@@ -1031,7 +1071,9 @@ function fail() {
 }
 try {
   lib = new Library(await readJson("./data/index.json"));
-  studyStack = lib.data.entries.find(e => e.field)?.stack;
+  const configured = lib.data.threeWay?.field?.stack;
+  studyStack = lib.data.entries.find(e => e.field ||
+    e.stack === configured && groupKey(e) === "BTN.SB.BB.joint")?.stack;
   if (studyStack) $("#field").textContent = studyTitle();
   $("#game").replaceChildren(lib.data.name, el("span", "", " · 6-max"));
   restore();

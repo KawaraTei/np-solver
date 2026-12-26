@@ -20,6 +20,17 @@
 
 対照計算では設定のコピーから `squeezePlusCallStack` だけを外し、別のライブラリに出力する。標準の倍率が5なら、同じ公開ボード分類と乱数で一律5倍の影響を分けて調べられる。
 
+```powershell
+$control = Get-Content -Raw config/nl50.json | ConvertFrom-Json
+$control.threeWay.PSObject.Properties.Remove("squeezePlusCallStack")
+$control | ConvertTo-Json -Depth 12 | Set-Content -Encoding utf8 .local/five.json
+dotnet run -c Release --project src/NpSolver -- solve .local/five.json .local/five .local/cache 100-UTG.field 100-HJ.field 100-CO.field 100-BTN.SB.BB.joint
+node tools/squeezes.mjs library .local/five --out=library/squeezes.json
+node tools/viewer.mjs check library
+```
+
+両方で計算が終わった同じ木だけを比較する。対象は初手、直接の応答、コールが1人入った後に初めて判断する席。集計は全1,326コンボで、TVはハンドごとにF・C・Rの配分が重ならない割合の平均。金額の変更は他の人の頻度や初手にも影響する。同じ乱数での再計算には反復や近似によるぶれも残る。ビュアーでは「スクイーズ額の影響」で全体と選択したハンドを比較できる。比較用ハンド表は自前の5倍の計算結果で、その局面を選んだときだけ読み込む。
+
 ### 資料の使い分け
 
 - [GTO Wizardの設定一覧](https://blog.gtowizard.com/status-and-info-about-our-solutions/) でレーキとオープン額を確認。Simpleなど、コールやリンプの選択肢が異なる系列がある。
