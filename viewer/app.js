@@ -1088,13 +1088,15 @@ $("#model").onclick = () => {
         "で" + m.chance.publicFlops + "組に分けます。" : "") +
     (m.chance.strengthDraws > 1 ? "強さの分類では、相手の手を" + m.chance.strengthDraws + "回引いて最強の手を残す分布を使います。" : "") +
     (m.chance.rangeGrouping === "All" || m.chance.rangeGrouping === "River" ?
-      "残ったレンジで" + (m.chance.rangeGrouping === "All" ? "全ストリート" : "リバー") + "の分類を更新します。" : "") +
+      "プリフロップ終了時のレンジで" + (m.chance.rangeGrouping === "All" ? "全ストリート" : "リバー") + "の分類を更新します。" : "") +
     (m.chance.rangeGrouping === "Opponent" ?
-      "残ったレンジで全ストリートを分類し、リバーでは相手の強さ別の勝敗分布を使います。" : "") +
+      "プリフロップ終了時のレンジで全ストリートを分類し、リバーでは相手の強さ別の勝敗分布を使います。" : "") +
+    (m.chance.rangeGrouping === "Outcomes" ?
+      "プリフロップ終了時のレンジを使い、フロップから相手の最終的な手の強さ別の勝敗分布も分類に反映します。" : "") +
     (m.chance.riverSignal === "Flush" ? "リバーで同じスートが3枚以上あるかを区別します。" :
       m.chance.riverSignal === "FourStraight" ? "リバーでストレートに使えるランクが4つ以上あるかを区別します。" : "") +
-    "ベットはポットの50%、" +
-    (m.chance.turns ? "75%、" : "") + "80%で、各ストリートのレイズは1回までです。" +
+    "ベット額はフロップでポットの50%、" +
+    (m.chance.turns ? "ターンで75%、" : "") + "リバーで80%です。レイズは各ストリート1回までです。" +
     (m.chance.turns ? "" : "ターン単独の判断は省略します。");
   if (tree.caller || tree.field) {
     const cfg = m.threeWay, t = cfg.accuracy;
@@ -1108,7 +1110,7 @@ $("#model").onclick = () => {
     else section("コールドコールとスクイーズ", scope + "他の席はフォールド固定です。" + squeeze);
     section("配札と勝率", "3人の6枚は重複しないように配り、途中で降りた人の手札も考慮します。配れる手札の組み合わせごとに" +
       cfg.samples.toLocaleString("ja") + "回ボードを抽選し、同着時はポットを等分します。");
-    section("コール後の近似", headsUp + "3人でフロップを見た場合はフロップとリバーでポットの50%、80%をベットでき、応答はコールとフォールドです。");
+    section("コール後の近似", headsUp + "3人でフロップを見た場合、ベット額はフロップでポットの50%、リバーで80%です。応答はコールとフォールドです。");
     section("頻度とEV", "到達時はこの局面に来たレンジでの頻度、残存率はその手札で自分がここまでの行動を取る確率です。残存率" + pct(minOwn) + "未満をレンジ外とします。コールの金額は追加分です。EVはここで降りたときとの差です。" + evNote);
     section("到達率と精度", tree.opener + "の初手からこの局面に進む確率は" + reaches(node) +
       "です。到達率" + cutoff(node) + "の頻度・EVは参考値です。コール後の価値を固定すると、各席が単独で戦略を変えて得られる改善幅の合計は、" +
