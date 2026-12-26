@@ -3,7 +3,7 @@ import {
   expected, responders, gradient, stage, previous, title, describe, jamName, actionLine, rare, actionOrder,
   groupKey, cutoff, reaches, threshold, minOwn, directId, comparisonSpots, profileFor, firstMix,
 } from "./strategy.js";
-import { defense, benchmark } from "./defense.js";
+import { defense, benchmark, compareToCall } from "./defense.js";
 
 const $ = q => document.querySelector(q);
 const main = $("main");
@@ -867,6 +867,44 @@ function showContinuation() {
   showModal(lib.data.hands[hand] + " · 後続の判断とEV", panel);
 }
 
+function replyDetails(current, raise) {
+  const details = el("details", "reply-detail");
+  details.append(el("summary", "", "応答別のEV寄与とBBのコール比較"));
+  const comparison = compareToCall(node, current);
+  const name = current.hand;
+  const table = el("table");
+  table.createCaption().textContent = "BBが" + name + "で" + bb(raise.to) + "に3ベット";
+  const head = table.createTHead().insertRow();
+  for (const text of [tree.opener + "の応答", "確率", "EV寄与 (bb)"]) head.append(el("th", "", text));
+  const body = table.createTBody();
+  for (const r of node.replies) {
+    const tr = body.insertRow();
+    tr.insertCell().textContent = r.move === "FourBet" ? label(r) : moves[r.move].name;
+    tr.insertCell().textContent = pct(r.probability[hand]);
+    const value = r.contribution[hand];
+    const cell = tr.insertCell();
+    cell.textContent = ev(value);
+    cell.className = value > 0 ? "profit" : value < 0 ? "loss" : "";
+  }
+  const total = table.createTFoot().insertRow();
+  total.insertCell().textContent = "3ベットEV";
+  total.insertCell();
+  total.insertCell().textContent = ev(current.ev);
+  details.append(table, el("p", "secondary", "EV寄与は応答時の平均損益に確率を掛けた値です。コール分は合計から逆算し、差は丸め前に求めます。"));
+  const line = el("div", "reply-gap");
+  const delta = comparison.delta;
+  line.append("BBのコールEV " + ev(comparison.call) + " bb",
+    el("strong", "", Math.abs(delta) < .0005 ? "EV差 0.001 bb未満" :
+      (delta > 0 ? "3ベット" : "コール") + "が" + Math.abs(delta).toFixed(3) + " bb高い"));
+  details.append(line);
+  if (comparison.equalFold != null) {
+    const p = el("p", "secondary", "相手が続行したときの平均損益を固定すると、");
+    p.append(el("strong", "", tree.opener + "のフォールド率 " + pct(comparison.equalFold)), " で3ベットとコールが同じEVになります。");
+    details.append(p);
+  }
+  return details;
+}
+
 $("#defense").onclick = () => {
   const stats = defense(lib.data.hands, node);
   if (!stats) return;
@@ -907,6 +945,8 @@ $("#defense").onclick = () => {
   panel.append(heading);
   if (current.p != null) {
     const split = el("table", "split");
+    const header = split.createTHead().insertRow();
+    for (const title of [tree.opener + "の応答", "確率", "応答時の平均損益"]) header.append(el("th", "", title));
     const body = split.createTBody();
     const row = (text, rate, value) => {
       const tr = body.insertRow();
@@ -920,6 +960,7 @@ $("#defense").onclick = () => {
     row(tree.opener + "が続行", 1 - current.p, current.continued);
     row("3ベットのEV", null, current.ev);
     panel.append(split, el("p", "secondary", "BBが降りた場合を0bbとした収支。続行にはコールと再レイズを含みます。"));
+    panel.append(replyDetails(current, stats.raise));
   }
   const tabs = el("div", "segments small defense-tabs");
   const headingList = el("h3", "", "3ベットする手札");
@@ -1029,7 +1070,13 @@ $("#model").onclick = () => {
   const headsUp = "2人でフロップに進む場合、手札をフロップで" + m.chance.flops + "組、" +
     (m.chance.turns ? "ターンで各" + m.chance.turns + "組、" : "") +
     "リバーで8段階に分けます。" + (m.chance.publicFlops ?
-      "フロップの最高ランクを両者共通の" + m.chance.publicFlops + "組に分けます。" : "") +
+      "両者が見るフロップは" + (m.chance.flopSignal === "Distribution" ? "手札の強さの分布" : "最高ランク") +
+        "で" + m.chance.publicFlops + "組に分けます。" : "") +
+    (m.chance.strengthDraws > 1 ? "強さの分類では、相手の手を" + m.chance.strengthDraws + "回引いて最強の手を残す分布を使います。" : "") +
+    (m.chance.rangeGrouping === "All" || m.chance.rangeGrouping === "River" ?
+      "残ったレンジで" + (m.chance.rangeGrouping === "All" ? "全ストリート" : "リバー") + "の分類を更新します。" : "") +
+    (m.chance.riverSignal === "Flush" ? "リバーで同じスートが3枚以上あるかを区別します。" :
+      m.chance.riverSignal === "FourStraight" ? "リバーでストレートに使えるランクが4つ以上あるかを区別します。" : "") +
     "ベットはポットの50%、" +
     (m.chance.turns ? "75%、" : "") + "80%で、各ストリートのレイズは1回までです。" +
     (m.chance.turns ? "" : "ターン単独の判断は省略します。");

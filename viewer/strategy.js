@@ -194,9 +194,12 @@ export class Library {
           });
           nodes[index] = { ...n, own: row.own, actions };
           if (row.squeezeStudy) nodes[index].squeezeStudy = row.squeezeStudy;
-          if (row.foldAfterRaise) {
-            if (row.foldAfterRaise.length !== 169) throw new Error("Mismatched BB responses");
-            nodes[index].foldAfterRaise = row.foldAfterRaise;
+          if (row.replies) {
+            const fold = row.replies.find(r => r.move === "Fold");
+            if (!fold || row.replies.some(r => r.probability.length !== 169 || r.contribution.length !== 169))
+              throw new Error("Mismatched BB responses");
+            nodes[index].replies = row.replies;
+            nodes[index].foldAfterRaise = fold.probability;
           }
           group.set(t.stack, { ...t, key, caller: entry.caller, solveOpen: entry.solveOpen, field: entry.field, nodes });
         }

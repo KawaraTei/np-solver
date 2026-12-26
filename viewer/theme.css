@@ -87,6 +87,14 @@ h1 {font-size:1.38rem;font-weight:650;line-height:1.22;letter-spacing:-.04em;mar
 .defense-panel h3 {display:flex;align-items:center;justify-content:space-between;font-size:1rem;margin:21px 0 10px}
 .defense-panel .split tr:last-child td {border:0}
 .defense-panel .split td {padding:8px 0}
+.reply-detail {margin-block:12px;border-block:1px solid var(--line)}
+.reply-detail summary {cursor:pointer;padding-block:12px;color:var(--mint);font-weight:600;font-size:.92rem}
+.reply-detail caption {text-align:left;padding-block:3px 6px;font-weight:650}
+.reply-detail tfoot td {font-weight:650;border-bottom:0}
+.reply-gap {display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:space-between;font-size:.88rem;line-height:1.5}
+.reply-detail strong {color:var(--white)}
+.reply-detail p strong {white-space:nowrap}
+.reply-detail[open] {padding-bottom:5px}
 .defense-tabs button {flex:1;white-space:nowrap}
 .defense-row {display:grid;grid-template-columns:16% 26% 28% 30%;align-items:center;text-align:right;width:100%;min-height:40px;border-bottom:1px solid var(--line);font-size:.9rem;padding:0 5px}
 .defense-head {font-size:.8rem;color:var(--muted);min-height:50px;white-space:pre-line;line-height:1.35;position:sticky;top:60px;background:#151f2e}

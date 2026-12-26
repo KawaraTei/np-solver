@@ -74,3 +74,31 @@ export function responseToThreeBet(names, tree, bb, detail = false) {
   });
   return { fold, reach, reply, branches };
 }
+
+// Values measured at the BB decision, before paying for the 3-bet.
+// Stored postflop tables are averaged across outer iterations. The call
+// contribution is the residual of that saved EV, not a new flop solve.
+export function threeBetReplies(tree, bb, response) {
+  const { branches } = response;
+  const raise = bb.actions.find(a => a.move === "ThreeBet");
+  const cost = raise.to - bb.paid;
+  const remaining = raise.ev.slice();
+  const rows = branches.map(({ action, probability }) => {
+    const { move, to } = action;
+    const row = { move, to, probability: probability.map(p => +p.toFixed(7)) };
+    if (move === "Call") return row;
+    const next = move === "Fold" ? null : tree.nodes.find(x => x.id === action.next);
+    if (move !== "Fold" && (next?.actor !== "BB" || next.paid !== raise.to))
+      throw new Error("Invalid response to 3-bet " + bb.id);
+    row.contribution = probability.map((p, h) => {
+      const value = next ? next.actions.reduce((s, a) => s + a.mix[h] * a.ev[h], 0) - cost : bb.pot;
+      remaining[h] -= p * value;
+      return +(p * value).toFixed(7);
+    });
+    return row;
+  });
+  const call = rows.find(b => b.move === "Call");
+  if (!call) throw new Error("Missing call after 3-bet " + bb.id);
+  call.contribution = remaining.map(x => +x.toFixed(7));
+  return rows;
+}

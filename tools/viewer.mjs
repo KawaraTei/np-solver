@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { strict as assert } from "node:assert";
 import { groupKey as key, comboCount, comparisonSpots, directId, firstMix, Library, profileFor } from "../viewer/strategy.js";
-import { responseToThreeBet } from "./fold-response.mjs";
+import { responseToThreeBet, threeBetReplies } from "./fold-response.mjs";
 import { continuationReader } from "./continuation.mjs";
 
 const ui = fileURLToPath(new URL("../viewer/", import.meta.url));
@@ -114,9 +114,11 @@ function bundle(trees, catalog, prices) {
       const hands = actions.map(({ move, mix, ev }, i) => ({
         move, mix, ev, best: values?.[i].map(v => +v.toFixed(5))
       }));
-      const foldAfterRaise = responseToThreeBet(names, t, { ...n, actions })?.fold;
+      const bb = { ...n, actions };
+      const response = responseToThreeBet(names, t, bb, true);
+      const replies = response && threeBetReplies(t, bb, response);
       const squeezeStudy = t.stack === 100 ? prices?.rows.get(n.id) : undefined;
-      details.get(file).push({ stack: t.stack, own, actions: hands, foldAfterRaise, squeezeStudy });
+      details.get(file).push({ stack: t.stack, own, actions: hands, replies, squeezeStudy });
       return { ...n, actions: actions.map(({ mix, ev, ...a }) => a) };
     });
     return { stack: t.stack, opener: t.opener, history: [t.history.at(-1)], nodes };
@@ -219,7 +221,7 @@ async function inspect(writeTo) {
       assert(n.probability >= 0 && n.probability <= 1 && n.pot >= 1.5, msg);
       assert.equal(n.own.length, 169);
       assert(n.own.every(x => x >= 0 && x <= 1));
-      const response = responseToThreeBet(catalog.hands, tree, n);
+      const response = responseToThreeBet(catalog.hands, tree, n, true);
       if (response) {
         const three = n.actions.find(a => a.move === "ThreeBet");
         const fold = response.reply.actions.find(a => a.move === "Fold");
@@ -235,6 +237,18 @@ async function inspect(writeTo) {
         assert(Math.abs(arrives - n.probability) < .00003, msg + " blocker reach");
         assert(Math.abs(raises - response.reply.probability) < .00003, msg + " 3-bet reach");
         assert(Math.abs(folded - response.reply.probability * fold.frequency) < .00003, msg + " opener fold");
+        const replies = threeBetReplies(tree, n, response);
+        for (const r of replies) {
+          const prob = response.reach.reduce((v, a, i) =>
+            v + a * comboCount(catalog.hands[i]) / 1326 * three.mix[i] * r.probability[i], 0);
+          const saved = response.reply.actions.find(a => a.move === r.move);
+          assert(Math.abs(prob - response.reply.probability * saved.frequency) < .00003, msg + " " + r.move);
+        }
+        for (let i = 0; i < 169; ++i) {
+          const p = replies.reduce((s, r) => s + r.probability[i], 0);
+          const ev = replies.reduce((s, r) => s + r.contribution[i], 0);
+          assert(Math.abs(p - 1) < .00003 && Math.abs(ev - three.ev[i]) < .000001, msg + " 3-bet EV");
+        }
       }
       assert(Math.abs(n.actions.reduce((s, a) => s + a.frequency, 0) - 1) < 1e-6, msg);
       for (const a of n.actions) {

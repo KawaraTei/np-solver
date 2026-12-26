@@ -4,8 +4,8 @@ import { join, basename } from "node:path";
 import { createHash } from "node:crypto";
 import { groupKey, profileFor, comboCount } from "../viewer/strategy.js";
 import { byClass, clashes } from "../viewer/river-cards.js";
-import { defense, benchmark } from "../viewer/defense.js";
-import { responseToThreeBet } from "./fold-response.mjs";
+import { defense, benchmark, compareToCall } from "../viewer/defense.js";
+import { responseToThreeBet, threeBetReplies } from "./fold-response.mjs";
 
 const [folder = "library", depth = "100", id = "BTN-BB", ...selection] = process.argv.slice(2);
 const data = join(folder, "data");
@@ -60,6 +60,7 @@ if (split) {
   // whose displayed EV is relative to folding *there*, after investing more.
   const cost = report.raise.to - n.paid;
   const branches = response.branches;
+  const replies = threeBetReplies(tree, n, response);
   const call = branches.find(b => b.action.move === "Call");
   assert(call);
   const wins = await readFile(new URL("../src/NpSolver.Core/Data/hu.win", import.meta.url));
@@ -82,15 +83,9 @@ if (split) {
     "  EV|called  HU checkdown  difference");
   for (const name of new Set(list)) {
     const h = cfg.hands.indexOf(name);
-    const parts = branches.map(({ action, probability: p }) => {
-      if (action.move === "Fold") return p[h] * n.pot;
-      if (action.move === "Call") return 0;
-      const decision = tree.nodes.find(x => x.id === action.next);
-      assert(decision?.actor === "BB" && decision.paid === report.raise.to);
-      return p[h] * (sum(decision.actions.map(a => a.mix[h] * a.ev[h])) - cost);
-    });
-    const residual = report.raise.ev[h] - sum(parts);
-    parts[branches.indexOf(call)] = residual;
+    const parts = replies.map(r => r.contribution[h]);
+    const residual = parts[branches.indexOf(call)];
+    assert(Math.abs(sum(parts) - report.raise.ev[h]) < 1e-6, name + " reply sum");
     const meaningful = call.probability[h] >= .005;
     const ev = meaningful ? residual / call.probability[h] : null;
     // Independent check-through baseline with the same conditioned range,
@@ -107,5 +102,18 @@ if (split) {
     console.log(name.padEnd(7) + branches.map((b, k) =>
       (fmt(b.probability[h], 1) + "/" + bb(parts[k])).padStart(14)).join(" "),
       bb(ev).padStart(10), bb(check).padStart(13), bb(meaningful ? ev - check : null).padStart(11));
+  }
+  console.log("Equal EV with BB flat (fixed continuation EV or fixed reply probabilities)");
+  console.log("Hand    3b - flat   OppFold  EqualFold   delta pp   Required EV change if called");
+  for (const name of new Set(list)) {
+    const h = cfg.hands.indexOf(name);
+    const row = report.rows[h];
+    const { delta, equalFold } = compareToCall(n, row);
+    const diff = equalFold == null ? "—" : ((equalFold - row.p) * 100).toFixed(3);
+    const shift = call.probability[h] >= .005 ? -delta / call.probability[h] : null;
+    if (equalFold != null)
+      assert(Math.abs(equalFold * n.pot + (1 - equalFold) * row.continued - a("Call").ev[h]) < 1e-8);
+    console.log(name.padEnd(7), bb(delta).padStart(9), fmt(row.p).padStart(9),
+      fmt(equalFold).padStart(10), diff.padStart(10), bb(shift).padStart(11));
   }
 }

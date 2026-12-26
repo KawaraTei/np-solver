@@ -37,3 +37,15 @@ export function defense(hands, node) {
   return { actions, rows, dependent, raise, cost: node.facing - node.paid,
     dependentCombos: dependent.reduce((s, r) => s + r.combos, 0) };
 }
+
+// Hold the opponent's continuation mix and the two conditional EVs fixed.
+// This is a local sensitivity measurement, not a new opponent strategy.
+export function compareToCall(node, row) {
+  const call = node.actions.find(a => a.move === "Call");
+  const delta = row.ev - call.ev[row.i];
+  const span = row.continued == null ? 0 : node.pot - row.continued;
+  const fraction = Math.abs(span) < 1e-6 ? null :
+    (call.ev[row.i] - row.continued) / span;
+  const equalFold = fraction != null && fraction >= 0 && fraction <= 1 ? fraction : null;
+  return { call: call.ev[row.i], delta, equalFold };
+}
