@@ -202,7 +202,8 @@ internal static class Batch
         string indexPath = Path.Combine(data, "index.json");
         // Ignore unrelated branches in both the solver inputs and cache key.
         string Key(Seat seat) => Hash(JsonSerializer.SerializeToUtf8Bytes(new {
-            Version, cfg.Rake, cfg.Cap, Sizing = cfg.SizesFor(seat),
+            Version = cfg.Chance.Turns == null ? Version : "pf-turn-dcfr-1",
+            cfg.Rake, cfg.Cap, Sizing = cfg.SizesFor(seat),
             cfg.Chance, Accuracy = cfg.For(seat)
         }, Json))[..16];
         var keys = cfg.Seats.ToDictionary(s => s, Key);
@@ -214,7 +215,8 @@ internal static class Batch
             foreach (var line in multi.Lines)
             {
                 string key = line.SolveOpen ? Hash(JsonSerializer.SerializeToUtf8Bytes(new {
-                    Algorithm = "joint-1", cfg.Rake, cfg.Cap, Sizing = cfg.SizesFor(line.Opener),
+                    Algorithm = cfg.Chance.Turns == null ? "joint-1" : "joint-turn-dcfr-1",
+                    cfg.Rake, cfg.Cap, Sizing = cfg.SizesFor(line.Opener),
                     cfg.Chance, multi.Squeeze, multi.Samples, multi.Accuracy
                 }, Json))[..16] : Hash(JsonSerializer.SerializeToUtf8Bytes(new {
                     Algorithm = "sq-1", BaseKey = keys[line.Opener], multi.Squeeze, multi.Samples, multi.Accuracy

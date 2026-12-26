@@ -39,7 +39,7 @@ internal sealed class Joint
             total += a + b;
             foreach (var p in runouts.Distributions[k])
             {
-                int i = p.Index, j = i % States * States + i / States;
+                int i = p.Index, j = runouts.Transpose[i];
                 double w = p.Win, l = p.Loss;
                 mass[i] += a * (w + l);
                 mass[j] += b * (w + l);
@@ -87,7 +87,7 @@ internal sealed class ReturnTable(int states)
             double x = 0, y = 0, reverseX = 0, reverseY = 0;
             foreach (var p in data.Distributions[h * Classes + v])
             {
-                int i = p.Index, j = i % states * states + i / states;
+                int i = p.Index, j = data.Transpose[i];
                 double w = p.Win, l = p.Loss, m = w + l;
                 x += m * Oop[i] + w * Pot[i];
                 y += m * Ip[i] + l * Pot[i];

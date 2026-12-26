@@ -104,6 +104,7 @@ internal sealed class Postflop
         bool acting = n.Actor == hero;
         var s = n.Policy;
         Array.Fill(output, acting && best ? double.NegativeInfinity : 0);
+        bool haveMass = false;
         for (int a = 0; a < s.Count; ++a)
         {
             var edge = n.Edges[a];
@@ -118,16 +119,19 @@ internal sealed class Postflop
                 double matched = edge.Matched;
                 double total = pot + 2 * matched;
                 double won = total - rules.Fee(total);
-                Maths.Product(round.Mass[hero], y, v);
+                // At the acting player's decision fold and call face exactly
+                // the same opponent reach. On the opponent's turn it changes.
+                if (!haveMass) Maths.Product(round.Mass[hero], y, n.Scratch);
+                haveMass = acting;
                 if (edge.Folded == -1)
                 {
-                    Maths.Product(round.Win[hero], y, n.Scratch);
-                    for (int i = 0; i < output.Length; i++) v[i] = n.Scratch[i] * won - v[i] * matched;
+                    Maths.Product(round.Win[hero], y, v);
+                    for (int i = 0; i < output.Length; i++) v[i] = v[i] * won - n.Scratch[i] * matched;
                 }
                 else
                 {
                     double net = edge.Folded == hero ? -matched : won - matched;
-                    for (int i = 0; i < output.Length; i++) v[i] *= net;
+                    for (int i = 0; i < output.Length; i++) v[i] = n.Scratch[i] * net;
                 }
             }
             else if (edge.Child.Street == n.Street) Visit(edge.Child, hero, x, y, v, best);
@@ -138,7 +142,8 @@ internal sealed class Postflop
                 Visit(edge.Child, hero, n.LongHero, n.LongOpp, n.LongValue, best);
                 Array.Clear(v);
                 int width = n.LongValue.Length / v.Length;
-                for (int i = 0; i < n.LongValue.Length; i++) v[i / width] += n.LongValue[i];
+                for (int i = 0; i < v.Length; i++)
+                for (int j = 0; j < width; j++) v[i] += n.LongValue[i * width + j];
             }
             if (!acting)
                 for (int i = 0; i < output.Length; i++) output[i] += v[i];
@@ -147,7 +152,11 @@ internal sealed class Postflop
             else
                 for (int i = 0; i < output.Length; i++) output[i] += p[i] * v[i];
         }
-        if (acting && t > 0) s.Update(own, output, t);
+        if (acting && t > 0)
+        {
+            if (chance.Streets.Length == 3) s.DiscountedUpdate(own, output, t);
+            else s.Update(own, output, t);
+        }
     }
 
     private void Export(Node n, double[] oop, double[] ip, ReturnTable output)
@@ -176,14 +185,21 @@ internal sealed class Postflop
             double bNet = (edge.Folded == 0 ? won : 0) - edge.Matched;
             int stride = chance.States / x.Length;
             for (int i = 0; i < chance.States; ++i)
-            for (int j = 0; j < chance.States; ++j)
             {
-                double pxy = x[i / stride] * y[j / stride];
-                int k = i * chance.States + j;
-                output.Visits[k] += pxy;
-                output.Oop[k] += pxy * aNet;
-                output.Ip[k] += pxy * bNet;
-                if (edge.Folded == -1) output.Pot[k] += pxy * won;
+                double xi = x[i / stride];
+                int k = i * chance.States;
+                for (int j = 0; j < y.Length; ++j)
+                {
+                    double pxy = xi * y[j];
+                    if (pxy == 0) { k += stride; continue; }
+                    for (int end = k + stride; k < end; ++k)
+                    {
+                        output.Visits[k] += pxy;
+                        output.Oop[k] += pxy * aNet;
+                        output.Ip[k] += pxy * bNet;
+                        if (edge.Folded == -1) output.Pot[k] += pxy * won;
+                    }
+                }
             }
         }
     }

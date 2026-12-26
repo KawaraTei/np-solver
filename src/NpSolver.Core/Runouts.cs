@@ -20,6 +20,7 @@ public sealed class Runouts
     public int Seed { get; }
     internal readonly record struct Point(int Index, float Win, float Loss);
     internal readonly Point[][] Distributions = new Point[Classes * Classes][];
+    internal int[] Transpose { get; }
 
     private Runouts(int flops, int samples, int seed, int turns)
     {
@@ -29,6 +30,9 @@ public sealed class Runouts
         Samples = samples;
         Seed = seed;
         Turns = turns;
+        Transpose = new int[States * States];
+        for (int i = 0; i < States; i++)
+        for (int j = 0; j < States; j++) Transpose[i * States + j] = j * States + i;
     }
 
     public static Runouts Build(Equity eq, int flops, int samples, int seed, int threads, Action<string> log,

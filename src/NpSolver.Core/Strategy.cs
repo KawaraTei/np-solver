@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.Intrinsics;
 
 namespace NpSolver;
 
@@ -83,7 +84,8 @@ internal sealed class Strategy
     }
 
     // DCFR (Brown & Sandholm): positive regret exponent 1.5, negative
-    // exponent 0, quadratic averaging. Used for the 3-player preflop game.
+    // exponent 0, quadratic averaging. Used in the three-player preflop
+    // game and in the deeper heads-up tree with a turn.
     public void DiscountedUpdate(double[] reach, double[] expected, int step)
     {
         double t = step, power = t * Math.Sqrt(t);
@@ -119,6 +121,19 @@ internal static class Maths
     public static void Product(double[] m, double[] x, double[] output)
     {
         int n = x.Length;
+        if (Vector512.IsHardwareAccelerated && Vector<double>.Count == 4 && (n & 7) == 0)
+        {
+            // One load for the two 256-bit accumulators in Dot. Keep exactly
+            // the same addition order, including the final horizontal sum.
+            for (int i = 0; i < output.Length; ++i)
+            {
+                var sum = Vector512<double>.Zero;
+                for (int j = 0; j < n; j += 8)
+                    sum += Vector512.LoadUnsafe(ref m[i * n + j]) * Vector512.LoadUnsafe(ref x[j]);
+                output[i] = Vector.Sum((sum.GetLower() + sum.GetUpper()).AsVector());
+            }
+            return;
+        }
         for (int i = 0; i < output.Length; ++i) output[i] = Dot(m, i * n, x);
     }
 
