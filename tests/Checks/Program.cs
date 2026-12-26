@@ -6,6 +6,11 @@ if (args is ["--turn", var basicCache, var turnCache])
     TurnChecks.Run(equity, basicCache, turnCache);
     return;
 }
+if (args is ["--joint", var threeFile, var roundsToTrain])
+{
+    ThreeChecks.Joint(equity, threeFile, int.Parse(roundsToTrain));
+    return;
+}
 if (args is ["--squeeze", var triFile, var input, var iterations, .. var options])
 {
     ThreeChecks.SqueezeProfile(equity, triFile, input, int.Parse(iterations), options);

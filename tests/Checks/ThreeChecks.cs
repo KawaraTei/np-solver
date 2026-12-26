@@ -4,6 +4,50 @@ using static NpSolver.Cards;
 
 internal static class ThreeChecks
 {
+    public static void Joint(Equity eq, string file, int count)
+    {
+        var chance = ThreeWayChance.Load(file, eq);
+        var sizing = new Sizing([2, 2, 2.3, 2.5, 3], 3.2, 4.2, 4.4, 2.25, 2.5);
+        var rules = new Rules(100, .05, 4);
+        var tree = new Squeeze(new Projection(eq, chance), rules, sizing, Seat.BTN, Seat.SB, null, 5);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        tree.Train(count);
+        var result = tree.Finish();
+        var nodes = result.Spots.ToDictionary(n => n.Id);
+        var btn = result.Spots[0];
+        var sb = nodes[tree.ResponseId];
+        var fold = nodes[sb.Id + "-f"];
+        var call = nodes[sb.Id + "-c"];
+        That(btn.Actor == Seat.BTN && btn.Choices[1].Move == Move.Open && sb.Actor == Seat.SB, "Initial order");
+        Near(Mean(btn.Reach), 1, 1e-10, "First-in reach");
+        Near(Mean(sb.Reach), result.OpenRate, 1e-10, "SB faces the learned BTN open");
+        Near(Mean(fold.Reach), result.OpenRate * Engine.Frequency(sb, 0), 1e-10, "BB after SB folds");
+        Near(fold.Pot, 4, 1e-12, "Folded SB remains in pot");
+        Near(call.Pot, 6, 1e-12, "No extra blind when SB calls");
+        Near(fold.Choices.Single(c => c.Move == Move.ThreeBet).To, 11, 1e-10, "BB 3-bet");
+        Near(call.Choices.Single(c => c.Move == Move.Squeeze).To, 12.5, 1e-10, "BB squeeze");
+        // Direct weighted sums over the BTN and folded SB. BB checkdown
+        // equity must account for both hands and only the additional call.
+        foreach (string name in new[] { "AA", "99", "A5s", "76o" })
+        {
+            int h = Array.IndexOf(Names, name);
+            double mass = 0, share = 0;
+            for (int v = 0; v < Classes; v++)
+            for (int z = 0; z < Classes; z++)
+            {
+                int k = ThreeWayChance.At(h, v, z);
+                double w = chance.Deals[k] * btn.Mix[1][v] * sb.Mix[0][z];
+                mass += w;
+                share += w * chance.Pair[k];
+            }
+            Near(fold.Reach[h], mass / (Combos(h) * 1225d * 1128), 1e-10, "BB blocker reach");
+            Near(fold.Ev[1][h], share / mass * (5.5 - rules.Fee(5.5)) - 1.5, 1e-9, "BB call after SB folds");
+            Near(btn.Ev[0][h], 0, 1e-10, "BTN may fold for free");
+        }
+        Console.WriteLine($"Joint {nodes.Count} decisions, {count} steps in {clock.Elapsed.TotalSeconds:F3}s, open={result.OpenRate:P3}, gain={result.Gain:F7}bb");
+        static double Mean(double[] reach) => Enumerable.Range(0, Classes).Sum(i => Combos(i) * reach[i]) / Pairs;
+    }
+
     public static void SqueezeProfile(Equity eq, string file, string input, int count, string[] options)
     {
         using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(input));
@@ -11,11 +55,13 @@ internal static class ThreeChecks
         var open = root.GetProperty("nodes")[0].GetProperty("actions")[1].GetProperty("mix")
             .EnumerateArray().Select(x => x.GetDouble()).ToArray();
         var seat = Enum.Parse<Seat>(root.GetProperty("opener").GetString()!);
+        var caller = seat == Seat.BTN ? Seat.SB : Seat.BTN;
+        double dead = .5 - caller.Blind();
         var chance = ThreeWayChance.Load(file, eq);
         var projection = new Projection(eq, chance);
         var sizing = new Sizing([2, 2, 2.3, 2.5, 3], 3.2, 4.2, 4.4, 2.25, 2.5);
         var rules = new Rules(root.GetProperty("stack").GetInt32(), .05, 4);
-        var tree = new Squeeze(projection, rules, sizing, seat, Seat.BTN, open, 5);
+        var tree = new Squeeze(projection, rules, sizing, seat, caller, open, 5);
         var clock = System.Diagnostics.Stopwatch.StartNew();
         Result result;
         if (options is [var runouts, var rounds, var warmup, var steps, var batch, var draws])
@@ -28,7 +74,7 @@ internal static class ThreeChecks
             {
                 var first = r.Spots[0];
                 var blind = r.Spots.First(n => n.Id == tree.Id + "-c");
-                Console.WriteLine($"{clock.Elapsed.TotalSeconds:F1}s round={p.Round} BTN call {Engine.Frequency(first,1):P2}, BTN 3B {Engine.Frequency(first,2):P2}, BB call {Engine.Frequency(blind,1):P2}, BB squeeze {Engine.Frequency(blind,2):P2}, gain {p.Gain:F6} delta {p.RangeDelta:P2}");
+                Console.WriteLine($"{clock.Elapsed.TotalSeconds:F1}s round={p.Round} {caller} call {Engine.Frequency(first,1):P2}, {caller} 3B {Engine.Frequency(first,2):P2}, BB call {Engine.Frequency(blind,1):P2}, BB squeeze {Engine.Frequency(blind,2):P2}, gain {p.Gain:F6} delta {p.RangeDelta:P2}");
             });
         }
         else
@@ -38,16 +84,18 @@ internal static class ThreeChecks
         }
         Console.WriteLine($"{tree.Decisions} decisions, {count} iterations in {clock.Elapsed.TotalSeconds:F3}s, gain {result.Gain:F6}bb");
         var nodes = result.Spots.ToDictionary(n => n.Id);
-        var btn = nodes[tree.Id];
+        var firstIn = nodes[tree.Id];
         var bb = nodes[tree.Id + "-c"];
         var again = nodes[tree.Id + "-c-r"];
         var back = nodes[tree.Id + "-c-r-f"];
         var amount = sizing.Opens[(int)seat];
-        That(btn.Actor == Seat.BTN && bb.Actor == Seat.BB && again.Actor == seat && back.Actor == Seat.BTN, "Action order");
-        Near(bb.Pot, 2 * amount + 1.5, 1e-10, "Pot after cold call");
-        Near(again.Pot, 7 * amount + .5, 1e-10, "Pot after squeeze");
+        That(firstIn.Actor == caller && bb.Actor == Seat.BB && again.Actor == seat && back.Actor == caller, "Action order");
+        Near(firstIn.Facing - firstIn.Paid, amount - caller.Blind(), 1e-10, "Cold call accounts for blind");
+        Near(bb.Pot, 2 * amount + 1 + dead, 1e-10, "Pot after cold call");
+        Near(again.Pot, 7 * amount + dead, 1e-10, "Pot after squeeze");
         Near(back.Pot, again.Pot, 1e-10, "Opener's dead money");
-        // Recompute BTN's decision versus a squeeze jam both when the opener
+        Near(back.Pot + back.Facing - back.Paid, 11 * amount + dead, 1e-10, "Pot when caller closes action");
+        // Recompute the cold caller's decision versus a squeeze jam both when the opener
         // folds and when it calls. These sums do not use the vectorized solver.
         var jam = nodes[tree.Id + "-c-j"];
         foreach (int h in new[] { 0, 1, 28 })
@@ -63,14 +111,14 @@ internal static class ThreeChecks
                 total += w;
                 win += w * (called == 1 ? chance.Share[k] : chance.Pair[k]);
             }
-            double pot = .5 + 2 * rules.Stack + (called == 1 ? rules.Stack : amount);
+            double pot = dead + 2 * rules.Stack + (called == 1 ? rules.Stack : amount);
             double value = win / total * (pot - rules.Fee(pot)) - (rules.Stack - amount);
-            Near(decision.Ev[1][h], value, 1e-8, "BTN call vs jam");
+            Near(decision.Ev[1][h], value, 1e-8, "Caller vs jam");
             Near(decision.BestContinuation[1][h], value, 1e-8, "Last call has no subsequent action");
         }
         foreach (var n in result.Spots)
         {
-            if (n.Id.Length <= tree.Id.Length + 6 && n.Id.StartsWith(tree.Id + "-c") || n == btn)
+            if (n.Id.Length <= tree.Id.Length + 6 && n.Id.StartsWith(tree.Id + "-c") || n == firstIn)
                 Console.WriteLine($"{n.Id,-18} {n.Actor} {n.Pot:F1}bb reach={Mean(n.Reach):P3} {string.Join(" ", n.Choices.Select((a,i) => $"{a.Move} {Engine.Frequency(n,i):P2}"))}");
             for (int i = 0; i < n.Choices.Length; i++)
             {

@@ -3,16 +3,15 @@ namespace NpSolver;
 using static Cards;
 using static Maths;
 
-// Conditional game after one player opened with the supplied range. The other
-// three seats are out, with their blinds left in the pot. No side pots: all
-// three active players start the hand at the same effective depth.
+// Solve from first-in, or condition on a supplied open. The other three seats
+// are out, with their blinds left in the pot. All live stacks are equal.
 public sealed class Squeeze
 {
     private enum Pass { Train, Report, Best }
     private readonly Projection projection;
     private readonly Rules rules;
     private readonly Sizing sizes;
-    private readonly double squeeze, dead, openingRate;
+    private readonly double squeeze, dead, initialMass;
     private readonly Seat[] seats;
     private readonly List<Node> nodes = [];
     private readonly List<End> calls = [];
@@ -22,6 +21,10 @@ public sealed class Squeeze
     private int iterations;
     private bool finalized;
     public string Id => root.Id;
+    public bool SolveOpen { get; }
+    public static string Group(Seat opener, Seat caller, bool solveOpen) =>
+        $"{opener}.{caller}.BB" + (solveOpen ? ".joint" : "");
+    public string ResponseId => SolveOpen ? Id + "-o" : Id;
     public int Decisions => nodes.Count;
 
     private sealed class End(double[] paid, int live, double pot)
@@ -45,12 +48,12 @@ public sealed class Squeeze
     }
 
     public Squeeze(Projection projection, Rules rules, Sizing sizes, Seat opener, Seat caller,
-        double[] openingRange, double squeezeMultiple)
+        double[]? openingRange, double squeezeMultiple)
     {
         sizes.Check();
         rules.Check();
         if (opener < Seat.UTG || opener >= caller || caller >= Seat.BB ||
-            openingRange.Length != Classes || openingRange.Any(x => !(x is >= 0 and <= 1)) ||
+            openingRange != null && (openingRange.Length != Classes || openingRange.Any(x => !(x is >= 0 and <= 1))) ||
             !(squeezeMultiple is >= 2 and <= 12) || sizes.Opens[(int)opener] >= rules.Stack)
             throw new ArgumentException("Check positions, opening range, stack, and squeeze multiple.");
         this.projection = projection;
@@ -59,13 +62,26 @@ public sealed class Squeeze
         squeeze = squeezeMultiple;
         seats = [opener, caller, Seat.BB];
         dead = rules.Dead + 1.5 - seats.Sum(s => s.Blind());
-        openingRate = Mean(openingRange);
-        if (openingRate <= 0) throw new ArgumentException("Empty opening range.");
-        ranges[0].Set(openingRange);
+        SolveOpen = openingRange == null;
+        initialMass = openingRange == null ? 1 : Mean(openingRange);
+        if (initialMass <= 0) throw new ArgumentException("Empty opening range.");
+        ranges[0].Set(openingRange ?? One);
         ranges[1].Set(One);
         ranges[2].Set(One);
         double open = sizes.Opens[(int)opener];
-        root = Build($"{opener}.{caller}.BB", 1, 0, 2, 7, 6, open - 1, [open, caller.Blind(), 1]);
+        string id = Group(opener, caller, SolveOpen);
+        var response = Build(SolveOpen ? id + "-o" : id, 1, 0, 2, 7, 6, open - 1, [open, caller.Blind(), 1]);
+        if (SolveOpen)
+        {
+            // Folding ends the first-in player's decision for zero. Any subsequent
+            // blind battle belongs to a separate game outside this opening tree.
+            root = new Node(id, 0, 1, 0, 1, 1.5 + rules.Dead, [
+                new(new(Move.Fold, 0, null), null, null),
+                new(new(Move.Open, open, response.Id), response, null)
+            ]);
+            nodes.Add(root);
+        }
+        else root = response;
         nodes.Reverse();
     }
 
@@ -87,9 +103,9 @@ public sealed class Squeeze
             int next = (actor + 1) % 3;
             Node? child = null;
             End? leaf = null;
-            // If the intermediate seat declines the open it has no further decision.
-            // The remaining game would be independent of all strategies here.
-            if (level == 2 && actor == 1 && move == Move.Fold)
+            // Only the fixed-open model ends on the first responder's fold.
+            // When the opener is learning, the BB's response prices that open.
+            if (!SolveOpen && level == 2 && actor == 1 && move == Move.Fold)
             {
                 edges.Add(new(new(move, to, null), null, null));
                 return;
@@ -117,7 +133,7 @@ public sealed class Squeeze
             {
                 var seat = seats[actor];
                 bool ip = seat.IsIpTo(seats[raiser]);
-                bool squeezing = level == 2 && actor == 2;
+                bool squeezing = level == 2 && actor == 2 && live == 7;
                 double mult = squeezing ? squeeze : level == 2 ?
                     ip ? sizes.ThreeIp : seat == Seat.SB ? sizes.ThreeSb : sizes.ThreeBb :
                     ip ? sizes.FourIp : sizes.FourOop;
@@ -225,13 +241,13 @@ public sealed class Squeeze
             {
                 double sum = 0;
                 for (int i = 0; i < Classes; ++i) sum += Combos(i) * output[i] * ranges[hero].Weight[i];
-                return sum / (Pairs * openingRate);
+                return sum / (Pairs * initialMass);
             }
         }
-        var spots = nodes.Select(n => new Spot(n.Id, seats[n.Actor], seats[1], n.Level, n.Paid, n.Facing, n.Pot,
+        var spots = nodes.Select(n => new Spot(n.Id, seats[n.Actor], n.Level == 1 ? null : seats[1], n.Level, n.Paid, n.Facing, n.Pot,
             n.Edges.Select(e => e.Action).ToArray(), n.Policy.Play, n.Policy.Value, n.Reach, n.Own,
             n.Policy.BestContinuation)).ToList();
-        return new(seats[0], iterations, gain, openingRate, spots);
+        return new(seats[0], iterations, gain, SolveOpen ? Mean(root.Policy.Play[1]) : initialMass, spots);
     }
 
     // The previous average preflop policy induces the ranges for every call.
@@ -241,7 +257,7 @@ public sealed class Squeeze
         double blend, int round, int workers, CancellationToken cancel)
     {
         if (!finalized) throw new InvalidOperationException("Finalize ranges before repricing.");
-        var next = new Squeeze(projection, rules, sizes, seats[0], seats[1], ranges[0].Weight, squeeze);
+        var next = new Squeeze(projection, rules, sizes, seats[0], seats[1], SolveOpen ? null : ranges[0].Weight, squeeze);
         Collect(root);
         var gains = new double[calls.Count];
         var opt = new ParallelOptions { MaxDegreeOfParallelism = workers, CancellationToken = cancel };
@@ -341,13 +357,14 @@ public static class SqueezeEngine
             tree.Train(round == accuracy.Rounds ? accuracy.Preflop : accuracy.Warmup, cancel);
             var previous = result;
             result = tree.Finish();
-            // Variation distance of the intermediate seat's initial decision.
+            // Variation distance of the first decision, conditional on entering
+            // the game (before the open for a joint solve, after it otherwise).
             double delta = 0;
             var root = result.Spots[0];
             for (int h = 0; h < Classes; h++)
             for (int a = 0; a < root.Choices.Length; ++a)
                 delta += Combos(h) * root.Reach[h] * Math.Abs(root.Mix[a][h] - previous.Spots[0].Mix[a][h])
-                    / (2 * Pairs * result.OpenRate);
+                    / (2 * Pairs * (tree.SolveOpen ? 1 : result.OpenRate));
             onRound?.Invoke(new(round, result.OpenRate, result.Gain, gain, delta), result);
         }
         return result;
