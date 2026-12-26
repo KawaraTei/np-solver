@@ -22,6 +22,24 @@ static class RoundChecks
             Compare("field", (cp, step) => new Squeeze.OpeningField(projection, rules, sizes, Seat.CO, null)
                 .Solve(data, boards, accuracy, 1, step, checkpoint: cp));
 
+            var range = Enumerable.Range(0, Cards.Classes).Select(h => (h % 11) * .08).ToArray();
+            var batch = new Squeeze.OpeningField.SizeBatch(projection, rules, sizes, Seat.CO, null,
+                range, data, boards, accuracy);
+            batch.Solve(new DirectStudy(Seat.BB, range, [new(10, [20])]), 1);
+            That(batch.Ready, "Complete prefix available");
+            var trial = new DirectStudy(Seat.SB, range, [new(11.5, [23, 25]), new(9.5, [21])]);
+            var control = new List<Progress>();
+            var full = new Squeeze.OpeningField(projection, rules, sizes, Seat.CO, null, trial)
+                .Solve(data, boards, accuracy, 1, (p, _) => control.Add(p));
+            var shared = new RoundCheckpoint(file, "shared");
+            Same(full, batch.Solve(trial, 1, checkpoint: shared));
+            That(control.SequenceEqual(shared.History), "prefix preserves gain and changes in strategy");
+            var standalone = new RoundCheckpoint(file, "shared");
+            Same(full, new Squeeze.OpeningField(projection, rules, sizes, Seat.CO, null, trial)
+                .Solve(data, boards, accuracy, 1, (p, _) => That(p.Round == 2, "shared checkpoint"),
+                       checkpoint: standalone));
+            standalone.Complete();
+
             // The live game is untouched if a partial file or a checkpoint
             // from a different problem is present.
             RoundCheckpoint.Prices[] price = [new([[1, 2]], 2)];
@@ -46,16 +64,24 @@ static class RoundChecks
             int callbacks = 0;
             var actual = solve(after, (p, _) => { That(p.Round == 2, "earlier round repeated"); ++callbacks; });
             That(callbacks == 1 && before.History.SequenceEqual(after.History), "round history");
+            Same(expected, actual);
+            after.Complete();
+            That(!File.Exists(file), "clean up after saving final output");
+        }
+
+        static void Same(Result expected, Result actual)
+        {
+            That(expected.OpenRate == actual.OpenRate && expected.Gain == actual.Gain, "same values");
             That(expected.Spots.Count == actual.Spots.Count, "number of decisions");
             foreach (var (a, b) in expected.Spots.Zip(actual.Spots))
             {
-                That(a.Id == b.Id && a.Reach.SequenceEqual(b.Reach), "restored reaches");
+                That(a.Id == b.Id && a.Reach.SequenceEqual(b.Reach) && a.Choices.SequenceEqual(b.Choices),
+                    "restored reaches and edges");
                 foreach (var i in Enumerable.Range(0, a.Choices.Length))
-                    That(a.Mix[i].SequenceEqual(b.Mix[i]) && a.Ev[i].SequenceEqual(b.Ev[i]),
+                    That(a.Mix[i].SequenceEqual(b.Mix[i]) && a.Ev[i].SequenceEqual(b.Ev[i]) &&
+                        a.BestContinuation[i].SequenceEqual(b.BestContinuation[i]),
                         "restored frequencies and EV at " + a.Id);
             }
-            after.Complete();
-            That(!File.Exists(file), "clean up after saving final output");
         }
     }
 }

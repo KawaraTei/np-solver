@@ -9,13 +9,14 @@ public sealed partial class Squeeze
     // opponents enter, action closes to uncommitted seats. Marginalize prior
     // folds given the opener alone until a second hand enters, then given both
     // live hands. The three seats at each showdown share a legal six-card deal.
-    public sealed class OpeningField
+    public sealed partial class OpeningField
     {
         // A response to the open is one information set. The subtrees for the
         // next seat to enter must share its strategy, even when that seat folds.
         private sealed class Response
         {
             public readonly Squeeze[] Lanes;
+            public Seat Seat => Lanes[0].seats[1];
             public Node Root => Lanes[0].root;
             public readonly double[] Prior = new double[Classes], Opened = new double[Classes];
 
@@ -37,7 +38,7 @@ public sealed partial class Squeeze
         private readonly FoldProjector projector;
         private readonly Seat opener;
         private readonly DirectStudy? study;
-        private readonly Response[] responses;
+        private Response[] responses;
         private readonly Strategy first = new(2);
         private readonly double[] scratch = new double[Classes];
         private int step;
@@ -68,6 +69,9 @@ public sealed partial class Squeeze
             projector = previous.projector;
             opener = previous.opener;
             study = previous.study;
+            capture = previous.capture;
+            replay = previous.replay;
+            round = previous.round + 1;
             responses = next;
             Prepare();
         }
@@ -96,10 +100,10 @@ public sealed partial class Squeeze
 
         private double Opening(Pass pass)
         {
-            Array.Clear(first.Value[1]);
-            Array.Fill(scratch, 1);
+            BeginOpening(pass);
             foreach (var r in responses)
             {
+                CaptureOpening(r.Seat, pass);
                 scratch.CopyTo(r.Prior, 0);
                 foreach (var lane in r.Lanes)
                 {
@@ -163,7 +167,18 @@ public sealed partial class Squeeze
         private double Traverse(Pass pass)
         {
             double result = Opening(pass);
-            foreach (var r in responses) result += Reply(r, pass);
+            int index = pass == Pass.Best ? 0 : 1;
+            if (pass != Pass.Train && replay != null)
+                foreach (double v in replay[round].EarlierValues[index]) result += v;
+            var previous = pass != Pass.Train && capture != null ? new List<double>() : null;
+            foreach (var r in responses)
+            {
+                if (previous != null && capture!.TryGetValue(r.Seat, out var rows))
+                    rows[round].EarlierValues[index] = previous.ToArray();
+                double value = Reply(r, pass);
+                previous?.Add(value);
+                result += value;
+            }
             return result;
         }
 
@@ -194,9 +209,10 @@ public sealed partial class Squeeze
             var firstReply = responses[0].Root;
             var spots = new List<Spot> {
                 new(Group(opener), opener, null, 1, 0, 1, 1.5 + lanes[0].rules.Dead,
-                    [new(Move.Fold, 0, null), new(Move.Open, firstReply.Facing, firstReply.Id)],
+                    [new(Move.Fold, 0, null), new(Move.Open, firstReply.Facing, Group(opener) + "-" + (opener + 1))],
                     first.Play, first.Value, One, One, first.BestContinuation)
             };
+            if (replay != null) spots.AddRange(replay[round].Spots);
             foreach (var r in responses)
             foreach (var lane in r.Lanes)
             {
@@ -224,11 +240,17 @@ public sealed partial class Squeeze
                 (next[i], gains[i]) = all[i].Refine(data, boards, accuracy, blend, round, workers / outer, cancel);
             });
             var groups = next.GroupBy(t => t.seats[1]).Select(l => new Response(l.ToArray())).ToArray();
-            return (new(this, groups), gains.Max());
+            if (capture != null)
+                foreach (var (seat, rows) in capture)
+                    rows[round].PostGain = gains.TakeWhile((_, i) => all[i].seats[1] < seat).Max();
+            return (new(this, groups), Math.Max(gains.Max(), replay?[round].PostGain ?? 0));
         }
 
-        private IEnumerable<RoundCheckpoint.Prices> Prices() =>
-            responses.SelectMany(r => r.Lanes).SelectMany(lane => lane.Prices());
+        private IEnumerable<RoundCheckpoint.Prices> Prices()
+        {
+            var active = responses.SelectMany(r => r.Lanes).SelectMany(lane => lane.Prices());
+            return replay == null || round == 0 ? active : replay[round].Calls.Concat(active);
+        }
 
         public Result Solve(Runouts data, ThreeBoards boards, MultiAccuracy accuracy, int workers,
             Action<Progress, Result>? onRound = null, CancellationToken cancel = default, RoundCheckpoint? checkpoint = null)
@@ -236,10 +258,12 @@ public sealed partial class Squeeze
             accuracy.Check();
             var tree = this;
             int start = checkpoint?.Restore(tree.Prices(), accuracy.Rounds) ?? 0;
+            tree.BeginStudy(start);
             tree.Train(accuracy.Warmup, cancel);
             var result = tree.Finish();
             void Report(Progress progress)
             {
+                tree.SavePrefix(result, progress.Round > 0 && progress.Round < accuracy.Rounds);
                 checkpoint?.Record(progress, accuracy.Rounds, tree.Prices());
                 onRound?.Invoke(progress, result);
             }

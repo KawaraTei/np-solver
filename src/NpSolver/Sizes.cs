@@ -138,11 +138,16 @@ internal static partial class Batch
         var runouts = LoadRunouts(cfg, cache, eq, log, cancel);
         var projection = plan.Field ? LoadProjection(cfg, cache, eq, log, cancel) : null;
         var boards = plan.Field ? new ThreeBoards(cfg.Chance.Flops, cfg.Workers, log, cancel) : null;
+        var field = plan.Field && todo.Count > 1 && op < Seat.BTN
+            ? new Squeeze.OpeningField.SizeBatch(projection!, rules, cfg.SizesFor(op, stack), op,
+                cfg.ThreeWay!.Multiplier(stack, true), open.Mix, runouts, boards!, cfg.ThreeWay.Accuracy)
+            : null;
         int outer = Math.Min(cfg.Workers, todo.Count);
         var sync = new object();
         // A single multi-size menu can cost more than ten fixed pairs.
         // Claim just one case at a time so idle workers can take the next.
-        var queue = Partitioner.Create(todo, EnumerablePartitionerOptions.NoBuffering);
+        var jobs = field == null ? todo.AsEnumerable() : todo.OrderByDescending(j => j.Value.Defender);
+        var queue = Partitioner.Create(jobs, EnumerablePartitionerOptions.NoBuffering);
         Parallel.ForEach(queue, new ParallelOptions { MaxDegreeOfParallelism = outer, CancellationToken = cancel }, job =>
         {
             var timer = Stopwatch.StartNew();
@@ -156,7 +161,7 @@ internal static partial class Batch
                 trend.Add(new { step.Round, prices.Defender, prices.Opener, prices.Rake });
             }
             int inside = cfg.Workers / outer;
-            var result = plan.Field
+            var result = field != null ? field.Solve(trial, inside, Track, cancel, checkpoint) : plan.Field
                 ? new Squeeze.OpeningField(projection!, rules, cfg.SizesFor(op, stack), op,
                     cfg.ThreeWay!.Multiplier(stack, true), trial)
                     .Solve(runouts, boards!, cfg.ThreeWay.Accuracy, inside, Track, cancel, checkpoint)
