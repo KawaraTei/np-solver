@@ -51,6 +51,8 @@ node tools/viewer.mjs check library
 
 ### アクション別に差が大きい手を探す
 
+`ranges.mjs` に `--groups` を指定すると、A2o〜A8o、54s〜T9sなど重ならないグループごとに内訳を表示する。各行の分母はそのグループのコンボ数で、合計は1,326。右端は不足するコール・レイズのコンボ数をハンド別に足したもの。例えば54oをコールしすぎても、T9oでコールしない不足分は消えない。分類自体は両者の頻度を見ずに決めている。これらのグループだけで3ベットがブラフかどうかは決まらない。
+
 100bb詳細の「局面一覧」で「アクション別の差」を開くと、降りすぎ・コールしすぎ・レイズ不足をコンボ数で比較できる。局面を選んで各数値を押すと、逆向きの差も確認できる。例のハンドを選ぶと同じ局面の計算頻度とEVに移る。初手のレイズはオープン、応答では3ベット。SBのリンプはコール、オールインはレイズにまとめる。
 
 各ハンドで「計算の頻度 − 公開図の頻度」にコンボ数（ペア6、スーテッド4、オフスート12）を掛け、正の部分を過多、負の部分の絶対値を不足として別々に足す。例えばある手でコールが4コンボ多く、別の手で3コンボ少なければ、過多4・不足3となる。1アクションの過多から不足を引くと、全体の頻度差に1,326を掛けたものになる。過多だけ、または不足だけを全行動で合計すると、どちらも全体で重ならないコンボ数になる。同じ手の選択が変わると別の列にも表れるので、一覧に並ぶ3列を合計しない。
@@ -76,7 +78,7 @@ node tools/viewer.mjs check library
 
 ```powershell
 python tools/measure_charts.py .local/charts .local/reference.json --name "資料名" --url "https://example.org/source"
-node tools/ranges.mjs library .local/reference.json --actions --ev --detail=BTN-BB --out=library/comparison.json
+node tools/ranges.mjs library .local/reference.json --actions --groups --ev --detail=BTN-BB --out=library/comparison.json
 node tools/viewer.mjs check library
 node tools/bb.mjs library 100 BTN.SB.BB.joint-o-f --split A5s Q2s 99 K8o T9o
 ```

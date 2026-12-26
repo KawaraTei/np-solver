@@ -6,7 +6,7 @@ import { comboCount, groupKey, comparisonSpots, directId, firstMix, firstAction 
 import { continuationReader } from "./continuation.mjs";
 
 const [folder, file, ...args] = process.argv.slice(2);
-if (!file) throw new Error("node tools/ranges.mjs library observations.json [--basic] [--actions] [--ev] [--out=report.json] [--detail=BTN-BB]");
+if (!file) throw new Error("node tools/ranges.mjs library observations.json [--basic] [--actions] [--groups] [--ev] [--out=report.json] [--detail=BTN-BB]");
 const data = join(folder, "data");
 const catalog = JSON.parse(await readFile(join(data, "index.json")));
 const library = new Library(catalog);
@@ -32,7 +32,7 @@ const spots = comparisonSpots;
 const basic = args.includes("--basic");
 const details = args.find(s => s.startsWith("--detail="))?.slice(9);
 const out = args.find(s => s.startsWith("--out="))?.slice(6);
-assert(args.every(s => ["--basic", "--actions", "--ev", "--out=" + out, "--detail=" + details].includes(s)) && (!details || spots.includes(details)));
+assert(args.every(s => ["--basic", "--actions", "--groups", "--ev", "--out=" + out, "--detail=" + details].includes(s)) && (!details || spots.includes(details)));
 const audit = args.includes("--ev");
 const evaluate = (audit || out) && continuationReader(hands);
 const continuations = new Map();
@@ -41,6 +41,41 @@ const sum = a => a.reduce((s, p) => s + p, 0);
 const rates = v => v.map(pct).join(" ");
 const report = [];
 const revisions = {};
+
+// Fixed, disjoint groups for examining the composition of a range. Do
+// not use the solver's action or the reference to decide group membership.
+function groupTable(rows) {
+  const groups = {
+    "22–66": /^(22|33|44|55|66)$/,
+    "77–JJ": /^(77|88|99|TT|JJ)$/,
+    "QQ+ / AK": /^(AA|KK|QQ|AK[so])$/,
+    "A2s–A5s": /^A[2-5]s$/,
+    "A2o–A8o": /^A[2-8]o$/,
+    "54s–T9s": /^(54|65|76|87|98|T9)s$/,
+    "54o–T9o": /^(54|65|76|87|98|T9)o$/,
+    "KQ,KJ,KT,QJ,QT,JT (o)": /^(K[QJT]|Q[JT]|JT)o$/
+  };
+  const byName = new Map([...Object.keys(groups), "other"].map(name => [name, []]));
+  for (const row of rows) {
+    const matches = Object.keys(groups).filter(name => groups[name].test(row.h));
+    assert(matches.length <= 1, "Overlapping groups");
+    byName.get(matches[0] ?? "other").push(row);
+  }
+  console.log("  group                 | combos | observed F / C / R | solver F / C / R  | overlap | missing C / R combos");
+  let count = 0;
+  for (const [label, members] of byName) {
+    const combos = sum(members.map(r => comboCount(r.h)));
+    assert(combos);
+    count += combos;
+    const weighted = fn => sum(members.map(r => comboCount(r.h) * fn(r)));
+    const freq = key => rates([0,1,2].map(k => weighted(r => r[key][k]) / combos));
+    const same = 1 - 1326 * sum(members.map(r => r.diff)) / combos;
+    const missing = [1,2].map(k => weighted(r => Math.max(0, r.q[k] - r.v[k])).toFixed(1).padStart(5));
+    console.log("  " + label.padEnd(21), "|", String(combos).padStart(6), "|", freq("q"), "|", freq("v"),
+      "|", pct(same), " |", ...missing);
+  }
+  assert.equal(count, 1326);
+}
 
 // Count excess and missing combinations separately. A net frequency close
 // to zero can hide two quite different sets of hands.
@@ -138,6 +173,7 @@ for (const spot of spots) {
   const reach = [0,0,0];
   for (const a of n.actions) reach[bin[a.move]] += a.frequency;
   console.log(spot.padEnd(9), "|", rates(observed), "|", rates(model), "|", rates(scores), "|", id);
+  if (args.includes("--groups") && (!details || details === spot)) groupTable(rows);
   if (args.includes("--actions") && (!details || details === spot)) {
     for (const [k, action] of byAction.entries()) {
       if (k === 1 && !actor && opener !== "SB") continue;
