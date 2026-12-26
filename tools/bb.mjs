@@ -28,7 +28,7 @@ const pct = x => fmt(x, 1).padStart(6);
 const four = response.reply.actions.find(a => a.move === "FourBet");
 console.log(tree.stack + "bb", id, "open", n.facing, "3bet", report.raise.to, "4bet", four?.to ?? "—",
   "rake", fmt(cfg.rake), "cap", cfg.cap, "flop", cfg.chance.flops, "public", cfg.chance.publicFlops ?? 1,
-  "turn", cfg.chance.turns ?? "—", "strength", cfg.chance.bestOfThree ? "best of three" : "uniform");
+  "turn", cfg.chance.turns ?? "—", "strength", cfg.chance.strengthDraws > 1 ? "best of " + cfg.chance.strengthDraws : "uniform");
 console.log("Action     reach   / 1,326    combos    reference   delta (pp)");
 for (const a of report.actions) {
   const refValue = ref?.shares[a.move];

@@ -50,8 +50,12 @@ static class CardChecks
 
     private static void CheckStrength(Equity eq)
     {
-        var weights = Strength.BestOfThree(eq);
+        var weights = Strength.BestOf(eq, 3);
         That(weights.Sum() == (long)Pairs * Pairs * Pairs, "All triples accounted for");
+        var tighter = Strength.BestOf(eq, 8);
+        That(tighter.Min() > 0 && tighter.Max() > weights.Max() &&
+            Math.Abs(tighter.Sum() - weights.Sum()) <= Pairs, "Stronger reference, same total mass within rounding");
+        That(Strength.BestOf(eq, 1).All(w => w == Pairs * Pairs), "One draw yields uniform weights");
         ulong board = (1UL << 12) | (1UL << 22) | (1UL << 35) | (1UL << 3) | (1UL << 40);
         var normal = new ushort[Pairs];
         var alternate = new ushort[Pairs];

@@ -8,12 +8,12 @@ using NpSolver;
 internal sealed record Chance(int Flops, int Samples, int Seed,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Turns = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PublicFlops = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool BestOfThree = false);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? StrengthDraws = null);
 internal sealed record Line(Seat Opener, Seat Caller,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool SolveOpen = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Stack = null);
 internal sealed record FieldSettings(int Stack, Seat[] Openers);
-internal sealed record Focus(int Stack, int Turns, int Postflop, int? PublicFlops = null, bool? BestOfThree = null);
+internal sealed record Focus(int Stack, int Turns, int Postflop, int? PublicFlops = null, int? StrengthDraws = null);
 internal sealed record ActiveProfile(int Stack, Chance Chance, Accuracy Accuracy, MultiAccuracy? ThreeWayAccuracy);
 internal sealed record ThreeSettings(Line[] Lines, double Squeeze, int Samples, MultiAccuracy Accuracy,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FieldSettings? Field = null,
@@ -30,7 +30,7 @@ internal sealed record Settings(string Name, int[] Stacks, Seat[] Seats, double 
     public Settings ForStack(int stack) => Focus is { } f && f.Stack == stack ? this with
     {
         Chance = Chance with { Turns = f.Turns, PublicFlops = f.PublicFlops ?? Chance.PublicFlops,
-            BestOfThree = f.BestOfThree ?? Chance.BestOfThree },
+            StrengthDraws = f.StrengthDraws ?? Chance.StrengthDraws },
         Accuracy = Accuracy with { Postflop = f.Postflop },
         ThreeWay = ThreeWay == null ? null : ThreeWay with { Accuracy = ThreeWay.Accuracy with { HeadsUp = f.Postflop } },
         Focus = null
@@ -87,6 +87,8 @@ internal sealed record Settings(string Name, int[] Stacks, Seat[] Seats, double 
             throw new ArgumentException("Use 2–8 turn groups per flop with at most 64 flop/turn combinations.");
         if (Chance.PublicFlops is not (null or 2 or 4))
             throw new ArgumentException("Choose two or four public flop groups or omit publicFlops.");
+        if (Chance.StrengthDraws is < 1 or > Runouts.MaxDraws)
+            throw new ArgumentException($"Use 1–{Runouts.MaxDraws} strength draws.");
         if (Workers is < 1 or > 16 || Chance.Flops is < 4 or > 20 || Chance.Samples is < 1 or > 64)
             throw new ArgumentException("Use 1–16 workers, 4–20 flop groups, and 1–64 samples.");
         if (Focus is { } f)
@@ -167,9 +169,10 @@ internal static partial class Batch
         var c = cfg.Chance;
         int turns = c.Turns ?? 1;
         int groups = c.PublicFlops ?? 1;
-        string path = Path.Combine(cacheDir, Runouts.CacheName(c.Flops, c.Samples, c.Seed, turns, groups, c.BestOfThree));
+        int draws = c.StrengthDraws ?? 1;
+        string path = Path.Combine(cacheDir, Runouts.CacheName(c.Flops, c.Samples, c.Seed, turns, groups, draws));
         if (!File.Exists(path))
-            Runouts.Prepare(path, eq, c.Flops, c.Samples, c.Seed, cfg.Workers, log, cancel, turns, groups, c.BestOfThree);
+            Runouts.Prepare(path, eq, c.Flops, c.Samples, c.Seed, cfg.Workers, log, cancel, turns, groups, draws);
         return path;
     }
 
@@ -191,7 +194,7 @@ internal static partial class Batch
         log($"Loading {Path.GetFileName(path)}");
         var table = Runouts.Load(path, eq);
         if (table.Flops != c.Flops || table.Samples != c.Samples || table.Seed != c.Seed ||
-            table.Turns != (c.Turns ?? 1) || table.PublicFlops != (c.PublicFlops ?? 1) || table.BestOfThree != c.BestOfThree)
+            table.Turns != (c.Turns ?? 1) || table.PublicFlops != (c.PublicFlops ?? 1) || table.StrengthDraws != (c.StrengthDraws ?? 1))
             throw new InvalidDataException("Cache does not match config: " + path);
         return table;
     }

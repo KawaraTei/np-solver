@@ -20,7 +20,7 @@ public sealed class HandRecall
     {
         rows = new(reader, eq);
         var r = rows.Layout;
-        CacheName = Runouts.CacheName(r.Flops, r.Samples, r.Seed, r.Turns, r.PublicFlops, r.BestOfThree);
+        CacheName = Runouts.CacheName(r.Flops, r.Samples, r.Seed, r.Turns, r.PublicFlops, r.StrengthDraws);
         this.eq = eq;
         if ((projection == null) != (folded == null)) throw new ArgumentException("Missing folded player.");
         thirdFold = projection?.FoldWeights(folded!);

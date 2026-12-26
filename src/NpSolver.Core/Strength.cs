@@ -22,12 +22,12 @@ internal static class Strength
         }
     }
 
-    // Smooth, strategy-independent reference distribution. Draw three starting
-    // hands independently and keep the highest all-in equity vs random. If a
-    // class spans ranks [a,b), its total weight is b^3-a^3. All its combos
-    // are equivalent, so divide by b-a. Condition on blockers at evaluation.
-    internal static long[] BestOfThree(Equity eq)
+    // Draw n starting hands independently and keep the highest equity vs random.
+    // For a class spanning ranks [a,b), P(max in class) = (b^n-a^n)/Pairs^n.
+    // Divide by b-a to get the mass per combo. Condition on blockers in Rank.
+    internal static long[] BestOf(Equity eq, int draws)
     {
+        if (draws is < 1 or > Runouts.MaxDraws) throw new ArgumentOutOfRangeException(nameof(draws));
         var equity = new double[Classes];
         for (int h = 0; h < Classes; ++h)
         for (int v = 0; v < Classes; ++v)
@@ -36,11 +36,17 @@ internal static class Strength
             equity[h] += eq.Given[k] * eq.Share[k];
         }
         var weights = new long[Classes];
-        long a = 0;
+        // Scale to Pairs³ to keep the three-draw distribution exact. Compute
+        // these 169 weights once with integer arithmetic, then use long in Rank.
+        var scale = (long)Pairs * Pairs * Pairs;
+        var denominator = System.Numerics.BigInteger.Pow(Pairs, draws);
+        int a = 0;
         foreach (int h in Enumerable.Range(0, Classes).OrderBy(i => equity[i]))
         {
-            long b = a + Combos(h);
-            weights[h] = a*a + a*b + b*b;
+            int b = a + Combos(h);
+            var mass = System.Numerics.BigInteger.Pow(b, draws) - System.Numerics.BigInteger.Pow(a, draws);
+            var divisor = denominator * (b - a);
+            weights[h] = Math.Max(1, (long)((mass * scale + divisor / 2) / divisor));
             a = b;
         }
         return All.Select(hand => weights[hand.Id]).ToArray();

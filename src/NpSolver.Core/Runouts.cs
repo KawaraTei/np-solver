@@ -16,15 +16,16 @@ public sealed class Runouts
     private const string Format = "NP-RUNOUT-1";
     private const string TurnFormat = "NP-TURN-1";
     private const string PublicFormat = "NP-FLOP-HIGH-1";
-    private const string WeightedFormat = "NP-BEST3-1";
-    public static string CacheName(int flops, int samples, int seed, int turns = 1, int publicFlops = 1, bool bestOfThree = false) =>
-        bestOfThree ? $"{WeightedFormat}-{publicFlops}-{flops}-{turns}-{samples}-{seed}.bin" :
+    public const int MaxDraws = 16;
+    private static string WeightedFormat(int draws) => $"NP-BEST{draws}-1";
+    public static string CacheName(int flops, int samples, int seed, int turns = 1, int publicFlops = 1, int strengthDraws = 1) =>
+        strengthDraws > 1 ? $"{WeightedFormat(strengthDraws)}-{publicFlops}-{flops}-{turns}-{samples}-{seed}.bin" :
         publicFlops > 1 ? $"{PublicFormat}-{publicFlops}-{flops}-{turns}-{samples}-{seed}.bin" :
         turns == 1 ? $"{Format}-{flops}-{samples}-{seed}.bin" : $"{TurnFormat}-{flops}-{turns}-{samples}-{seed}.bin";
     public int Flops { get; }
     public int PublicFlops { get; }
     public int Turns { get; }
-    public bool BestOfThree { get; }
+    public int StrengthDraws { get; }
     // Players observe the same public class. Distributions store only the
     // diagonal blocks of the hypothetical (public x private)^2 matrix.
     public int States => Flops * Turns * Rivers;
@@ -38,17 +39,17 @@ public sealed class Runouts
     // the shape and lifetime of the arrays, including the public groups.
     internal readonly ConcurrentStack<(Joint Chance, ReturnTable Values)> Buffers = new();
 
-    private Runouts(int flops, int samples, int seed, int turns, int publicFlops, bool bestOfThree)
+    private Runouts(int flops, int samples, int seed, int turns, int publicFlops, int strengthDraws)
     {
         if (flops is < 4 or > 24 || samples is < 1 or > 64 || turns is < 1 or > 8 ||
-            flops * turns > 64 || publicFlops is not (1 or 2 or 4))
+            flops * turns > 64 || publicFlops is not (1 or 2 or 4) || strengthDraws is < 1 or > MaxDraws)
             throw new ArgumentException("Invalid runout settings.");
         Flops = flops;
         Samples = samples;
         Seed = seed;
         Turns = turns;
         PublicFlops = publicFlops;
-        BestOfThree = bestOfThree;
+        StrengthDraws = strengthDraws;
         Transpose = new int[Cells];
         for (int block = 0; block < Cells; block += States * States)
         for (int i = 0; i < States; i++)
@@ -56,12 +57,12 @@ public sealed class Runouts
     }
 
     public static void Prepare(string path, Equity eq, int flops, int samples, int seed, int threads, Action<string> log,
-        CancellationToken cancel = default, int turns = 1, int publicFlops = 1, bool bestOfThree = false)
+        CancellationToken cancel = default, int turns = 1, int publicFlops = 1, int strengthDraws = 1)
     {
         if (threads is < 1 or > 32) throw new ArgumentOutOfRangeException(nameof(threads));
-        var result = new Runouts(flops, samples, seed, turns, publicFlops, bestOfThree);
+        var result = new Runouts(flops, samples, seed, turns, publicFlops, strengthDraws);
         var blocks = result.FlopOffsets();
-        var reference = bestOfThree ? Strength.BestOfThree(eq) : null;
+        var reference = strengthDraws > 1 ? Strength.BestOf(eq, strengthDraws) : null;
         var data = Strength.Build(flops, threads, log, cancel, reference);
         var options = new ParallelOptions { MaxDegreeOfParallelism = threads, CancellationToken = cancel };
         var buckets = turns == 1 ? null : TurnBuckets.Build(data, flops, turns, options, log, reference);
@@ -223,9 +224,9 @@ public sealed class Runouts
         {
             using (var writer = new BinaryWriter(File.Create(tmp)))
             {
-                writer.Write(BestOfThree ? WeightedFormat : PublicFlops > 1 ? PublicFormat : Turns == 1 ? Format : TurnFormat);
-                if (BestOfThree || PublicFlops > 1) writer.Write(PublicFlops);
-                if (BestOfThree || Turns != 1 || PublicFlops > 1) writer.Write(Turns);
+                writer.Write(StrengthDraws > 1 ? WeightedFormat(StrengthDraws) : PublicFlops > 1 ? PublicFormat : Turns == 1 ? Format : TurnFormat);
+                if (StrengthDraws > 1 || PublicFlops > 1) writer.Write(PublicFlops);
+                if (StrengthDraws > 1 || Turns != 1 || PublicFlops > 1) writer.Write(Turns);
                 writer.Write(Flops);
                 writer.Write(Samples);
                 writer.Write(Seed);
@@ -272,12 +273,14 @@ public sealed class Runouts
     private static Runouts Read(BinaryReader reader, Equity eq, (long, int)[]? index)
     {
         var format = reader.ReadString();
+        int draws = Enumerable.Range(2, MaxDraws - 1).FirstOrDefault(n => format == WeightedFormat(n), 1);
         var (groups, turns) = format switch {
             Format => (1, 1), TurnFormat => (1, reader.ReadInt32()),
-            PublicFormat or WeightedFormat => (reader.ReadInt32(), reader.ReadInt32()),
+            PublicFormat => (reader.ReadInt32(), reader.ReadInt32()),
+            _ when draws > 1 => (reader.ReadInt32(), reader.ReadInt32()),
             _ => throw new InvalidDataException("Incompatible runout cache.")
         };
-        var result = new Runouts(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(), turns, groups, format == WeightedFormat);
+        var result = new Runouts(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(), turns, groups, draws);
         var scratch = index == null ? null : new Point[result.Cells];
         for (int h = 0; h < Classes; ++h)
         for (int v = h; v < Classes; ++v)
