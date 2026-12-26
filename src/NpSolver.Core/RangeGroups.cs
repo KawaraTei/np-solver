@@ -11,20 +11,36 @@ internal sealed partial class RangeBuckets
         public int Group = original;
         public double Mass, Weight;
 
-        public void Add(int rank, double probability)
+        public void Add(int rank, double probability, ReadOnlySpan<Shares> outcomes)
         {
             // The last value of the CDF would always be 1.
-            if (rank < Distribution.Length) Distribution[rank] += probability;
+            if (rank < Rivers - 1) Distribution[rank] += probability;
             Mass += probability;
+            // At the earlier street we do not know which later private
+            // rank either player will observe. Sum over every runout here.
+            for (int i = 0; i < outcomes.Length; ++i)
+            {
+                Distribution[Rivers - 1 + i] += outcomes[i].Won;
+                Distribution[2 * Rivers - 1 + i] += outcomes[i].Total - outcomes[i].Won;
+            }
         }
 
         public void Normalize(double reach)
         {
             Weight = Mass * reach;
             if (Mass == 0) return;
-            double cumulative = 0;
-            for (int i = 0; i < Distribution.Length; ++i)
-                Distribution[i] = (cumulative += Distribution[i]) / Mass;
+            // One CDF over our rank, optionally followed by the joint
+            // win / loss mass up to each opponent rank (not conditional).
+            void Cumulative(int offset, int count)
+            {
+                double cumulative = 0;
+                for (int i = offset; i < offset + count; ++i)
+                    Distribution[i] = (cumulative += Distribution[i]) / Mass;
+            }
+            Cumulative(0, Rivers - 1);
+            if (Distribution.Length == Rivers - 1) return;
+            Cumulative(Rivers - 1, Rivers);
+            Cumulative(2 * Rivers - 1, Rivers);
         }
 
         // Squared distance between cumulative distributions on eight ranks.
@@ -40,11 +56,13 @@ internal sealed partial class RangeBuckets
         }
     }
 
-    private static void GroupEarlier(Runouts data, Shares[] table, int[] shifts, double[] own, CancellationToken cancel)
+    private static void GroupEarlier(Runouts data, Shares[] table, int[] shifts, double[] own,
+        Shares[] ranks, CancellationToken cancel)
     {
         int turns = data.Turns, flops = data.Flops, total = Classes * data.PublicFlops * flops;
-        var first = Enumerable.Range(0, total).Select(i => new State(i % flops)).ToArray();
-        var second = Enumerable.Range(0, total * turns).Select(i => new State(i % turns)).ToArray();
+        int n = ranks.Length == 0 ? 0 : Rivers, dimensions = Rivers - 1 + 2 * n;
+        var first = Enumerable.Range(0, total).Select(i => new State(i % flops, dimensions)).ToArray();
+        var second = Enumerable.Range(0, total * turns).Select(i => new State(i % turns, dimensions)).ToArray();
         int width = data.States;
         // A private observation includes the hand, public flop group, private
         // flop and turn. Marginalize over ALL future river observations before
@@ -55,8 +73,9 @@ internal sealed partial class RangeBuckets
             if (table[i].Total == 0) continue;
             int j = Turn(i);
             int rank = i % Rivers + shifts[i];
-            first[j / turns].Add(rank, table[i].Total);
-            second[j].Add(rank, table[i].Total);
+            var outcomes = ranks.AsSpan(i * n, n);
+            first[j / turns].Add(rank, table[i].Total, outcomes);
+            second[j].Add(rank, table[i].Total, outcomes);
         }
         for (int g = 0; g < data.PublicFlops; ++g)
         {

@@ -2,7 +2,7 @@ namespace NpSolver;
 
 using static Cards;
 
-public enum RangeGrouping { Table, River, All, Opponent }
+public enum RangeGrouping { Table, River, All, Opponent, Outcomes }
 
 // Calibrate the private ranks to the hands that enter one heads-up pot.
 // Each player can distinguish their own starting class and observations. The
@@ -28,7 +28,7 @@ internal sealed partial class RangeBuckets
     public RangeBuckets(Runouts data, Equity eq, double[] oop, double[] ip, double[]? thirdFold,
         Runouts.Indexed? source, CancellationToken cancel, RangeGrouping grouping)
     {
-        if (grouping is not (RangeGrouping.River or RangeGrouping.All or RangeGrouping.Opponent))
+        if (grouping is not (RangeGrouping.River or RangeGrouping.All or RangeGrouping.Opponent or RangeGrouping.Outcomes))
             throw new ArgumentException("Unknown grouping.");
         width = data.States;
         riverBlocks = data.RiverBlocks;
@@ -37,7 +37,7 @@ internal sealed partial class RangeBuckets
         for (int i = 0; i < state.Length; ++i) state[i] = i / width;
         var left = new Shares[stride * Classes];
         var right = new Shares[stride * Classes];
-        int features = grouping == RangeGrouping.Opponent ? left.Length * Runouts.Rivers : 0;
+        int features = grouping is RangeGrouping.Opponent or RangeGrouping.Outcomes ? left.Length * Runouts.Rivers : 0;
         var leftRanks = new Shares[features];
         var rightRanks = new Shares[features];
         for (int h = 0; h < Classes; ++h)
@@ -84,7 +84,8 @@ internal sealed partial class RangeBuckets
                 int score = (int)Math.Round(1980 * p.Won / p.Total);
                 result[i] = Strength.River(score) - i % Runouts.Rivers;
             }
-            if (grouping != RangeGrouping.River) GroupEarlier(data, table, result, own, cancel);
+            if (grouping != RangeGrouping.River)
+                GroupEarlier(data, table, result, own, grouping == RangeGrouping.Outcomes ? ranks : [], cancel);
             if (features > 0) GroupShowdowns(table, ranks, result, own, cancel);
             if (step != 1) for (int i = 0; i < result.Length; ++i) result[i] *= step;
             return result;

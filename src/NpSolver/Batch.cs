@@ -97,7 +97,7 @@ internal sealed record Settings(string Name, int[] Stacks, Seat[] Seats, double 
         if (Chance.RiverSignal is { } signal && !Enum.IsDefined(signal))
             throw new ArgumentException("Choose a supported public river observation.");
         if (Chance.RangeGrouping is { } grouping && !Enum.IsDefined(grouping))
-            throw new ArgumentException("Choose Table, River, All or Opponent for rangeGrouping.");
+            throw new ArgumentException("Choose rangeGrouping from " + string.Join(", ", Enum.GetNames<RangeGrouping>()) + ".");
         if (Chance.FlopSignal is { } flop && (!Enum.IsDefined(flop) ||
             flop == FlopSignal.Distribution && Chance.PublicFlops == null))
             throw new ArgumentException("Choose High or Distribution for flopSignal. Distribution requires publicFlops.");

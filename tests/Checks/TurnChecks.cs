@@ -211,16 +211,27 @@ internal static class TurnChecks
         ip[Array.IndexOf(Names, "AA")] = .5;
         var all = new RangeBuckets(data, eq, oop, ip, null, null, default, RangeGrouping.All);
         var profiles = new RangeBuckets(data, eq, oop, ip, null, null, default, RangeGrouping.Opponent);
+        var outcomes = new RangeBuckets(data, eq, oop, ip, null, null, default, RangeGrouping.Outcomes);
         var original = new Joint(data, eq, oop, ip, buckets: all);
         var revised = new Joint(data, eq, oop, ip, buckets: profiles);
+        var combined = new Joint(data, eq, oop, ip, buckets: outcomes);
         for (int seat = 0; seat < 2; ++seat)
         {
             Near(revised.River.Win[seat].Sum(), original.River.Win[seat].Sum(), 1e-9, "Showdown strength");
+            Near(combined.River.Win[seat].Sum(), original.River.Win[seat].Sum(), 1e-9, "Combined strength");
             foreach (var street in original.Streets.SkipLast(1))
             for (int g = 0; g < data.PublicFlops; g++)
             foreach (var hand in new[] { a, b, Array.IndexOf(Names, "AA") })
+            {
                 That(profiles.PolicyIndices(street, seat, hand, g).SequenceEqual(all.PolicyIndices(street, seat, hand, g)),
                     "No change in earlier observations when clustering rivers by opponent rank");
+                var earlier = outcomes.PolicyIndices(street, seat, hand, g);
+                var final = outcomes.PolicyIndices(combined.River, seat, hand, g);
+                int step = combined.River.Width / street.Width;
+                for (int i = 0; i < final.Length; ++i)
+                    That(final[i] % combined.River.Width / step == earlier[i % combined.River.Width / step],
+                        "Future private and public observations must not affect an earlier group");
+            }
         }
         for (int pass = 0; pass < 2; ++pass)
         {
