@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+.local/
+artifacts/
+library/
+.vs/
+*.user
+*.tmp
+node_modules/
