@@ -12,17 +12,20 @@ public static class Position
     public static bool IsIpTo(this Seat s, Seat other) => s.PostflopOrder() > other.PostflopOrder();
 }
 
-public sealed record Sizing(double[] Opens, double ThreeIp, double ThreeSb, double ThreeBb, double FourIp, double FourOop)
+public sealed record Sizing(double[] Opens, double ThreeIp, double ThreeSb, double ThreeBb, double FourIp, double FourOop,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    double? SbIsolation = null)
 {
     public void Check()
     {
         if (Opens is not { Length: 5 } || Opens.Any(x => !(x is >= 2 and <= 1000)) ||
+            SbIsolation is not (null or >= 2 and <= 1000) ||
             new[] { ThreeIp, ThreeSb, ThreeBb, FourIp, FourOop }.Any(x => !(x is >= 2 and <= 10)))
-            throw new ArgumentException("Provide five open amounts and legal 3-bet/4-bet multipliers.");
+            throw new ArgumentException("Check open and isolation amounts and 3-bet/4-bet multipliers.");
     }
 }
 
-public enum Move { Fold, Call, Open, ThreeBet, FourBet, Jam }
+public enum Move { Fold, Call, Open, ThreeBet, FourBet, Jam, Limp, Check, Iso }
 public sealed record Choice(Move Move, double To, string? Next);
 public sealed record Spot(string Id, Seat Actor, Seat? Defender, int Level, double Paid, double Facing,
     double Pot, Choice[] Choices, double[][] Mix, double[][] Ev, double[] Reach, double[] OwnReach);
@@ -38,7 +41,8 @@ public sealed class Preflop
     private readonly Sizing sizes;
     private readonly Seat opener;
     private readonly double open;
-    private readonly Strategy first = new(2);
+    private readonly Strategy first;
+    private readonly Node? limped;
     private readonly Node[] responses;
     private readonly List<Node> nodes = [];
     private readonly double[] current = new double[Classes];
@@ -58,6 +62,9 @@ public sealed class Preflop
         open = Math.Min(sizes.Opens[(int)opener], rules.Stack);
         responses = Enum.GetValues<Seat>().Where(d => d > opener)
             .Select(d => Build(d, false, 2, d.Blind(), open, $"{opener}-{d}")).ToArray();
+        if (opener == Seat.SB && sizes.SbIsolation.HasValue)
+            limped = Build(Seat.BB, false, 1, 1, 1, "SB-BB-l");
+        first = new(limped == null ? 2 : 3);
     }
 
     private sealed record Edge(Choice Choice, Node? Child);
@@ -83,21 +90,27 @@ public sealed class Preflop
         Seat actor = isOpener ? opener : d;
         bool ip = actor.IsIpTo(isOpener ? d : opener);
         double dead = rules.Dead + 1.5 - opener.Blind() - d.Blind();
-        List<Edge> edges = [new(new(Move.Fold, paid, null), null)];
+        bool canCheck = paid == facing;
+        List<Edge> edges = [];
+        if (!canCheck) edges.Add(new(new(Move.Fold, paid, null), null));
         // Only BB may flat an open. Never force a player to fold to an all-in.
         bool call = level > 2 || d == Seat.BB || facing == rules.Stack;
-        if (call) edges.Add(new(new(Move.Call, facing, null), null));
+        if (call) edges.Add(new(new(canCheck ? Move.Check : Move.Call, facing, null), null));
         if (facing < rules.Stack)
         {
             if (level <= 3)
             {
-                double mult = level == 2 ? ip ? sizes.ThreeIp : d == Seat.SB ? sizes.ThreeSb : sizes.ThreeBb
-                    : ip ? sizes.FourIp : sizes.FourOop;
+                var (move, mult) = level switch
+                {
+                    1 => (Move.Iso, sizes.SbIsolation!.Value),
+                    2 => (Move.ThreeBet, ip ? sizes.ThreeIp : actor == Seat.SB ? sizes.ThreeSb : sizes.ThreeBb),
+                    _ => (Move.FourBet, ip ? sizes.FourIp : sizes.FourOop)
+                };
                 double to = Math.Max(2 * facing - paid, Math.Round(facing * mult, 1, MidpointRounding.AwayFromZero));
                 if (to < rules.Stack)
                 {
                     string next = id + "-r";
-                    edges.Add(new(new(level == 2 ? Move.ThreeBet : Move.FourBet, to, next),
+                    edges.Add(new(new(move, to, next),
                         Build(d, !isOpener, level + 1, facing, to, next)));
                 }
             }
@@ -136,6 +149,11 @@ public sealed class Preflop
             Product(equity.Given, response.Strategy.Play[0], average);
             for (int h = 0; h < Classes; h++) current[h] *= average[h];
         }
+        if (limped != null)
+        {
+            Visit(limped, false, One, first.Play[2], limped.Temp, pass, One, null);
+            if (pass != Pass.Train) value += Mean(limped.Temp);
+        }
         return value;
     }
 
@@ -151,8 +169,12 @@ public sealed class Preflop
             fallback = n.Mass;
         }
         fallback.CopyTo(first.Value[1], 0);
+        if (limped != null) Visit(limped, true, first.Play[2], One, first.Value[2], pass, One, null);
+        Array.Clear(average);
+        for (int a = 1; a < first.Count; ++a)
         for (int h = 0; h < Classes; h++)
-            average[h] = pass == Pass.Best ? Math.Max(fallback[h], 0) : fallback[h] * first.Play[1][h];
+            average[h] = pass == Pass.Best ? Math.Max(average[h], first.Value[a][h])
+                : average[h] + first.Value[a][h] * first.Play[a][h];
         if (pass == Pass.Train) first.Update(One, average, iterations);
         return Mean(average);
     }
@@ -177,7 +199,7 @@ public sealed class Preflop
                 for (int h = 0; h < Classes; h++) n.Scaled[h] = input[h] * p[h];
             if (edge.Child != null)
                 Visit(edge.Child, heroOpens, acting ? n.Scaled : own, acting ? opp : n.Scaled, v, pass, priorFolds, null);
-            else if (edge.Choice.Move == Move.Call)
+            else if (edge.Choice.Move is Move.Call or Move.Check)
                 Product(n.Call!.Matrix(heroOpens), acting ? opp : n.Scaled, v);
             else if (acting)
             {
@@ -206,7 +228,8 @@ public sealed class Preflop
                 n.OwnReach[h] = own[h];
                 n.Reach[h] = own[h] * n.Mass[h] * (heroOpens ? priorFolds[h] : 1);
                 for (int a = 0; a < s.Count; ++a)
-                    s.Value[a][h] = a == 0 || n.Mass[h] <= 0 ? 0 : s.Value[a][h] / n.Mass[h] + n.Paid - blind;
+                    s.Value[a][h] = n.Edges[a].Choice.Move == Move.Fold || n.Mass[h] <= 0
+                        ? 0 : s.Value[a][h] / n.Mass[h] + n.Paid - blind;
             }
         }
     }
@@ -219,9 +242,12 @@ public sealed class Preflop
         foreach (var n in nodes) n.Strategy.SetPlay(n.Strategy.Average());
         double best = Defenders(Pass.Best) + Opening(Pass.Best);
         double ev = Defenders(Pass.Report) + Opening(Pass.Report);
+        List<Choice> opening = [new(Move.Fold, opener.Blind(), null),
+            new(open == rules.Stack ? Move.Jam : Move.Open, open, responses[0].Id)];
+        if (limped != null) opening.Add(new(Move.Limp, 1, limped.Id));
         var spots = new List<Spot> {
             new(opener.ToString(), opener, null, 1, opener.Blind(), 1, 1.5 + rules.Dead,
-                [new(Move.Fold, opener.Blind(), null), new(open == rules.Stack ? Move.Jam : Move.Open, open, responses[0].Id)],
+                opening.ToArray(),
                 first.Play, first.Value, One, One)
         };
         foreach (var n in nodes.OrderBy(n => n.Defender).ThenBy(n => n.Level).ThenBy(n => n.Id, StringComparer.Ordinal))
@@ -249,6 +275,7 @@ public sealed class Preflop
         List<(Node Node, double[] A, double[] B)> calls = [];
         foreach (var response in responses)
             Collect(response, Multiply(first.Play[1], response.PriorFolds), One);
+        if (limped != null) Collect(limped, first.Play[2], One);
         double[] gains = new double[calls.Count];
         var options = new ParallelOptions { MaxDegreeOfParallelism = workers, CancellationToken = cancellation };
         Parallel.For(0, calls.Count, options, i =>

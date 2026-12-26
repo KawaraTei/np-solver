@@ -7,8 +7,11 @@ using NpSolver;
 
 internal sealed record Chance(int Flops, int Samples, int Seed);
 internal sealed record Settings(string Name, int[] Stacks, Seat[] Seats, double Rake, double Cap,
-    Sizing Sizing, Chance Chance, Accuracy Accuracy, int Workers)
+    Sizing Sizing, Chance Chance, Accuracy Accuracy, int Workers, int? LimpRounds = null)
 {
+    public Accuracy For(Seat seat) => seat == Seat.SB && Sizing.SbIsolation != null && LimpRounds.HasValue
+        ? Accuracy with { Rounds = LimpRounds.Value } : Accuracy;
+
     public void Check()
     {
         if (string.IsNullOrWhiteSpace(Name) || Name.Length > 36 ||
@@ -24,6 +27,9 @@ internal sealed record Settings(string Name, int[] Stacks, Seat[] Seats, double 
         }
         Sizing.Check();
         Accuracy.Check();
+        if (LimpRounds.HasValue && Sizing.SbIsolation == null)
+            throw new ArgumentException("limpRounds requires a BB isolation amount.");
+        For(Seat.SB).Check();
         if (Workers is < 1 or > 16 || Chance.Flops is < 4 or > 20 || Chance.Samples is < 1 or > 64)
             throw new ArgumentException("Use 1–16 workers, 4–20 flop groups, and 1–64 samples.");
     }
@@ -31,7 +37,7 @@ internal sealed record Settings(string Name, int[] Stacks, Seat[] Seats, double 
 
 internal sealed record Entry(int Stack, Seat Opener, string File, int Decisions, string Digest);
 internal sealed record IndexFile(string Version, string Name, double Rake, double Cap, Sizing Sizing,
-    Chance Chance, Accuracy Accuracy, string[] Hands, Entry[] Entries);
+    Chance Chance, Accuracy Accuracy, string[] Hands, Entry[] Entries, int? LimpRounds = null);
 internal sealed record ChoiceData(Move Move, double To, string? Next, double Frequency, double[] Mix, double[] Ev);
 internal sealed record NodeData(string Id, Seat Actor, Seat? Defender, int Level, double Paid, double Facing,
     double Pot, double Probability, double[] Own, ChoiceData[] Actions);
@@ -94,9 +100,14 @@ internal static class Batch
         using var guard = new FileStream(Path.Combine(data, ".solve.lock"), FileMode.OpenOrCreate, FileAccess.Write,
             FileShare.None, 1, FileOptions.DeleteOnClose);
         string indexPath = Path.Combine(data, "index.json");
-        string key = Hash(JsonSerializer.SerializeToUtf8Bytes(new { Version, cfg.Rake, cfg.Cap, cfg.Sizing, cfg.Chance, cfg.Accuracy }, Json))[..16];
+        // Only the SB first-in game uses the BB's isolation size after a limp.
+        string Key(Seat seat) => Hash(JsonSerializer.SerializeToUtf8Bytes(new {
+            Version, cfg.Rake, cfg.Cap, Sizing = seat == Seat.SB ? cfg.Sizing : cfg.Sizing with { SbIsolation = null },
+            cfg.Chance, Accuracy = cfg.For(seat)
+        }, Json))[..16];
+        var keys = cfg.Seats.ToDictionary(s => s, Key);
         var entries = new ConcurrentDictionary<string, Entry>();
-        string[] order = (from stack in cfg.Stacks from seat in cfg.Seats select $"{stack}-{seat}-{key}.json").ToArray();
+        string[] order = (from stack in cfg.Stacks from seat in cfg.Seats select $"{stack}-{seat}-{keys[seat]}.json").ToArray();
         var previous = new Dictionary<string, Entry>();
         if (File.Exists(indexPath))
         {
@@ -120,7 +131,7 @@ internal static class Batch
         {
             var available = order.Where(entries.ContainsKey).Select(name => entries[name]).ToArray();
             var catalog = new IndexFile(Version, cfg.Name, cfg.Rake, cfg.Cap, cfg.Sizing, cfg.Chance, cfg.Accuracy,
-                Cards.Names, available);
+                Cards.Names, available, cfg.LimpRounds);
             Write(indexPath, JsonSerializer.SerializeToUtf8Bytes(catalog, Json));
         }
 
@@ -151,14 +162,15 @@ internal static class Batch
             var timer = Stopwatch.StartNew();
             var history = new List<Progress>();
             var rules = new Rules(job.Stack, cfg.Rake, cfg.Cap);
-            var result = Engine.Solve(eq, rules, cfg.Sizing, job.Seat, runouts, cfg.Accuracy, inside,
+            var accuracy = cfg.For(job.Seat);
+            var result = Engine.Solve(eq, rules, cfg.Sizing, job.Seat, runouts, accuracy, inside,
                 (p, _) =>
                 {
                     history.Add(p);
                     if (p.Round == 1 || p.Round % 5 == 0)
-                        log($"{job.Stack}bb {job.Seat}  {p.Round}/{cfg.Accuracy.Rounds}  open {p.Open:P2}");
+                        log($"{job.Stack}bb {job.Seat}  {p.Round}/{accuracy.Rounds}  open {p.Open:P2}");
                 }, cancel);
-            var sol = Solution.Pack(key, job.Stack, result, history);
+            var sol = Solution.Pack(keys[job.Seat], job.Stack, result, history);
             byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(sol, Json);
             Write(Path.Combine(data, job.File), bytes);
             lock (sync)

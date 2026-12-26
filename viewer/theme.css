@@ -37,6 +37,8 @@ main {display:grid;grid-template-columns:auto 1fr;column-gap:24px}
 #responders {grid-column:2;grid-row:1;padding-top:10px}
 #steps,#workspace,#message {grid-column:1/-1}
 #steps {grid-row:2}
+#responders.subline {grid-row:3;grid-column:1/-1}
+#responders.subline button {white-space:nowrap}
 .bar {gap:32px;padding:22px 0 12px}
 .field {gap:14px;white-space:nowrap}
 .field-title {color:var(--muted);font-size:.875rem}
@@ -358,6 +360,8 @@ dialog::backdrop {background:#030811af;backdrop-filter:blur(3px)}
   #history {gap:4px;font-size:.79rem;margin-top:-3px;margin-bottom:9px}
 }
 @media (max-width:389px) {
+  #responders.subline button {font-size:.77rem;padding-inline:3px}
+  #responders.subline .field-title {display:none}
   .wrap {width:calc(100% - 16px)}
   .brand {font-size:1rem}
   .brand img {width:24px}

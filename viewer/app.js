@@ -1,6 +1,6 @@
 import {
   Library, readJson, seats, steps, moves, pct, ev, bb, label, color, sortActions, active, comboCount,
-  expected, responders, gradient, stage, previous, title, describe, jamName, actionLine, rare,
+  expected, responders, gradient, stage, previous, title, describe, jamName, actionLine, rare, actionOrder,
 } from "./strategy.js";
 
 const $ = q => document.querySelector(q);
@@ -115,29 +115,53 @@ function restore() {
 window.addEventListener("popstate", () => lib && restore());
 
 function navigateSeat(seat, defender) {
+  if (seat !== tree.opener && node.id.startsWith("SB-BB-l")) return go(tree.stack, seat);
   const suffix = node.id.split("-").slice(2).join("-");
   const id = node.level === 1 ? seat : [seat, defender, suffix].filter(Boolean).join("-");
   go(tree.stack, id);
 }
 function chooseAllIn() {
-  const options = tree.nodes.filter(n => n.defender === opponent && stage(n.id) === 4);
+  const options = tree.nodes.filter(n => n.defender === opponent && n.id.endsWith("-j"));
   const list = el("div", "option-list");
+  const split = tree.nodes[0].actions.some(a => a.move === "Limp");
+  const limp = n => n.id.startsWith("SB-BB-l");
+  if (split) options.sort((a, b) => Number(limp(a)) - Number(limp(b)) || a.level - b.level);
   for (const n of options) {
     const b = button(null, () => go(tree.stack, n.id));
-    b.append(el("strong", "", jamName(n)), el("span", "secondary", describe(tree, n)));
+    const path = el("span", "secondary trail");
+    for (const text of actionLine(tree, n)) path.append(el("span", "", text));
+    const prefix = split ? (limp(n) ? "リンプ後" : "レイズ後") + " · " : "";
+    const heading = n.level === 2 ? "オールイン" : jamName(n);
+    b.append(el("strong", "", prefix + n.actor + " vs " + heading), path);
     if (rare(n)) b.append(el("span", "hint", "到達率 0.01%未満"));
     list.append(selected(b, n === node));
   }
   showModal("オールインまでの経緯", list);
 }
-function controls() {
-  const opening = tree.opener;
-  $("#stack span").textContent = bb(tree.stack);
-  $("#seats").replaceChildren(...seats.slice(0, 5).map(s => {
-    const b = button(s, () => navigateSeat(s, responders(s).includes(opponent) ? opponent : "BB"));
-    b.disabled = !lib.has(tree.stack, s);
-    return selected(b, s === opening);
+function sbControls() {
+  const allIn = node.id.endsWith("-j");
+  const limp = node.id.startsWith("SB-BB-l");
+  const root = node.id === "SB";
+  const menu = button("vs All-in", chooseAllIn);
+  menu.setAttribute("aria-haspopup", "dialog");
+  menu.append(icon("down"));
+  $("#steps").replaceChildren(
+    selected(button("SB 初手", () => go(tree.stack, "SB")), root),
+    selected(button("レイズ後", () => go(tree.stack, "SB-BB")), !root && !limp && !allIn),
+    selected(button("リンプ後", () => go(tree.stack, "SB-BB-l")), limp && !allIn),
+    selected(menu, allIn));
+  $("#responders").hidden = root || allIn;
+  $("#responders .field-title").textContent = "局面";
+  $("#players").setAttribute("aria-label", "局面");
+  const path = limp ? ["vs Limp", "vs Iso", "vs 3bet", "vs 4bet"] : ["vs Open", "vs 3bet", "vs 4bet"];
+  $("#players").replaceChildren(...path.map((name, i) => {
+    const id = (limp ? "SB-BB-l" : "SB-BB") + "-r".repeat(i);
+    const b = button(name, () => go(tree.stack, id));
+    b.disabled = !tree.nodes.some(n => n.id === id);
+    return selected(b, id === node.id);
   }));
+}
+function raiseControls(opening) {
   $("#responders").hidden = node.level === 1;
   const role = node.level === 2 ? "判断する席" : "3ベット位置";
   $("#responders .field-title").textContent = role;
@@ -153,10 +177,23 @@ function controls() {
     if (b.disabled) b.title = "このスタックではレイズがオールインになります";
     return selected(b, stage(node.id) === i);
   }));
+}
+function controls() {
+  const opening = tree.opener;
+  $("#stack span").textContent = bb(tree.stack);
+  $("#seats").replaceChildren(...seats.slice(0, 5).map(s => {
+    const b = button(s, () => navigateSeat(s, responders(s).includes(opponent) ? opponent : "BB"));
+    b.disabled = !lib.has(tree.stack, s);
+    return selected(b, s === opening);
+  }));
+  const sb = tree.nodes[0].actions.some(a => a.move === "Limp");
+  $("#responders").classList.toggle("subline", sb);
+  if (sb) sbControls();
+  else raiseControls(opening);
   $("#heading").textContent = title(node);
   const story = $("#history");
   story.replaceChildren();
-  if (node.level !== 1) {
+  if (node.defender) {
     const trail = el("div", "trail");
     for (const text of actionLine(tree, node)) trail.append(el("span", "", text));
     story.append(trail);
@@ -174,15 +211,16 @@ $("#stack").onclick = async () => {
   let groups;
   try { groups = await lib.overview(seat); }
   catch { note.textContent = "一覧を読み込めませんでした。閉じてもう一度お試しください。"; return; }
-  let missing = false;
+  let missing = false, absent = false;
   for (const d of lib.depths) {
     const b = button(bb(d), () => go(d, id, { keepFilter: true }));
     b.disabled = !groups.get(d)?.nodes.some(n => n.id === id);
-    if (b.disabled) missing = true;
+    if (!groups.has(d)) absent = true;
+    else if (b.disabled) missing = true;
     grid.append(selected(b, tree.stack === d));
   }
-  note.hidden = !missing;
-  note.textContent = "グレーのスタックには同じアクション順の局面がありません。";
+  note.hidden = !missing && !absent;
+  note.textContent = "グレーは" + [absent && "未収録", missing && "同じ局面がないスタック"].filter(Boolean).join("または") + "です。";
 };
 
 function situation() {
@@ -312,7 +350,8 @@ function detail() {
   $("#hand").textContent = name;
   $("#oneDepth").textContent = name;
   $("#combos").textContent = comboCount(name) + "コンボ";
-  if (node.level > 2) $("#combos").append(el("span", "compact-own", "残存率 " + pct(node.own[hand])));
+  const acted = previous(tree, node.id).some(e => e.node.actor === node.actor);
+  if (acted) $("#combos").append(el("span", "compact-own", "残存率 " + pct(node.own[hand])));
   $("#cards").replaceChildren(...[0, 1].map(i => {
     const red = i === 1 && !name.endsWith("s");
     const card = el("div", "playing-card" + (red ? " red" : ""));
@@ -321,7 +360,7 @@ function detail() {
   }));
   const box = $("#own");
   box.replaceChildren();
-  if (node.level > 2) {
+  if (acted) {
     box.append(el("span", "", "ハンドの残存率"), el("strong", "", pct(node.own[hand])));
   }
   const detail = $("#detail");
@@ -346,7 +385,8 @@ function detail() {
     swatch.style.background = color(a);
     const actionButton = selected(button(null, () => filter(a), "filter"), a.move === focusAction);
     actionButton.title = label(a) + "の頻度だけを表示";
-    actionButton.append(swatch, a.move === "Call" ? "コール +" + bb(node.facing - node.paid) : label(a));
+    actionButton.append(swatch, a.move === "Call" || a.move === "Limp" ?
+      moves[a.move].name + " +" + bb(a.to - node.paid) : label(a));
     nameCell.append(actionButton);
     row.insertCell().textContent = pct(a.frequency);
     const mix = row.insertCell();
@@ -362,7 +402,8 @@ function detail() {
   detail.replaceChildren(table);
   if (rare(node)) detail.append(el("p", "hint", "※ 到達率0.01%未満の参考値"));
   if (!inRange) detail.append(el("p", "hint", "このハンドは前の判断でほぼレンジから外れます。"));
-  else detail.append(el("div", "baseline", "フォールドを0bbとしたEV"));
+  else detail.append(el("div", "baseline", node.paid === node.facing ?
+    "投入済みの1bbを除く、ここからのEV" : "フォールドを0bbとしたEV"));
 }
 
 function storage() {
@@ -429,12 +470,14 @@ $("#model").onclick = () => {
     +(m.rake * 100).toFixed(2) + "%、上限は" + bb(m.cap) + "です。");
   section("ベットサイズ", "オープンは" + s.opens.map((size, i) => seats[i] + " " + bb(size)).join("、") + "。3ベットはIPで" +
     s.threeIp + "倍、SBで" + s.threeSb + "倍、OOPのBBで" + s.threeBb + "倍。4ベットはIPで" + s.fourIp + "倍、OOPで" + s.fourOop + "倍です。レイズ額には投入済みのチップを含みます。");
-  section("計算した範囲", "オープンにコールできるのはBBだけです。1人が参加した後の判断は、オープンした人とその相手に限ります。リンプ、スクイーズ、コールド4ベットは含みません。手札の重複はオープンした人と各相手の間だけで考慮します。");
+  if (s.sbIsolation) section("SBのリンプ", "SBは追加0.5bbでリンプできます。BBはチェック、合計" +
+    bb(s.sbIsolation) + "のアイソレイズ、オールインを選べます。チェックできる局面のEVは、投入済みのブラインドを除いた今後の収支です。");
+  section("計算した範囲", "オープンにコールできるのはBBだけです。1人が参加した後の判断は、オープンした人とその相手に限ります。スクイーズとコールド4ベットは含みません。手札の重複はオープンした人と各相手の間だけで考慮します。");
   section("コール後の近似", "オールインの勝率は全ボードから集計。通常のコール後は、フロップで手札を" + m.chance.flops +
     "組、リバーで8段階に分け、対戦の組合せをサンプリングします。ベットはフロップでポットの50%、リバーで80%。各ラウンドのレイズは1回までで、ターン単独の判断は省いています。");
-  section("頻度とEVの読み方", "「全体」はこの局面に来たレンジでの頻度です。残存率は、その手札で自分がここまでのアクションを選ぶ確率です。0.5%未満のハンドは暗く表示します。EVはここで降りたときとの差です。コール額は追加で支払う額を示します。アクション名を押すと、その頻度だけを表示できます。");
+  section("頻度とEVの読み方", "「全体」はこの局面に来たレンジでの頻度です。残存率は、その手札で自分がここまでのアクションを選ぶ確率です。0.5%未満のハンドは暗く表示します。フォールドできる局面では、ここで降りたときとの差をEVで示します。コール額は追加で支払う額です。アクション名を押すと、その頻度だけを表示できます。");
   const reach = rare(node) ? "0.01%未満" : (100 * node.probability).toFixed(2) + "%";
-  section("反復と到達率", "オープン前の判断からこの局面に進む確率は" + reach + "です。レンジを" + a.rounds + "回更新し、各回でプリフロップを" +
+  section("反復と到達率", "初手からこの局面に進む確率は" + reach + "です。レンジを" + p.round + "回更新し、各回でプリフロップを" +
     a.preflop.toLocaleString("ja") + "回、コール後を" + a.postflop.toLocaleString("ja") + "回反復しました。直近の更新で" +
     tree.opener + "のオープン頻度はハンド別に平均" + (100 * p.rangeDelta).toFixed(2) + "ポイント変わりました。");
   section("精度の目安", "コール後の価値を固定したとき、各プレイヤーが単独で戦略を変えて得られる改善幅の合計は、1配札あたり" +
@@ -486,7 +529,7 @@ function drawChart() {
   if (!chartVisible || currentSeat !== tree.opener) return;
   const chart = $("#chart");
   chart.replaceChildren();
-  let caution = false, missing = false;
+  let caution = false, missing = false, absent = false, out = false;
   for (const d of lib.depths) {
     const n = shownDepths.get(d)?.nodes.find(n => n.id === node.id);
     const b = selected(button(null, () => chooseDepth(d)), d === tree.stack);
@@ -498,9 +541,11 @@ function drawChart() {
       b.title = bb(d) + "  " + actions.map(a => label(a) + " " + pct(value(a))).join("、");
     } else {
       bar.classList.add("unavailable");
-      b.title = bb(d) + (n ? " レンジ外" : " 該当する局面なし");
+      b.title = bb(d) + (n ? " レンジ外" : shownDepths.has(d) ? " 該当する局面なし" : " 未収録");
       b.disabled = !n;
-      missing = true;
+      if (n) out = true;
+      else if (shownDepths.has(d)) missing = true;
+      else absent = true;
     }
     if (n && rare(n)) {
       caution = true;
@@ -515,7 +560,8 @@ function drawChart() {
   const ref = el("div");
   ref.append(el("span", "", "単位 bb"));
   if (caution) ref.append(el("span", "caution", "※ 到達率0.01%未満"));
-  if (missing) ref.append(el("span", "", chartHand ? "斜線はレンジ外・該当なし" : "斜線は該当なし"));
+  const hatched = [out && "レンジ外", missing && "該当なし", absent && "未収録"].filter(Boolean);
+  if (hatched.length) ref.append(el("span", "", "斜線は" + hatched.join("・")));
   info.replaceChildren(ref, button("数値を比較", () => compare(chartHand ? "hand" : "all"), "text-button"));
 }
 async function compare(mode) {
@@ -534,20 +580,21 @@ async function compare(mode) {
   if (!panel.isConnected) return;
   panel.replaceChildren();
   const series = lib.depths.map(d => ({ d, n: group.get(d)?.nodes.find(n => n.id === node.id) }));
-  const actions = ["Jam", "FourBet", "ThreeBet", "Open", "Call", "Fold"]
+  const actions = actionOrder
     .filter(move => series.some(({ n }) => n?.actions.some(a => a.move === move)));
   const header = el("div", "compare-row compare-label");
   header.append(el("span", "", "bb"));
   for (const m of actions) {
     const label = el("span", "", m === "Jam" ? "All-in" : moves[m].name);
     const values = new Set(series.map(({ n }) => n?.actions.find(a => a.move === m)?.to).filter(v => v != null));
-    if (values.size === 1 && !["Jam", "Fold", "Call"].includes(m)) label.append(el("small", "", bb([...values][0])));
+    if (values.size === 1 && !["Jam", "Fold", "Call", "Check", "Limp"].includes(m)) label.append(el("small", "", bb([...values][0])));
     header.append(label);
   }
   panel.append(header);
   const notes = el("div", "compare-notes");
   if (series.some(({ n }) => n && rare(n))) notes.append(el("span", "caution", "※ 到達率0.01%未満の参考値"));
-  if (mode === "ev") notes.append(el("span", "", "EVの単位はbb。フォールドは0bb。"));
+  if (mode === "ev") notes.append(el("span", "", actions.includes("Check") ?
+    "投入済みの1bbを除くEV（bb）" : "EVの単位はbb。フォールドは0bb。"));
   if (actions.includes("Jam")) notes.append(el("span", "", "All-inは各行のスタック全額"));
   if (notes.childElementCount) controls.after(notes);
   for (const { d, n } of series) {
@@ -558,7 +605,7 @@ async function compare(mode) {
     b.append(depth);
     if (!n || (mode !== "all" && !active(n, hand))) {
       b.classList.add("unavailable");
-      b.append(el("span", "", n ? "レンジ外" : "該当なし"));
+      b.append(el("span", "", n ? "レンジ外" : group.has(d) ? "該当なし" : "未収録"));
     } else {
       for (const m of actions) {
         const a = n.actions.find(act => act.move === m);

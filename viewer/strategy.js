@@ -11,6 +11,9 @@ export const moves = {
   ThreeBet: { name: "3ベット", color: "raise" },
   FourBet: { name: "4ベット", color: "raise" },
   Jam: { name: "オールイン", color: "jam" },
+  Limp: { name: "リンプ", color: "call" },
+  Iso: { name: "アイソ", color: "raise" },
+  Check: { name: "チェック", color: "call" },
   Call: { name: "コール", color: "call" },
   Fold: { name: "フォールド", color: "fold" },
 };
@@ -20,8 +23,9 @@ export const ev = n => Math.abs(n) < .0005 ? "0.000" : (n > 0 ? "+" : "−") + M
 export const bb = n => +n.toFixed(2) + "bb";
 export const color = a => "var(--" + moves[a.move].color + ")";
 export const active = (spot, h) => spot.own[h] >= .005;
-export const sortActions = n => n.actions.slice().reverse();
-export const label = a => moves[a.move].name + (["Fold", "Call"].includes(a.move) ? "" : " " + bb(a.to));
+export const actionOrder = ["Jam", "FourBet", "ThreeBet", "Open", "Iso", "Limp", "Call", "Check", "Fold"];
+export const sortActions = n => n.actions.slice().sort((a, b) => actionOrder.indexOf(a.move) - actionOrder.indexOf(b.move));
+export const label = a => moves[a.move].name + (["Fold", "Call", "Check", "Limp"].includes(a.move) ? "" : " " + bb(a.to));
 export const comboCount = hand => hand.endsWith("o") ? 12 : hand.endsWith("s") ? 4 : 6;
 export const expected = (n, i) => n.actions.reduce((sum, a) => sum + a.mix[i] * a.ev[i], 0);
 export const responders = opener => seats.slice(seats.indexOf(opener) + 1);
@@ -55,21 +59,25 @@ export function previous(tree, id) {
   return edges;
 }
 export function title(n) {
-  if (n.level === 1) return n.actor + " のオープン";
+  if (n.actions.some(a => a.move === "Limp")) return "SB の初手";
+  if (n.id === "SB-BB-l") return "BB vs リンプ";
+  if (n.id === "SB-BB-l-r") return "SB vs アイソ";
+  if (!n.defender) return n.actor + " のオープン";
   return n.actor + " の判断";
 }
 export function describe(tree, n) {
-  const history = previous(tree, n.id).filter(e => e.action.move !== "Fold")
-    .map(e => e.node.actor + " " + bb(e.action.to));
+  const history = actionLine(tree, n);
   return history.length ? history.join(" / ") + " / " + title(n) : title(n);
 }
 export function jamName(n) {
+  if (n.id === "SB-BB-l-j") return "リンプにオールイン";
   return n.level + "ベット・オールイン";
 }
 export function actionLine(tree, n, comparison = false) {
   return previous(tree, n.id).filter(e => e.action.move !== "Fold").map(e => {
     const a = e.action;
-    const move = a.move === "Jam" && comparison ? jamName(n) : a.move === "Jam" ? label(a) : bb(a.to);
+    const move = a.move === "Limp" ? "リンプ" : a.move === "Jam" && comparison ? jamName(n) :
+      a.move === "Jam" || a.move === "Iso" ? label(a) : bb(a.to);
     return e.node.actor + " " + move;
   });
 }

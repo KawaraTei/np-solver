@@ -60,7 +60,7 @@ async function inspect(writeTo) {
     assert.equal(ids.size, e.decisions);
     assert(ids.has(e.opener));
     const last = tree.history.at(-1);
-    assert.equal(last.round, catalog.accuracy.rounds);
+    assert.equal(last.round, e.opener === "SB" && catalog.limpRounds || catalog.accuracy.rounds);
     assert(last.gain >= -1e-8 && last.maxPostGainFraction >= -1e-8);
     maxGain = Math.max(maxGain, last.gain);
     maxDelta = Math.max(maxDelta, last.rangeDelta);

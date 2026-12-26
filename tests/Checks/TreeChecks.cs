@@ -16,6 +16,7 @@ static class TreeChecks
         Near(same.OpenRate, Mean(special.Push), .002, "General tree vs direct push/fold");
         That(same.Gain >= 0 && same.Gain < .0001, "HU gain");
         var rules = new Rules(100, .05, 4);
+        CheckLimp(eq, rules);
         foreach (Seat seat in new[] { Seat.BTN, Seat.SB, Seat.UTG })
         {
             var tree = new Preflop(eq, rules, Sizes, seat);
@@ -70,6 +71,36 @@ static class TreeChecks
             }
             That(result.Spots[0].Mix[1][0] > .99, "AA opens");
         }
+    }
+
+    private static void CheckLimp(Equity eq, Rules rules)
+    {
+        var tree = new Preflop(eq, rules, Sizes with { SbIsolation = 4 }, Seat.SB);
+        tree.Train(400);
+        var result = tree.Finish();
+        var spots = result.Spots.ToDictionary(n => n.Id);
+        var sb = spots["SB"];
+        var bb = spots["SB-BB-l"];
+        var iso = spots["SB-BB-l-r"];
+        That(bb.Choices.Select(a => a.Move).SequenceEqual([Move.Check, Move.Iso, Move.Jam]), "BB can check a limp");
+        That(bb.Actor == Seat.BB && bb.Paid == 1 && bb.Pot == 2 && iso.Actor == Seat.SB &&
+            iso.Paid == 1 && iso.Facing == 4 && iso.Pot == 5, "Limp and isolation accounting");
+        Near(iso.Choices.Single(c => c.Move == Move.ThreeBet).To, 16.8, 1e-10, "OOP limp reraise");
+        int limp = Array.FindIndex(sb.Choices, a => a.Move == Move.Limp);
+        Near(Mean(bb.Reach), Mean(sb.Mix[limp]), 1e-10, "BB faces exactly the limp range");
+        foreach (int h in new[] { 0, 23, 168 })
+        {
+            double gross = 0;
+            for (int v = 0; v < Classes; ++v)
+            {
+                int k = h * Classes + v;
+                gross += eq.Given[k] * sb.Mix[limp][v] * eq.Share[k] * (2 - rules.Fee(2));
+            }
+            Near(bb.Ev[0][h], gross / bb.Reach[h], 1e-10, "Check EV includes the sunk blind");
+            Near(iso.OwnReach[h], sb.Mix[limp][h], 1e-10, "SB previously limped");
+        }
+        Console.WriteLine($"SB checkdown limp {Mean(sb.Mix[limp]):P2}, gain={result.Gain:F6}bb");
+        That(result.Gain >= -1e-10 && result.Gain < .005, "SB gain with limp");
     }
 
     private static double Mean(double[] p) => Enumerable.Range(0, Classes).Sum(i => p[i] * Combos(i)) / Pairs;
