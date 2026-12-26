@@ -1,0 +1,3623 @@
+{
+  "source": {
+    "name": "WESTRoN · GTO Wizard掲載図",
+    "url": "https://note.com/westron/n/n38e66926e296",
+    "stack": 100,
+    "rake": 0.05,
+    "cap": 4,
+    "estimated": true
+  },
+  "revisions": {
+    "UTG.field": "9c28adfc602b852e552bd66116b25c87e16992ba3d8de693eb427bae9605d605",
+    "HJ.field": "14b72a1708bacdd058a516ad09ca9dcbed126006db6b1919b7c2b6719d8da98a",
+    "CO.field": "a2d89e388bc397857373206d43f08bba568cf22a1ee3b958d7a1844b77b541b8",
+    "BTN.SB.BB.joint": "3c0861fdb56dd95b9ed305ee654d15d6f299f48b357a94f94f9412c94e1624b7",
+    "SB": "c0e1c47b73a99a31743381e1e3c93ef70c3eecfa83e64bb96af0f547042c8eda"
+  },
+  "report": [
+    {
+      "spot": "UTG",
+      "id": "UTG.field",
+      "open": 2,
+      "observed": [
+        0.823398,
+        0,
+        0.176602
+      ],
+      "model": [
+        0.805364,
+        0,
+        0.194636
+      ],
+      "reach": [
+        0.805363,
+        0,
+        0.194637
+      ],
+      "scores": [
+        0.968117,
+        0.914116,
+        null,
+        0.914116
+      ],
+      "byClass": [
+        0.915551,
+        0.952482,
+        0.977709
+      ],
+      "differences": [
+        0.022377,
+        0.007864,
+        0.001642,
+        0
+      ],
+      "byAction": [
+        {
+          "extra": {
+            "combos": 9.181741,
+            "examples": [
+              {
+                "hand": "55",
+                "delta": 3.1,
+                "other": 2
+              },
+              {
+                "hand": "44",
+                "delta": 1.1,
+                "other": 2
+              },
+              {
+                "hand": "33",
+                "delta": 1.1,
+                "other": 2
+              },
+              {
+                "hand": "22",
+                "delta": 1.1,
+                "other": 2
+              },
+              {
+                "hand": "98s",
+                "delta": 0.7,
+                "other": 2
+              }
+            ]
+          },
+          "missing": {
+            "combos": 33.095548,
+            "examples": [
+              {
+                "hand": "KTo",
+                "delta": 12,
+                "other": 2
+              },
+              {
+                "hand": "QJo",
+                "delta": 4.4,
+                "other": 2
+              },
+              {
+                "hand": "T8s",
+                "delta": 3.8,
+                "other": 2
+              },
+              {
+                "hand": "JTo",
+                "delta": 2.8,
+                "other": 2
+              },
+              {
+                "hand": "A2s",
+                "delta": 2.2,
+                "other": 2
+              }
+            ]
+          }
+        },
+        {
+          "extra": {
+            "combos": 0,
+            "examples": []
+          },
+          "missing": {
+            "combos": 0,
+            "examples": []
+          }
+        },
+        {
+          "extra": {
+            "combos": 33.095548,
+            "examples": [
+              {
+                "hand": "KTo",
+                "delta": 12,
+                "other": 0
+              },
+              {
+                "hand": "QJo",
+                "delta": 4.4,
+                "other": 0
+              },
+              {
+                "hand": "T8s",
+                "delta": 3.8,
+                "other": 0
+              },
+              {
+                "hand": "JTo",
+                "delta": 2.8,
+                "other": 0
+              },
+              {
+                "hand": "A2s",
+                "delta": 2.2,
+                "other": 0
+              }
+            ]
+          },
+          "missing": {
+            "combos": 9.181741,
+            "examples": [
+              {
+                "hand": "55",
+                "delta": 3.1,
+                "other": 0
+              },
+              {
+                "hand": "44",
+                "delta": 1.1,
+                "other": 0
+              },
+              {
+                "hand": "33",
+                "delta": 1.1,
+                "other": 0
+              },
+              {
+                "hand": "22",
+                "delta": 1.1,
+                "other": 0
+              },
+              {
+                "hand": "98s",
+                "delta": 0.7,
+                "other": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "spot": "UTG-BTN",
+      "id": "UTG.field-BTN",
+      "open": 2,
+      "threeBet": 7.5,
+      "observed": [
+        0.854983,
+        0.066502,
+        0.078516
+      ],
+      "model": [
+        0.857867,
+        0.076431,
+        0.065702
+      ],
+      "reach": [
+        0.866866,
+        0.071727,
+        0.061407
+      ],
+      "scores": [
+        0.918452,
+        0.586684,
+        0.598068,
+        0.575401
+      ],
+      "byClass": [
+        0.736532,
+        0.836982,
+        0.960769
+      ],
+      "differences": [
+        0.031631,
+        0.030792,
+        0.019125,
+        0
+      ],
+      "byAction": [
+        {
+          "extra": {
+            "combos": 31.357223,
+            "examples": [
+              {
+                "hand": "A7s",
+                "delta": 3.5,
+                "other": 2
+              },
+              {
+                "hand": "55",
+                "delta": 3.3,
+                "other": 1
+              },
+              {
+                "hand": "44",
+                "delta": 3.1,
+                "other": 1
+              },
+              {
+                "hand": "33",
+                "delta": 2.4,
+                "other": 1
+              },
+              {
+                "hand": "66",
+                "delta": 2.3,
+                "other": 1
+              }
+            ]
+          },
+          "missing": {
+            "combos": 27.532741,
+            "examples": [
+              {
+                "hand": "KJo",
+                "delta": 6.5,
+                "other": 2
+              },
+              {
+                "hand": "AJo",
+                "delta": 6,
+                "other": 1
+              },
+              {
+                "hand": "Q9s",
+                "delta": 4,
+                "other": 2
+              },
+              {
+                "hand": "T8s",
+                "delta": 3.6,
+                "other": 2
+              },
+              {
+                "hand": "K8s",
+                "delta": 3.3,
+                "other": 2
+              }
+            ]
+          }
+        },
+        {
+          "extra": {
+            "combos": 44.672317,
+            "examples": [
+              {
+                "hand": "AJo",
+                "delta": 11.4,
+                "other": 0
+              },
+              {
+                "hand": "KQo",
+                "delta": 9.8,
+                "other": 2
+              },
+              {
+                "hand": "AQo",
+                "delta": 5.7,
+                "other": 2
+              },
+              {
+                "hand": "A9s",
+                "delta": 2.2,
+                "other": 2
+              },
+              {
+                "hand": "JJ",
+                "delta": 2,
+                "other": 2
+              }
+            ]
+          },
+          "missing": {
+            "combos": 31.505484,
+            "examples": [
+              {
+                "hand": "66",
+                "delta": 3.7,
+                "other": 0
+              },
+              {
+                "hand": "55",
+                "delta": 2.5,
+                "other": 0
+              },
+              {
+                "hand": "44",
+                "delta": 2.2,
+                "other": 0
+              },
+              {
+                "hand": "22",
+                "delta": 2,
+                "other": 0
+              },
+              {
+                "hand": "54s",
+                "delta": 1.9,
+                "other": 0
+              }
+            ]
+          }
+        },
+        {
+          "extra": {
+            "combos": 32.102756,
+            "examples": [
+              {
+                "hand": "KJo",
+                "delta": 6.5,
+                "other": 0
+              },
+              {
+                "hand": "Q9s",
+                "delta": 4,
+                "other": 0
+              },
+              {
+                "hand": "T8s",
+                "delta": 3.6,
+                "other": 0
+              },
+              {
+                "hand": "T9s",
+                "delta": 3.5,
+                "other": 0
+              },
+              {
+                "hand": "K8s",
+                "delta": 3.3,
+                "other": 0
+              }
+            ]
+          },
+          "missing": {
+            "combos": 49.094071,
+            "examples": [
+              {
+                "hand": "KQo",
+                "delta": 9.8,
+                "other": 1
+              },
+              {
+                "hand": "AQo",
+                "delta": 5.7,
+                "other": 1
+              },
+              {
+                "hand": "AJo",
+                "delta": 5.4,
+                "other": 1
+              },
+              {
+                "hand": "A7s",
+                "delta": 2.5,
+                "other": 0
+              },
+              {
+                "hand": "K5s",
+                "delta": 2.1,
+                "other": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "spot": "UTG-SB",
+      "id": "UTG.field-SB",
+      "open": 2,
+      "threeBet": 10,
+      "observed": [
+        0.874515,
+        0.060614,
+        0.064871
+      ],
+      "model": [
+        0.865214,
+        0.072775,
+        0.06201
+      ],
+      "reach": [
+        0.873319,
+        0.069098,
+        0.057583
+      ],
+      "scores": [
+        0.932225,
+        0.621433,
+        0.585683,
+        0.659016
+      ],
+      "byClass": [
+        0.693109,
+        0.867892,
+        0.973595
+      ],
+      "differences": [
+        0.02369,
+        0.0256,
+        0.018485,
+        0
+      ],
+      "byAction": [
+        {
+          "extra": {
+            "combos": 18.37813,
+            "examples": [
+              {
+                "hand": "55",
+                "delta": 3.6,
+                "other": 1
+              },
+              {
+                "hand": "22",
+                "delta": 3.4,
+                "other": 1
+              },
+              {
+                "hand": "44",
+                "delta": 3.1,
+                "other": 1
+              },
+              {
+                "hand": "33",
+                "delta": 2.7,
+                "other": 1
+              },
+              {
+                "hand": "T9s",
+                "delta": 1.5,
+                "other": 1
+              }
+            ]
+          },
+          "missing": {
+            "combos": 30.711353,
+            "examples": [
+              {
+                "hand": "AJo",
+                "delta": 11,
+                "other": 1
+              },
+              {
+                "hand": "KQo",
+                "delta": 4.9,
+                "other": 1
+              },
+              {
+                "hand": "K7s",
+                "delta": 2.4,
+                "other": 2
+              },
+              {
+                "hand": "K9s",
+                "delta": 2.3,
+                "other": 2
+              },
+              {
+                "hand": "K8s",
+                "delta": 2.3,
+                "other": 2
+              }
+            ]
+          }
+        },
+        {
+          "extra": {
+            "combos": 44.7039,
+            "examples": [
+              {
+                "hand": "AJo",
+                "delta": 11.8,
+                "other": 0
+              },
+              {
+                "hand": "KQo",
+                "delta": 8.8,
+                "other": 0
+              },
+              {
+                "hand": "JJ",
+                "delta": 2.7,
+                "other": 2
+              },
+              {
+                "hand": "A8s",
+                "delta": 2.2,
+                "other": 2
+              },
+              {
+                "hand": "KJs",
+                "delta": 2.1,
+                "other": 2
+              }
+            ]
+          },
+          "missing": {
+            "combos": 28.577975,
+            "examples": [
+              {
+                "hand": "22",
+                "delta": 2.7,
+                "other": 0
+              },
+              {
+                "hand": "55",
+                "delta": 2.6,
+                "other": 0
+              },
+              {
+                "hand": "AKo",
+                "delta": 2.4,
+                "other": 2
+              },
+              {
+                "hand": "44",
+                "delta": 2.2,
+                "other": 0
+              },
+              {
+                "hand": "33",
+                "delta": 2.2,
+                "other": 0
+              }
+            ]
+          }
+        },
+        {
+          "extra": {
+            "combos": 26.787972,
+            "examples": [
+              {
+                "hand": "K9s",
+                "delta": 2.9,
+                "other": 0
+              },
+              {
+                "hand": "65s",
+                "delta": 2.7,
+                "other": 0
+              },
+              {
+                "hand": "AKo",
+                "delta": 2.4,
+                "other": 1
+              },
+              {
+                "hand": "K7s",
+                "delta": 2.4,
+                "other": 0
+              },
+              {
+                "hand": "K8s",
+                "delta": 2.3,
+                "other": 0
+              }
+            ]
+          },
+          "missing": {
+            "combos": 30.580675,
+            "examples": [
+              {
+                "hand": "KQo",
+                "delta": 3.9,
+                "other": 1
+              },
+              {
+                "hand": "JJ",
+                "delta": 2.7,
+                "other": 1
+              },
+              {
+                "hand": "KJs",
+                "delta": 2.1,
+                "other": 1
+              },
+              {
+                "hand": "AQs",
+                "delta": 1.8,
+                "other": 1
+              },
+              {
+                "hand": "AQo",
+                "delta": 1.7,
+                "other": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "spot": "UTG-BB",
+      "id": "UTG.field-BB",
+      "open": 2,
+      "threeBet": 12,
+      "observed": [
+        0.62056,
+        0.326024,
+        0.053416
+      ],
+      "model": [
+        0.679629,
+        0.259675,
+        0.060697
+      ],
+      "reach": [
+        0.687278,
+        0.255627,
+        0.057095
+      ],
+      "scores": [
+        0.866397,
+        0.736212,
+        0.780337,
+        0.509738
+      ],
+      "byClass": [
+        0.947675,
+        0.721649,
+        0.907874
+      ],
+      "differences": [
+        0.030925,
+        0.07661,
+        0.026067,
+        0
+      ],
+      "byAction": [
+        {
+          "extra": {
+            "combos": 93.929213,
+            "examples": [
+              {
+                "hand": "JTo",
+                "delta": 12,
+                "other": 1
+              },
+              {
+                "hand": "QTo",
+                "delta": 8.7,
+                "other": 1
+              },
+              {
+                "hand": "T9o",
+                "delta": 7.1,
+                "other": 1
+              },
+              {
+                "hand": "87o",
+                "delta": 5.3,
+                "other": 1
+              },
+              {
+                "hand": "98o",
+                "delta": 5,
+                "other": 1
+              }
+            ]
+          },
+          "missing": {
+            "combos": 15.603738,
+            "examples": [
+              {
+                "hand": "65o",
+                "delta": 8.6,
+                "other": 1
+              },
+              {
+                "hand": "76o",
+                "delta": 4.4,
+                "other": 1
+              },
+              {
+                "hand": "A5o",
+                "delta": 2.6,
+                "other": 2
+              }
+            ]
+          }
+        },
+        {
+          "extra": {
+            "combos": 41.309346,
+            "examples": [
+              {
+                "hand": "65o",
+                "delta": 8.6,
+                "other": 0
+              },
+              {
+                "hand": "76o",
+                "delta": 4.4,
+                "other": 0
+              },
+              {
+                "hand": "KQo",
+                "delta": 3.4,
+                "other": 2
+              },
+              {
+                "hand": "QJs",
+                "delta": 2.6,
+                "other": 2
+              },
+              {
+                "hand": "KTo",
+                "delta": 2.5,
+                "other": 2
+              }
+            ]
+          },
+          "missing": {
+            "combos": 129.289301,
+            "examples": [
+              {
+                "hand": "JTo",
+                "delta": 12,
+                "other": 0
+              },
+              {
+                "hand": "QTo",
+                "delta": 10.2,
+                "other": 0
+              },
+              {
+                "hand": "T9o",
+                "delta": 7.1,
+                "other": 0
+              },
+              {
+                "hand": "87o",
+                "delta": 5.3,
+                "other": 0
+              },
+              {
+                "hand": "98o",
+                "delta": 5,
+                "other": 0
+              }
+            ]
+          }
+        },
+        {
+          "extra": {
+            "combos": 41.918698,
+            "examples": [
+              {
+                "hand": "A5o",
+                "delta": 7.1,
+                "other": 1
+              },
+              {
+                "hand": "AQo",
+                "delta": 4.4,
+                "other": 1
+              },
+              {
+                "hand": "AKo",
+                "delta": 3.9,
+                "other": 1
+              },
+              {
+                "hand": "K6s",
+                "delta": 3.6,
+                "other": 1
+              },
+              {
+                "hand": "K2s",
+                "delta": 3.5,
+                "other": 1
+              }
+            ]
+          },
+          "missing": {
+            "combos": 32.264219,
+            "examples": [
+              {
+                "hand": "KQo",
+                "delta": 3.4,
+                "other": 1
+              },
+              {
+                "hand": "QJs",
+                "delta": 2.6,
+                "other": 1
+              },
+              {
+                "hand": "KTo",
+                "delta": 2.6,
+                "other": 1
+              },
+              {
+                "hand": "KJo",
+                "delta": 2.2,
+                "other": 1
+              },
+              {
+                "hand": "A2s",
+                "delta": 1.8,
+                "other": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "spot": "HJ",
+      "id": "HJ.field",
+      "open": 2,
+      "observed": [
+        0.783167,
+        0,
+        0.216833
+      ],
+      "model": [
+        0.761458,
+        0,
+        0.238542
+      ],
+      "reach": [
+        0.761458,
+        0,
+        0.238542
+      ],
+      "scores": [
+        0.967946,
+        0.929609,
+        null,
+        0.929609
+      ],
+      "byClass": [
+        0.932847,
+        0.959246,
+        0.973771
+      ],
+      "differences": [
+        0.015714,
+        0.015565,
+        0.000776,
+        0
+      ],
+      "byAction": [
+        {
+          "extra": {
+            "combos": 6.859075,
+            "examples": [
+              {
+                "hand": "44",
+                "delta": 2.7,
+                "other": 2
+              },
+              {
+                "hand": "33",
+                "delta": 1.3,
+                "other": 2
+              },
+              {
+                "hand": "22",
+                "delta": 1.2,
+                "other": 2
+              },
+              {
+                "hand": "87s",
+                "delta": 0.6,
+                "other": 2
+              },
+              {
+                "hand": "65s",
+                "delta": 0.4,
+                "other": 2
+              }
+            ]
+          },
+          "missing": {
+            "combos": 35.644716,
+            "examples": [
+              {
+                "hand": "JTo",
+                "delta": 8.7,
+                "other": 2
+              },
+              {
+                "hand": "QTo",
+                "delta": 8.2,
+                "other": 2
+              },
+              {
+                "hand": "A9o",
+                "delta": 4.8,
+                "other": 2
+              },
+              {
+                "hand": "K4s",
+                "delta": 4,
+                "other": 2
+              },
+              {
+                "hand": "J8s",
+                "delta": 3.7,
+                "other": 2
+              }
+            ]
+          }
+        },
+        {
+          "extra": {
+            "combos": 0,
+            "examples": []
+          },
+          "missing": {
+            "combos": 0,
+            "examples": []
+          }
+        },
+        {
+          "extra": {
+            "combos": 35.644716,
+            "examples": [
+              {
+                "hand": "JTo",
+                "delta": 8.7,
+                "other": 0
+              },
+              {
+                "hand": "QTo",
+                "delta": 8.2,
+                "other": 0
+              },
+              {
+                "hand": "A9o",
+                "delta": 4.8,
+                "other": 0
+              },
+              {
+                "hand": "K4s",
+                "delta": 4,
+                "other": 0
+              },
+              {
+                "hand": "J8s",
+                "delta": 3.7,
+                "other": 0
+              }
+            ]
+          },
+          "missing": {
+            "combos": 6.859075,
+            "examples": [
+              {
+                "hand": "44",
+                "delta": 2.7,
+                "other": 0
+              },
+              {
+                "hand": "33",
+                "delta": 1.3,
+                "other": 0
+              },
+              {
+                "hand": "22",
+                "delta": 1.2,
+                "other": 0
+              },
+              {
+                "hand": "87s",
+                "delta": 0.6,
+                "other": 0
+              },
+              {
+                "hand": "65s",
+                "delta": 0.4,
+                "other": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "spot": "HJ-BTN",
+      "id": "HJ.field-BTN",
+      "open": 2,
+      "threeBet": 7.5,
+      "observed": [
+        0.85014,
+        0.053038,
+        0.096822
+      ],
+      "model": [
+        0.842031,
+        0.080555,
+        0.077413
+      ],
+      "reach": [
+        0.850689,
+        0.076151,
+        0.07316
+      ],
+      "scores": [
+        0.920341,
+        0.607997,
+        0.613138,
+        0.604055
+      ],
+      "byClass": [
+        0.747029,
+        0.852049,
+        0.957547
+      ],
+      "differences": [
+        0.032278,
+        0.031739,
+        0.015643,
+        0
+      ],
+      "byAction": [
+        {
+          "extra": {
+            "combos": 20.248225,
+            "examples": [
+              {
+                "hand": "ATo",
+                "delta": 3.5,
+                "other": 2
+              },
+              {
+                "hand": "KTo",
+                "delta": 3.4,
+                "other": 2
+              },
+              {
+                "hand": "55",
+                "delta": 2.8,
+                "other": 1
+              },
+              {
+                "hand": "44",
+                "delta": 2.3,
+                "other": 1
+              },
+              {
+                "hand": "33",
+                "delta": 2,
+                "other": 2
+              }
+            ]
+          },
+          "missing": {
+            "combos": 31.000056,
+            "examples": [
+              {
+                "hand": "KJo",
+                "delta": 7.3,
+                "other": 1
+              },
+              {
+                "hand": "Q9s",
+                "delta": 4,
+                "other": 2
+              },
+              {
+                "hand": "K8s",
+                "delta": 4,
+                "other": 2
+              },
+              {
+                "hand": "K7s",
+                "delta": 4,
+                "other": 2
+              },
+              {
+                "hand": "QJo",
+                "delta": 3.8,
+                "other": 2
+              }
+            ]
+          }
+        },
+        {
+          "extra": {
+            "combos": 52.509378,
+            "examples": [
+              {
+                "hand": "AJo",
+                "delta": 10.1,
+                "other": 2
+              },
+              {
+                "hand": "KQo",
+                "delta": 9.6,
+                "other": 2
+              },
+              {
+                "hand": "KJo",
+                "delta": 6.2,
+                "other": 0
+              },
+              {
+                "hand": "AQs",
+                "delta": 3,
+                "other": 2
+              },
+              {
+                "hand": "QTs",
+                "delta": 2.9,
+                "other": 2
+              }
+            ]
+          },
+          "missing": {
+            "combos": 16.021306,
+            "examples": [
+              {
+                "hand": "66",
+                "delta": 1.9,
+                "other": 2
+              },
+              {
+                "hand": "55",
+                "delta": 1.7,
+                "other": 0
+              },
+              {
+                "hand": "A4s",
+                "delta": 1.3,
+                "other": 2
+              },
+              {
+                "hand": "A5s",
+                "delta": 1.3,
+                "other": 2
+              },
+              {
+                "hand": "44",
+                "delta": 1.2,
+                "other": 0
+              }
+            ]
+          }
+        },
+        {
+          "extra": {
+            "combos": 32.870643,
+            "examples": [
+              {
+                "hand": "Q9s",
+                "delta": 4,
+                "other": 0
+              },
+              {
+                "hand": "K8s",
+                "delta": 4,
+                "other": 0
+              },
+              {
+                "hand": "K7s",
+                "delta": 4,
+                "other": 0
+              },
+              {
+                "hand": "T9s",
+                "delta": 3.9,
+                "other": 0
+              },
+              {
+                "hand": "QJo",
+                "delta": 3.8,
+                "other": 0
+              }
+            ]
+          },
+          "missing": {
+            "combos": 58.606884,
+            "examples": [
+              {
+                "hand": "AJo",
+                "delta": 10.1,
+                "other": 1
+              },
+              {
+                "hand": "KQo",
+                "delta": 9.6,
+                "other": 1
+              },
+              {
+                "hand": "ATo",
+                "delta": 3.5,
+                "other": 0
+              },
+              {
+                "hand": "KTo",
+                "delta": 3.4,
+                "other": 0
+              },
+              {
+                "hand": "AQs",
+                "delta": 3,
+                "other": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "spot": "HJ-SB",
+      "id": "HJ.field-SB",
+      "open": 2,
+      "threeBet": 11,
+      "observed": [
+        0.860721,
+        0.061939,
+        0.07734
+      ],
+      "model": [
+        0.861726,
+        0.061528,
+        0.076746
+      ],
+      "reach": [
+        0.869298,
+        0.059044,
+        0.071658
+      ],
+      "scores": [
+        0.943505,
+        0.687546,
+        0.661339,
+        0.708546
+      ],
+      "byClass": [
+        0.763413,
+        0.87932,
+        0.979908
+      ],
+      "differences": [
+        0.023102,
+        0.024223,
+        0.00917,
+        0
+      ],
+      "byAction": [
+        {
+          "extra": {
+            "combos": 18.081414,
+            "examples": [
+              {
+                "hand": "55",
+                "delta": 3.7,
+                "other": 1
+              },
+              {
+                "hand": "A7s",
+                "delta": 3.5,
+                "other": 2
+              },
+              {
+                "hand": "44",
+                "delta": 2.8,
+                "other": 1
+              },
+              {
+                "hand": "K6s",
+                "delta": 2.4,
+                "other": 2
+              },
+              {
+                "hand": "22",
+                "delta": 2,
+                "other": 1
+              }
+            ]
+          },
+          "missing": {
+            "combos": 16.748499,
+            "examples": [
+              {
+                "hand": "KJo",
+                "delta": 3.8,
+                "other": 2
+              },
+              {
+                "hand": "AJo",
+                "delta": 3,
+                "other": 1
+              },
+              {
+                "hand": "K9s",
+                "delta": 2.4,
+                "other": 2
+              },
+              {
+                "hand": "J9s",
+                "delta": 2,
+                "other": 2
+              },
+              {
+                "hand": "65s",
+                "delta": 1.8,
+                "other": 2
+              }
+            ]
+          }
+        },
+        {
+          "extra": {
+            "combos": 27.450015,
+            "examples": [
+              {
+                "hand": "AJo",
+                "delta": 7.8,
+                "other": 2
+              },
+              {
+                "hand": "QTs",
+                "delta": 2.6,
+                "other": 2
+              },
+              {
+                "hand": "QJs",
+                "delta": 2.2,
+                "other": 2
+              },
+              {
+                "hand": "KTs",
+                "delta": 1.8,
+                "other": 2
+              },
+              {
+                "hand": "66",
+                "delta": 1.7,
+                "other": 2
+              }
+            ]
+          },
+          "missing": {
+            "combos": 27.994552,
+            "examples": [
+              {
+                "hand": "AQo",
+                "delta": 5.3,
+                "other": 2
+              },
+              {
+                "hand": "55",
+                "delta": 2.8,
+                "other": 0
+              },
+              {
+                "hand": "44",
+                "delta": 2.2,
+                "other": 0
+              },
+              {
+                "hand": "33",
+                "delta": 2.1,
+                "other": 2
+              },
+              {
+                "hand": "JTs",
+                "delta": 2,
+                "other": 2
+              }
+            ]
+          }
+        },
+        {
+          "extra": {
+            "combos": 29.380515,
+            "examples": [
+              {
+                "hand": "AQo",
+                "delta": 5.3,
+                "other": 1
+              },
+              {
+                "hand": "KJo",
+                "delta": 3.8,
+                "other": 0
+              },
+              {
+                "hand": "K9s",
+                "delta": 2.8,
+                "other": 0
+              },
+              {
+                "hand": "J9s",
+                "delta": 2,
+                "other": 0
+              },
+              {
+                "hand": "JTs",
+                "delta": 2,
+                "other": 1
+              }
+            ]
+          },
+          "missing": {
+            "combos": 30.168893,
+            "examples": [
+              {
+                "hand": "AJo",
+                "delta": 4.9,
+                "other": 1
+              },
+              {
+                "hand": "QTs",
+                "delta": 2.6,
+                "other": 1
+              },
+              {
+                "hand": "QJs",
+                "delta": 2.2,
+                "other": 1
+              },
+              {
+                "hand": "A7s",
+                "delta": 2.2,
+                "other": 0
+              },
+              {
+                "hand": "K6s",
+                "delta": 1.8,
+                "other": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "spot": "HJ-BB",
+      "id": "HJ.field-BB",
+      "open": 2,
+      "threeBet": 12.3,
+      "observed": [
+        0.567835,
+        0.368148,
+        0.064016
+      ],
+      "model": [
+        0.61883,
+        0.312304,
+        0.068866
+      ],
+      "reach": [
+        0.6259,
+        0.308226,
+        0.065874
+      ],
+      "scores": [
+        0.851434,
+        0.749811,
+        0.792096,
+        0.533279
+      ],
+      "byClass": [
+        0.955223,
+        0.733699,
+        0.88203
+      ],
+      "differences": [
+        0.046878,
+        0.085887,
+        0.015801,
+        0
+      ],
+      "byAction": [
+        {
+          "extra": {
+            "combos": 95.895688,
+            "examples": [
+              {
+                "hand": "A7o",
+                "delta": 11.7,
+                "other": 1
+              },
+              {
+                "hand": "T9o",
+                "delta": 9.7,
+                "other": 1
+              },
+              {
+                "hand": "98o",
+                "delta": 8,
+                "other": 1
+              },
+              {
+                "hand": "K9o",
+                "delta": 7.2,
+                "other": 1
+              },
+              {
+                "hand": "87o",
+                "delta": 6.8,
+                "other": 1
+              }
+            ]
+          },
+          "missing": {
+            "combos": 28.276956,
+            "examples": [
+              {
+                "hand": "54o",
+                "delta": 11,
+                "other": 1
+              },
+              {
+                "hand": "65o",
+                "delta": 7.3,
+                "other": 1
+              },
+              {
+                "hand": "76o",
+                "delta": 6.1,
+                "other": 1
+              },
+              {
+                "hand": "84s",
+                "delta": 2.4,
+                "other": 1
+              },
+              {
+                "hand": "A4o",
+                "delta": 1.5,
+                "other": 2
+              }
+            ]
+          }
+        },
+        {
+          "extra": {
+            "combos": 56.768942,
+            "examples": [
+              {
+                "hand": "54o",
+                "delta": 11,
+                "other": 0
+              },
+              {
+                "hand": "65o",
+                "delta": 7.3,
+                "other": 0
+              },
+              {
+                "hand": "76o",
+                "delta": 6.1,
+                "other": 0
+              },
+              {
+                "hand": "84s",
+                "delta": 2.4,
+                "other": 0
+              },
+              {
+                "hand": "65s",
+                "delta": 2.3,
+                "other": 2
+              }
+            ]
+          },
+          "missing": {
+            "combos": 130.818188,
+            "examples": [
+              {
+                "hand": "T9o",
+                "delta": 9.7,
+                "other": 0
+              },
+              {
+                "hand": "A7o",
+                "delta": 9.1,
+                "other": 0
+              },
+              {
+                "hand": "98o",
+                "delta": 8,
+                "other": 0
+              },
+              {
+                "hand": "AQo",
+                "delta": 7.6,
+                "other": 2
+              },
+              {
+                "hand": "K9o",
+                "delta": 7.2,
+                "other": 0
+              }
+            ]
+          }
+        },
+        {
+          "extra": {
+            "combos": 44.333949,
+            "examples": [
+              {
+                "hand": "AQo",
+                "delta": 7.6,
+                "other": 1
+              },
+              {
+                "hand": "A4o",
+                "delta": 7.2,
+                "other": 1
+              },
+              {
+                "hand": "Q3s",
+                "delta": 3.7,
+                "other": 1
+              },
+              {
+                "hand": "J8s",
+                "delta": 3.5,
+                "other": 1
+              },
+              {
+                "hand": "K6s",
+                "delta": 3.4,
+                "other": 1
+              }
+            ]
+          },
+          "missing": {
+            "combos": 37.903434,
+            "examples": [
+              {
+                "hand": "A3o",
+                "delta": 2.9,
+                "other": 0
+              },
+              {
+                "hand": "A7o",
+                "delta": 2.7,
+                "other": 0
+              },
+              {
+                "hand": "65s",
+                "delta": 2.3,
+                "other": 1
+              },
+              {
+                "hand": "AQs",
+                "delta": 2.2,
+                "other": 1
+              },
+              {
+                "hand": "QJs",
+                "delta": 2.1,
+                "other": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "spot": "CO",
+      "id": "CO.field",
+      "open": 2.3,
+      "observed": [
+        0.710426,
+        0,
+        0.289574
+      ],
+      "model": [
+        0.699506,
+        0,
+        0.300494
+      ],
+      "reach": [
+        0.699506,
+        0,
+        0.300494
+      ],
+      "scores": [
+        0.95288,
+        0.920145,
+        null,
+        0.920145
+      ],
+      "byClass": [
+        0.952867,
+        0.963414,
+        0.94937
+      ],
+      "differences": [
+        0.041941,
+        0.004229,
+        0.000949,
+        0
+      ],
+      "byAction": [
+        {
+          "extra": {
+            "combos": 24.000667,
+            "examples": [
+              {
+                "hand": "A5o",
+                "delta": 9.7,
+                "other": 2
+              },
+              {
+                "hand": "Q5s",
+                "delta": 4,
+                "other": 2
+              },
+              {
+                "hand": "87s",
+                "delta": 3.1,
+                "other": 2
+              },
+              {
+                "hand": "33",
+                "delta": 1.9,
+                "other": 2
+              },
+              {
+                "hand": "22",
+                "delta": 1.8,
+                "other": 2
+              }
+            ]
+          },
+          "missing": {
+            "combos": 38.480296,
+            "examples": [
+              {
+                "hand": "T9o",
+                "delta": 11.9,
+                "other": 2
+              },
+              {
+                "hand": "J9o",
+                "delta": 10.9,
+                "other": 2
+              },
+              {
+                "hand": "K9o",
+                "delta": 9.4,
+                "other": 2
+              },
+              {
+                "hand": "Q9o",
+                "delta": 5,
+                "other": 2
+              },
+              {
+                "hand": "K2s",
+                "delta": 1.2,
+                "other": 2
+              }
+            ]
+          }
+        },
+        {
+          "extra": {
+            "combos": 0,
+            "examples": []
+          },
+          "missing": {
+            "combos": 0,
+            "examples": []
+          }
+        },
+        {
+          "extra": {
+            "combos": 38.480296,
+            "examples": [
+              {
+                "hand": "T9o",
+                "delta": 11.9,
+                "other": 0
+              },
+              {
+                "hand": "J9o",
+                "delta": 10.9,
+                "other": 0
+              },
+              {
+                "hand": "K9o",
+                "delta": 9.4,
+                "other": 0
+              },
+              {
+                "hand": "Q9o",
+                "delta": 5,
+                "other": 0
+              },
+              {
+                "hand": "K2s",
+                "delta": 1.2,
+                "other": 0
+              }
+            ]
+          },
+          "missing": {
+            "combos": 24.000667,
+            "examples": [
+              {
+                "hand": "A5o",
+                "delta": 9.7,
+                "other": 0
+              },
+              {
+                "hand": "Q5s",
+                "delta": 4,
+                "other": 0
+              },
+              {
+                "hand": "87s",
+                "delta": 3.1,
+                "other": 0
+              },
+              {
+                "hand": "33",
+                "delta": 1.9,
+                "other": 0
+              },
+              {
+                "hand": "22",
+                "delta": 1.8,
+                "other": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "spot": "CO-BTN",
+      "id": "CO.field-BTN",
+      "open": 2.3,
+      "threeBet": 7.5,
+      "observed": [
+        0.842786,
+        0.031889,
+        0.125325
+      ],
+      "model": [
+        0.831688,
+        0.054256,
+        0.114056
+      ],
+      "reach": [
+        0.840021,
+        0.051409,
+        0.10857
+      ],
+      "scores": [
+        0.929252,
+        0.657482,
+        0.446792,
+        0.733302
+      ],
+      "byClass": [
+        0.724429,
+        0.85593,
+        0.970762
+      ],
+      "differences": [
+        0.036194,
+        0.021681,
+        0.012874,
+        0
+      ],
+      "byAction": [
+        {
+          "extra": {
+            "combos": 12.529878,
+            "examples": [
+              {
+                "hand": "A6s",
+                "delta": 3.7,
+                "other": 2
+              },
+              {
+                "hand": "K6s",
+                "delta": 2.2,
+                "other": 2
+              },
+              {
+                "hand": "55",
+                "delta": 1.1,
+                "other": 1
+              },
+              {
+                "hand": "KTo",
+                "delta": 1.1,
+                "other": 2
+              },
+              {
+                "hand": "54s",
+                "delta": 1,
+                "other": 2
+              }
+            ]
+          },
+          "missing": {
+            "combos": 27.24617,
+            "examples": [
+              {
+                "hand": "QJo",
+                "delta": 7.1,
+                "other": 2
+              },
+              {
+                "hand": "J9s",
+                "delta": 4,
+                "other": 2
+              },
+              {
+                "hand": "K8s",
+                "delta": 4,
+                "other": 2
+              },
+              {
+                "hand": "T9s",
+                "delta": 3,
+                "other": 1
+              },
+              {
+                "hand": "66",
+                "delta": 2.7,
+                "other": 2
+              }
+            ]
+          }
+        },
+        {
+          "extra": {
+            "combos": 46.425572,
+            "examples": [
+              {
+                "hand": "AJo",
+                "delta": 11.6,
+                "other": 2
+              },
+              {
+                "hand": "KQo",
+                "delta": 4.7,
+                "other": 2
+              },
+              {
+                "hand": "TT",
+                "delta": 3.5,
+                "other": 2
+              },
+              {
+                "hand": "T9s",
+                "delta": 3.5,
+                "other": 0
+              },
+              {
+                "hand": "K9s",
+                "delta": 3.3,
+                "other": 2
+              }
+            ]
+          },
+          "missing": {
+            "combos": 16.766308,
+            "examples": [
+              {
+                "hand": "77",
+                "delta": 2.4,
+                "other": 2
+              },
+              {
+                "hand": "JTs",
+                "delta": 1.8,
+                "other": 2
+              },
+              {
+                "hand": "66",
+                "delta": 1.8,
+                "other": 2
+              },
+              {
+                "hand": "AQo",
+                "delta": 1.7,
+                "other": 2
+              },
+              {
+                "hand": "KJs",
+                "delta": 1.5,
+                "other": 2
+              }
+            ]
+          }
+        },
+        {
+          "extra": {
+            "combos": 34.856095,
+            "examples": [
+              {
+                "hand": "QJo",
+                "delta": 7.1,
+                "other": 0
+              },
+              {
+                "hand": "66",
+                "delta": 4.4,
+                "other": 0
+              },
+              {
+                "hand": "77",
+                "delta": 4.4,
+                "other": 1
+              },
+              {
+                "hand": "K8s",
+                "delta": 4,
+                "other": 0
+              },
+              {
+                "hand": "J9s",
+                "delta": 3.9,
+                "other": 0
+              }
+            ]
+          },
+          "missing": {
+            "combos": 49.799067,
+            "examples": [
+              {
+                "hand": "AJo",
+                "delta": 11.6,
+                "other": 1
+              },
+              {
+                "hand": "KQo",
+                "delta": 4.7,
+                "other": 1
+              },
+              {
+                "hand": "A6s",
+                "delta": 3.7,
+                "other": 0
+              },
+              {
+                "hand": "TT",
+                "delta": 3.5,
+                "other": 1
+              },
+              {
+                "hand": "K9s",
+                "delta": 3.3,
+                "other": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "spot": "CO-SB",
+      "id": "CO.field-SB",
+      "open": 2.3,
+      "threeBet": 11.5,
+      "observed": [
+        0.871158,
+        0.020553,
+        0.108289
+      ],
+      "model": [
+        0.857309,
+        0.041423,
+        0.101268
+      ],
+      "reach": [
+        0.864573,
+        0.040201,
+        0.095227
+      ],
+      "scores": [
+        0.955637,
+        0.759297,
+        0.494518,
+        0.837603
+      ],
+      "byClass": [
+        0.795246,
+        0.909247,
+        0.984466
+      ],
+      "differences": [
+        0.015126,
+        0.016114,
+        0.013123,
+        0
+      ],
+      "byAction": [
+        {
+          "extra": {
+            "combos": 6.310276,
+            "examples": [
+              {
+                "hand": "A7s",
+                "delta": 1.7,
+                "other": 2
+              },
+              {
+                "hand": "K6s",
+                "delta": 1.1,
+                "other": 2
+              },
+              {
+                "hand": "A6s",
+                "delta": 1.1,
+                "other": 2
+              },
+              {
+                "hand": "44",
+                "delta": 0.8,
+                "other": 1
+              },
+              {
+                "hand": "55",
+                "delta": 0.6,
+                "other": 1
+              }
+            ]
+          },
+          "missing": {
+            "combos": 24.674146,
+            "examples": [
+              {
+                "hand": "KTo",
+                "delta": 7.9,
+                "other": 2
+              },
+              {
+                "hand": "66",
+                "delta": 3.4,
+                "other": 1
+              },
+              {
+                "hand": "77",
+                "delta": 3.1,
+                "other": 1
+              },
+              {
+                "hand": "88",
+                "delta": 2.8,
+                "other": 1
+              },
+              {
+                "hand": "A8s",
+                "delta": 2.6,
+                "other": 1
+              }
+            ]
+          }
+        },
+        {
+          "extra": {
+            "combos": 34.606985,
+            "examples": [
+              {
+                "hand": "77",
+                "delta": 4,
+                "other": 0
+              },
+              {
+                "hand": "66",
+                "delta": 3.6,
+                "other": 0
+              },
+              {
+                "hand": "QTs",
+                "delta": 3.4,
+                "other": 2
+              },
+              {
+                "hand": "A9s",
+                "delta": 3.2,
+                "other": 2
+              },
+              {
+                "hand": "A8s",
+                "delta": 3.2,
+                "other": 0
+              }
+            ]
+          },
+          "missing": {
+            "combos": 6.933108,
+            "examples": [
+              {
+                "hand": "KJs",
+                "delta": 1.7,
+                "other": 2
+              },
+              {
+                "hand": "AQo",
+                "delta": 1.2,
+                "other": 2
+              },
+              {
+                "hand": "55",
+                "delta": 0.6,
+                "other": 0
+              },
+              {
+                "hand": "JTs",
+                "delta": 0.5,
+                "other": 2
+              },
+              {
+                "hand": "44",
+                "delta": 0.5,
+                "other": 0
+              }
+            ]
+          }
+        },
+        {
+          "extra": {
+            "combos": 17.907799,
+            "examples": [
+              {
+                "hand": "KTo",
+                "delta": 7.9,
+                "other": 0
+              },
+              {
+                "hand": "QJo",
+                "delta": 2.6,
+                "other": 0
+              },
+              {
+                "hand": "KJs",
+                "delta": 1.7,
+                "other": 1
+              },
+              {
+                "hand": "KJo",
+                "delta": 1.5,
+                "other": 0
+              },
+              {
+                "hand": "AQo",
+                "delta": 1.2,
+                "other": 1
+              }
+            ]
+          },
+          "missing": {
+            "combos": 27.217806,
+            "examples": [
+              {
+                "hand": "QTs",
+                "delta": 3.4,
+                "other": 1
+              },
+              {
+                "hand": "A9s",
+                "delta": 3.2,
+                "other": 1
+              },
+              {
+                "hand": "QJs",
+                "delta": 3.2,
+                "other": 1
+              },
+              {
+                "hand": "99",
+                "delta": 3,
+                "other": 1
+              },
+              {
+                "hand": "KTs",
+                "delta": 2.9,
+                "other": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "spot": "CO-BB",
+      "id": "CO.field-BB",
+      "open": 2.3,
+      "threeBet": 13.5,
+      "observed": [
+        0.638981,
+        0.267213,
+        0.093806
+      ],
+      "model": [
+        0.657039,
+        0.249365,
+        0.093597
+      ],
+      "reach": [
+        0.663803,
+        0.245798,
+        0.090399
+      ],
+      "scores": [
+        0.91919,
+        0.803058,
+        0.85731,
+        0.653512
+      ],
+      "byClass": [
+        0.937767,
+        0.850943,
+        0.940391
+      ],
+      "differences": [
+        0.029431,
+        0.035498,
+        0.015882,
+        0
+      ],
+      "byAction": [
+        {
+          "extra": {
+            "combos": 27.205835,
+            "examples": [
+              {
+                "hand": "Q4s",
+                "delta": 3.5,
+                "other": 1
+              },
+              {
+                "hand": "J6s",
+                "delta": 3.3,
+                "other": 1
+              },
+              {
+                "hand": "Q2s",
+                "delta": 3.2,
+                "other": 1
+              },
+              {
+                "hand": "52s",
+                "delta": 2.4,
+                "other": 1
+              },
+              {
+                "hand": "T9o",
+                "delta": 2.4,
+                "other": 1
+              }
+            ]
+          },
+          "missing": {
+            "combos": 3.260825,
+            "examples": [
+              {
+                "hand": "A8o",
+                "delta": 1.2,
+                "other": 1
+              },
+              {
+                "hand": "A5o",
+                "delta": 0.9,
+                "other": 2
+              },
+              {
+                "hand": "63s",
+                "delta": 0.8,
+                "other": 1
+              },
+              {
+                "hand": "K6o",
+                "delta": 0.2,
+                "other": 2
+              },
+              {
+                "hand": "A4o",
+                "delta": 0.2,
+                "other": 2
+              }
+            ]
+          }
+        },
+        {
+          "extra": {
+            "combos": 37.036529,
+            "examples": [
+              {
+                "hand": "A8o",
+                "delta": 5,
+                "other": 2
+              },
+              {
+                "hand": "KQo",
+                "delta": 4.1,
+                "other": 2
+              },
+              {
+                "hand": "AJo",
+                "delta": 3.6,
+                "other": 2
+              },
+              {
+                "hand": "QTo",
+                "delta": 2.8,
+                "other": 2
+              },
+              {
+                "hand": "QJo",
+                "delta": 2.7,
+                "other": 2
+              }
+            ]
+          },
+          "missing": {
+            "combos": 60.703718,
+            "examples": [
+              {
+                "hand": "KJo",
+                "delta": 7.5,
+                "other": 2
+              },
+              {
+                "hand": "A5o",
+                "delta": 6.1,
+                "other": 2
+              },
+              {
+                "hand": "AQo",
+                "delta": 6,
+                "other": 2
+              },
+              {
+                "hand": "J8s",
+                "delta": 4,
+                "other": 2
+              },
+              {
+                "hand": "K4s",
+                "delta": 3.5,
+                "other": 2
+              }
+            ]
+          }
+        },
+        {
+          "extra": {
+            "combos": 42.911598,
+            "examples": [
+              {
+                "hand": "KJo",
+                "delta": 7.5,
+                "other": 1
+              },
+              {
+                "hand": "A5o",
+                "delta": 6.9,
+                "other": 1
+              },
+              {
+                "hand": "AQo",
+                "delta": 6,
+                "other": 1
+              },
+              {
+                "hand": "J8s",
+                "delta": 4,
+                "other": 1
+              },
+              {
+                "hand": "K4s",
+                "delta": 3.5,
+                "other": 1
+              }
+            ]
+          },
+          "missing": {
+            "combos": 43.189419,
+            "examples": [
+              {
+                "hand": "KQo",
+                "delta": 4.1,
+                "other": 1
+              },
+              {
+                "hand": "A8o",
+                "delta": 3.8,
+                "other": 1
+              },
+              {
+                "hand": "AJo",
+                "delta": 3.6,
+                "other": 1
+              },
+              {
+                "hand": "QTo",
+                "delta": 2.8,
+                "other": 1
+              },
+              {
+                "hand": "QJo",
+                "delta": 2.7,
+                "other": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "spot": "BTN",
+      "id": "BTN.SB.BB.joint",
+      "open": 2.5,
+      "observed": [
+        0.579034,
+        0,
+        0.420966
+      ],
+      "model": [
+        0.561967,
+        0,
+        0.438033
+      ],
+      "reach": [
+        0.561967,
+        0,
+        0.438033
+      ],
+      "scores": [
+        0.931355,
+        0.920087,
+        null,
+        0.920087
+      ],
+      "byClass": [
+        0.947281,
+        0.918545,
+        0.934297
+      ],
+      "differences": [
+        0.053025,
+        0.01562,
+        0,
+        0
+      ],
+      "byAction": [
+        {
+          "extra": {
+            "combos": 34.196651,
+            "examples": [
+              {
+                "hand": "A3o",
+                "delta": 9.3,
+                "other": 2
+              },
+              {
+                "hand": "22",
+                "delta": 4.1,
+                "other": 2
+              },
+              {
+                "hand": "65s",
+                "delta": 4,
+                "other": 2
+              },
+              {
+                "hand": "Q2s",
+                "delta": 3.8,
+                "other": 2
+              },
+              {
+                "hand": "Q3s",
+                "delta": 3.8,
+                "other": 2
+              }
+            ]
+          },
+          "missing": {
+            "combos": 56.827161,
+            "examples": [
+              {
+                "hand": "97o",
+                "delta": 12,
+                "other": 2
+              },
+              {
+                "hand": "Q8o",
+                "delta": 11.5,
+                "other": 2
+              },
+              {
+                "hand": "98o",
+                "delta": 11.3,
+                "other": 2
+              },
+              {
+                "hand": "J8o",
+                "delta": 9.9,
+                "other": 2
+              },
+              {
+                "hand": "95s",
+                "delta": 4,
+                "other": 2
+              }
+            ]
+          }
+        },
+        {
+          "extra": {
+            "combos": 0,
+            "examples": []
+          },
+          "missing": {
+            "combos": 0,
+            "examples": []
+          }
+        },
+        {
+          "extra": {
+            "combos": 56.827161,
+            "examples": [
+              {
+                "hand": "97o",
+                "delta": 12,
+                "other": 0
+              },
+              {
+                "hand": "Q8o",
+                "delta": 11.5,
+                "other": 0
+              },
+              {
+                "hand": "98o",
+                "delta": 11.3,
+                "other": 0
+              },
+              {
+                "hand": "J8o",
+                "delta": 9.9,
+                "other": 0
+              },
+              {
+                "hand": "95s",
+                "delta": 4,
+                "other": 0
+              }
+            ]
+          },
+          "missing": {
+            "combos": 34.196651,
+            "examples": [
+              {
+                "hand": "A3o",
+                "delta": 9.3,
+                "other": 0
+              },
+              {
+                "hand": "22",
+                "delta": 4.1,
+                "other": 0
+              },
+              {
+                "hand": "65s",
+                "delta": 4,
+                "other": 0
+              },
+              {
+                "hand": "Q2s",
+                "delta": 3.8,
+                "other": 0
+              },
+              {
+                "hand": "Q3s",
+                "delta": 3.8,
+                "other": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "spot": "BTN-SB",
+      "id": "BTN.SB.BB.joint-o",
+      "open": 2.5,
+      "threeBet": 12,
+      "observed": [
+        0.844842,
+        0.002698,
+        0.152461
+      ],
+      "model": [
+        0.825494,
+        0.036818,
+        0.137687
+      ],
+      "reach": [
+        0.831964,
+        0.035731,
+        0.132305
+      ],
+      "scores": [
+        0.941088,
+        0.728171,
+        0.115025,
+        0.811677
+      ],
+      "byClass": [
+        0.767523,
+        0.854603,
+        0.98438
+      ],
+      "differences": [
+        0.023196,
+        0.021404,
+        0.014313,
+        0
+      ],
+      "byAction": [
+        {
+          "extra": {
+            "combos": 5.877011,
+            "examples": [
+              {
+                "hand": "A6s",
+                "delta": 3,
+                "other": 2
+              },
+              {
+                "hand": "QTo",
+                "delta": 1.5,
+                "other": 2
+              },
+              {
+                "hand": "K6s",
+                "delta": 0.8,
+                "other": 2
+              },
+              {
+                "hand": "K8s",
+                "delta": 0.3,
+                "other": 2
+              },
+              {
+                "hand": "44",
+                "delta": 0.1,
+                "other": 1
+              }
+            ]
+          },
+          "missing": {
+            "combos": 31.531821,
+            "examples": [
+              {
+                "hand": "KTo",
+                "delta": 7.7,
+                "other": 2
+              },
+              {
+                "hand": "66",
+                "delta": 4.7,
+                "other": 1
+              },
+              {
+                "hand": "J9s",
+                "delta": 4,
+                "other": 2
+              },
+              {
+                "hand": "77",
+                "delta": 3.6,
+                "other": 2
+              },
+              {
+                "hand": "T9s",
+                "delta": 2.7,
+                "other": 2
+              }
+            ]
+          }
+        },
+        {
+          "extra": {
+            "combos": 45.807727,
+            "examples": [
+              {
+                "hand": "88",
+                "delta": 5.5,
+                "other": 2
+              },
+              {
+                "hand": "66",
+                "delta": 5.4,
+                "other": 0
+              },
+              {
+                "hand": "A8s",
+                "delta": 4,
+                "other": 2
+              },
+              {
+                "hand": "Q9s",
+                "delta": 3.9,
+                "other": 2
+              },
+              {
+                "hand": "QTs",
+                "delta": 3.9,
+                "other": 2
+              }
+            ]
+          },
+          "missing": {
+            "combos": 0.563476,
+            "examples": [
+              {
+                "hand": "55",
+                "delta": 0.2,
+                "other": 2
+              },
+              {
+                "hand": "44",
+                "delta": 0.1,
+                "other": 0
+              }
+            ]
+          }
+        },
+        {
+          "extra": {
+            "combos": 26.432637,
+            "examples": [
+              {
+                "hand": "KTo",
+                "delta": 7.7,
+                "other": 0
+              },
+              {
+                "hand": "J9s",
+                "delta": 4,
+                "other": 0
+              },
+              {
+                "hand": "77",
+                "delta": 2.8,
+                "other": 0
+              },
+              {
+                "hand": "T9s",
+                "delta": 2.8,
+                "other": 0
+              },
+              {
+                "hand": "JTo",
+                "delta": 2.6,
+                "other": 0
+              }
+            ]
+          },
+          "missing": {
+            "combos": 46.022078,
+            "examples": [
+              {
+                "hand": "88",
+                "delta": 5.5,
+                "other": 1
+              },
+              {
+                "hand": "A8s",
+                "delta": 4,
+                "other": 1
+              },
+              {
+                "hand": "Q9s",
+                "delta": 3.9,
+                "other": 1
+              },
+              {
+                "hand": "QTs",
+                "delta": 3.9,
+                "other": 1
+              },
+              {
+                "hand": "QJs",
+                "delta": 3.8,
+                "other": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "spot": "BTN-BB",
+      "id": "BTN.SB.BB.joint-o-f",
+      "open": 2.5,
+      "threeBet": 13,
+      "observed": [
+        0.601849,
+        0.253847,
+        0.144303
+      ],
+      "model": [
+        0.587851,
+        0.268707,
+        0.143442
+      ],
+      "reach": [
+        0.59326,
+        0.266556,
+        0.140184
+      ],
+      "scores": [
+        0.875986,
+        0.730655,
+        0.799104,
+        0.606351
+      ],
+      "byClass": [
+        0.898141,
+        0.833057,
+        0.888449
+      ],
+      "differences": [
+        0.041444,
+        0.058317,
+        0.024253,
+        0
+      ],
+      "byAction": [
+        {
+          "extra": {
+            "combos": 10.462161,
+            "examples": [
+              {
+                "hand": "J4s",
+                "delta": 3.9,
+                "other": 1
+              },
+              {
+                "hand": "J5s",
+                "delta": 2.7,
+                "other": 2
+              },
+              {
+                "hand": "K8o",
+                "delta": 1.6,
+                "other": 2
+              },
+              {
+                "hand": "A6o",
+                "delta": 1.6,
+                "other": 2
+              },
+              {
+                "hand": "42s",
+                "delta": 0.4,
+                "other": 1
+              }
+            ]
+          },
+          "missing": {
+            "combos": 29.024195,
+            "examples": [
+              {
+                "hand": "Q9o",
+                "delta": 5.9,
+                "other": 1
+              },
+              {
+                "hand": "J9o",
+                "delta": 5.3,
+                "other": 2
+              },
+              {
+                "hand": "T8o",
+                "delta": 5.3,
+                "other": 2
+              },
+              {
+                "hand": "A3o",
+                "delta": 3.8,
+                "other": 2
+              },
+              {
+                "hand": "A4o",
+                "delta": 3.7,
+                "other": 2
+              }
+            ]
+          }
+        },
+        {
+          "extra": {
+            "combos": 79.453603,
+            "examples": [
+              {
+                "hand": "Q9o",
+                "delta": 8.4,
+                "other": 0
+              },
+              {
+                "hand": "A7o",
+                "delta": 6.9,
+                "other": 2
+              },
+              {
+                "hand": "KJo",
+                "delta": 6.2,
+                "other": 2
+              },
+              {
+                "hand": "QTo",
+                "delta": 5.7,
+                "other": 2
+              },
+              {
+                "hand": "QJo",
+                "delta": 5.3,
+                "other": 2
+              }
+            ]
+          },
+          "missing": {
+            "combos": 59.748891,
+            "examples": [
+              {
+                "hand": "T9o",
+                "delta": 8.4,
+                "other": 2
+              },
+              {
+                "hand": "KQo",
+                "delta": 8.4,
+                "other": 2
+              },
+              {
+                "hand": "KTo",
+                "delta": 5.2,
+                "other": 2
+              },
+              {
+                "hand": "A5o",
+                "delta": 4.7,
+                "other": 2
+              },
+              {
+                "hand": "J9o",
+                "delta": 4.2,
+                "other": 2
+              }
+            ]
+          }
+        },
+        {
+          "extra": {
+            "combos": 74.527093,
+            "examples": [
+              {
+                "hand": "J9o",
+                "delta": 9.6,
+                "other": 0
+              },
+              {
+                "hand": "T9o",
+                "delta": 9,
+                "other": 1
+              },
+              {
+                "hand": "KQo",
+                "delta": 8.4,
+                "other": 1
+              },
+              {
+                "hand": "T8o",
+                "delta": 5.3,
+                "other": 0
+              },
+              {
+                "hand": "KTo",
+                "delta": 5.2,
+                "other": 1
+              }
+            ]
+          },
+          "missing": {
+            "combos": 75.669771,
+            "examples": [
+              {
+                "hand": "A7o",
+                "delta": 6.9,
+                "other": 1
+              },
+              {
+                "hand": "KJo",
+                "delta": 6.2,
+                "other": 1
+              },
+              {
+                "hand": "QTo",
+                "delta": 5.7,
+                "other": 1
+              },
+              {
+                "hand": "QJo",
+                "delta": 5.3,
+                "other": 1
+              },
+              {
+                "hand": "ATo",
+                "delta": 4.3,
+                "other": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "spot": "SB",
+      "id": "SB",
+      "open": 3,
+      "observed": [
+        0.514287,
+        0.096506,
+        0.389207
+      ],
+      "model": [
+        0.484948,
+        0.167355,
+        0.347697
+      ],
+      "reach": [
+        0.484949,
+        0.167355,
+        0.347696
+      ],
+      "scores": [
+        0.834781,
+        0.711714,
+        0.419207,
+        0.816452
+      ],
+      "byClass": [
+        0.798046,
+        0.755306,
+        0.864334
+      ],
+      "differences": [
+        0.10818,
+        0.05521,
+        0.00183,
+        0
+      ],
+      "byAction": [
+        {
+          "extra": {
+            "combos": 8.349373,
+            "examples": [
+              {
+                "hand": "53s",
+                "delta": 3.8,
+                "other": 2
+              },
+              {
+                "hand": "A2o",
+                "delta": 2.9,
+                "other": 1
+              },
+              {
+                "hand": "J2s",
+                "delta": 0.8,
+                "other": 1
+              },
+              {
+                "hand": "K5o",
+                "delta": 0.3,
+                "other": 1
+              },
+              {
+                "hand": "J3s",
+                "delta": 0.2,
+                "other": 2
+              }
+            ]
+          },
+          "missing": {
+            "combos": 47.252442,
+            "examples": [
+              {
+                "hand": "97o",
+                "delta": 11,
+                "other": 2
+              },
+              {
+                "hand": "87o",
+                "delta": 8.8,
+                "other": 2
+              },
+              {
+                "hand": "76o",
+                "delta": 8.1,
+                "other": 1
+              },
+              {
+                "hand": "K7o",
+                "delta": 4.6,
+                "other": 1
+              },
+              {
+                "hand": "K6o",
+                "delta": 4.4,
+                "other": 1
+              }
+            ]
+          }
+        },
+        {
+          "extra": {
+            "combos": 148.576879,
+            "examples": [
+              {
+                "hand": "A4o",
+                "delta": 9.1,
+                "other": 2
+              },
+              {
+                "hand": "76o",
+                "delta": 8.1,
+                "other": 0
+              },
+              {
+                "hand": "QJo",
+                "delta": 8,
+                "other": 2
+              },
+              {
+                "hand": "A3o",
+                "delta": 8,
+                "other": 2
+              },
+              {
+                "hand": "J8o",
+                "delta": 7.4,
+                "other": 0
+              }
+            ]
+          },
+          "missing": {
+            "combos": 54.631026,
+            "examples": [
+              {
+                "hand": "98o",
+                "delta": 4,
+                "other": 2
+              },
+              {
+                "hand": "T8o",
+                "delta": 3.8,
+                "other": 2
+              },
+              {
+                "hand": "A2o",
+                "delta": 2.9,
+                "other": 0
+              },
+              {
+                "hand": "J9o",
+                "delta": 2.9,
+                "other": 2
+              },
+              {
+                "hand": "Q9o",
+                "delta": 2.7,
+                "other": 2
+              }
+            ]
+          }
+        },
+        {
+          "extra": {
+            "combos": 62.154237,
+            "examples": [
+              {
+                "hand": "97o",
+                "delta": 7.8,
+                "other": 0
+              },
+              {
+                "hand": "87o",
+                "delta": 5,
+                "other": 0
+              },
+              {
+                "hand": "98o",
+                "delta": 4,
+                "other": 1
+              },
+              {
+                "hand": "T8o",
+                "delta": 3.8,
+                "other": 1
+              },
+              {
+                "hand": "J9o",
+                "delta": 2.9,
+                "other": 1
+              }
+            ]
+          },
+          "missing": {
+            "combos": 117.197021,
+            "examples": [
+              {
+                "hand": "A4o",
+                "delta": 9.1,
+                "other": 1
+              },
+              {
+                "hand": "QJo",
+                "delta": 8,
+                "other": 1
+              },
+              {
+                "hand": "A3o",
+                "delta": 8,
+                "other": 1
+              },
+              {
+                "hand": "QTo",
+                "delta": 6.3,
+                "other": 1
+              },
+              {
+                "hand": "Q8o",
+                "delta": 4.3,
+                "other": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "spot": "SB-BB",
+      "id": "SB-BB",
+      "open": 3,
+      "threeBet": 10,
+      "observed": [
+        0.473918,
+        0.348399,
+        0.177683
+      ],
+      "model": [
+        0.440068,
+        0.394226,
+        0.165706
+      ],
+      "reach": [
+        0.448177,
+        0.389806,
+        0.162017
+      ],
+      "scores": [
+        0.872136,
+        0.81369,
+        0.857119,
+        0.719768
+      ],
+      "byClass": [
+        0.858381,
+        0.804472,
+        0.895837
+      ],
+      "differences": [
+        0.048444,
+        0.055369,
+        0.024052,
+        0
+      ],
+      "byAction": [
+        {
+          "extra": {
+            "combos": 12.957328,
+            "examples": [
+              {
+                "hand": "A2o",
+                "delta": 4.2,
+                "other": 2
+              },
+              {
+                "hand": "32s",
+                "delta": 2.8,
+                "other": 1
+              },
+              {
+                "hand": "Q6o",
+                "delta": 2.3,
+                "other": 2
+              },
+              {
+                "hand": "Q7o",
+                "delta": 1.7,
+                "other": 2
+              },
+              {
+                "hand": "Q5o",
+                "delta": 0.8,
+                "other": 2
+              }
+            ]
+          },
+          "missing": {
+            "combos": 57.841634,
+            "examples": [
+              {
+                "hand": "T7o",
+                "delta": 9.1,
+                "other": 2
+              },
+              {
+                "hand": "Q8o",
+                "delta": 6.4,
+                "other": 1
+              },
+              {
+                "hand": "76o",
+                "delta": 6.3,
+                "other": 1
+              },
+              {
+                "hand": "87o",
+                "delta": 5.8,
+                "other": 1
+              },
+              {
+                "hand": "65o",
+                "delta": 5.6,
+                "other": 1
+              }
+            ]
+          }
+        },
+        {
+          "extra": {
+            "combos": 100.732363,
+            "examples": [
+              {
+                "hand": "A6o",
+                "delta": 7.1,
+                "other": 2
+              },
+              {
+                "hand": "76o",
+                "delta": 6.3,
+                "other": 0
+              },
+              {
+                "hand": "K8o",
+                "delta": 5.8,
+                "other": 0
+              },
+              {
+                "hand": "87o",
+                "delta": 5.8,
+                "other": 0
+              },
+              {
+                "hand": "65o",
+                "delta": 5.6,
+                "other": 0
+              }
+            ]
+          },
+          "missing": {
+            "combos": 39.965552,
+            "examples": [
+              {
+                "hand": "A4o",
+                "delta": 8.1,
+                "other": 2
+              },
+              {
+                "hand": "99",
+                "delta": 3.7,
+                "other": 2
+              },
+              {
+                "hand": "Q9o",
+                "delta": 2.9,
+                "other": 2
+              },
+              {
+                "hand": "32s",
+                "delta": 2.8,
+                "other": 0
+              },
+              {
+                "hand": "A3o",
+                "delta": 2.4,
+                "other": 2
+              }
+            ]
+          }
+        },
+        {
+          "extra": {
+            "combos": 55.858224,
+            "examples": [
+              {
+                "hand": "T7o",
+                "delta": 9.1,
+                "other": 0
+              },
+              {
+                "hand": "A4o",
+                "delta": 8.1,
+                "other": 1
+              },
+              {
+                "hand": "J8o",
+                "delta": 5.5,
+                "other": 0
+              },
+              {
+                "hand": "99",
+                "delta": 3.7,
+                "other": 1
+              },
+              {
+                "hand": "Q9o",
+                "delta": 2.9,
+                "other": 1
+              }
+            ]
+          },
+          "missing": {
+            "combos": 71.740729,
+            "examples": [
+              {
+                "hand": "A6o",
+                "delta": 7.1,
+                "other": 1
+              },
+              {
+                "hand": "A2o",
+                "delta": 4.2,
+                "other": 0
+              },
+              {
+                "hand": "QJs",
+                "delta": 3.4,
+                "other": 1
+              },
+              {
+                "hand": "A7o",
+                "delta": 3,
+                "other": 1
+              },
+              {
+                "hand": "T5s",
+                "delta": 2.7,
+                "other": 1
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
