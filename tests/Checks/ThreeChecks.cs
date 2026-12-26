@@ -92,6 +92,23 @@ internal static class ThreeChecks
                     That(spots[group + "-BTN-r-BB-f"].Choices.Any(a => a.Move == Move.FourBet && a.To == 15),
                         "No forced fold for the opener");
                 }
+                var coldStudy = trial with { Defender = Seat.BTN, ColdFour = 23.8, Lines = [new(11.5,[23])] };
+                var withCold = new Squeeze.OpeningField(projection, rules, sizing, opener, null, coldStudy);
+                withCold.Train(3);
+                var branches = withCold.Finish().Spots.ToDictionary(n => n.Id);
+                foreach (var s in new[] { Seat.SB, Seat.BB })
+                {
+                    string path = group + "-BTN-r-" + s;
+                    That(branches[path].Choices.Any(a => a.Move == Move.FourBet && a.To == 23.8),
+                        "Only the new entrant has the cold 4-bet");
+                    That(branches[path].Choices.Any(a => a.Move == Move.Jam), "Jam remains available");
+                    string other = group + "-BTN-c-" + s;
+                    That(branches[other].Choices.SequenceEqual(nodes[other].Choices), "Unchanged squeeze");
+                }
+                That(branches[group + "-BTN-r-BB-f"].Choices.Any(a => a.Move == Move.FourBet && a.To == 23),
+                    "CO retains the studied 4-bet");
+                That(branches[group + "-SB-r-BB"].Choices.SequenceEqual(nodes[group + "-SB-r-BB"].Choices),
+                    "Unchanged cold 4-bet after the BTN folds");
             }
             That(sb.Actor == Seat.SB && sb.Choices[0].Next == bb.Id, "SB must act after BTN flat, before BB");
             Near(bb.Pot, sizing.Opens[(int)opener] * 2 + 1.5, 1e-10, "No double blind");

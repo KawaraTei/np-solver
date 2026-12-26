@@ -10,7 +10,7 @@ internal static partial class Batch
         SizeMode Mode = SizeMode.Fixed, bool AddMinimum = false, bool AddReference = false,
         bool Flat = true, bool SwapPosition = false, double[]? FourBets = null);
     private sealed record SizePlan(int Stack, string Opening, Search[] Searches, bool Field = false, bool NoRake = false,
-        ForcedFolds ForceFolds = ForcedFolds.None);
+        ForcedFolds ForceFolds = ForcedFolds.None, double? ColdFour = null);
 
     private static IEnumerable<DirectStudy> Candidates(Search s, Settings cfg, Seat opener,
         double[] range, int stack)
@@ -100,16 +100,18 @@ internal static partial class Batch
         var rules = plan.NoRake ? new Rules(stack) : new Rules(stack, cfg.Rake, cfg.Cap);
         var accuracy = cfg.Accuracy;
         var eq = new Equity();
-        if (!plan.Field && plan.ForceFolds != ForcedFolds.None)
-            throw new ArgumentException("Forced folds require a field study.");
+        if (!plan.Field && (plan.ForceFolds != ForcedFolds.None || plan.ColdFour.HasValue))
+            throw new ArgumentException("Blind controls require a field study.");
         var trials = plan.Searches.SelectMany(s => Candidates(s, cfg, op, open.Mix, stack))
-            .Select(t => t with { ForceFolds = plan.ForceFolds }).ToArray();
+            .Select(t => t with { ForceFolds = plan.ForceFolds, ColdFour = plan.ColdFour }).ToArray();
         if (trials.Length == 0) throw new ArgumentException("Empty sizing study.");
         if (plan.Field && (cfg.ThreeWay == null || op >= Seat.SB ||
             trials.Any(t => !t.Flat || t.SwapPosition)))
             throw new ArgumentException("Field studies require a multi-seat model through BTN, natural position and flats.");
+        var variant = plan.ForceFolds == ForcedFolds.None ? "" : "/" + plan.ForceFolds;
+        if (plan.ColdFour.HasValue) variant += "/Cold-" + plan.ColdFour.Value;
         object context = plan.Field
-            ? new { Algorithm = plan.ForceFolds == ForcedFolds.None ? "field-sizes-1" : "field-sizes-1/" + plan.ForceFolds,
+            ? new { Algorithm = "field-sizes-1" + variant,
                 Stack = stack, Opener = op, Open = open.To,
                 Source = plan.Opening, entry.Digest, cfg.Chance, Accuracy = cfg.ThreeWay!.Accuracy,
                 rules.Rake, rules.Cap, Field = true, Sizing = cfg.SizesFor(op, stack), cfg.ThreeWay.Samples,

@@ -16,6 +16,10 @@ public sealed record DirectStudy(Seat Defender, double[] Opening, RaiseLine[] Li
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public ForcedFolds ForceFolds { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? ColdFour { get; init; }
+
+    internal bool NeedsLaterSeat => ForceFolds != ForcedFolds.None || ColdFour.HasValue;
 
     public static (double Three, double Four) Baseline(Sizing sizes, Seat opener, Seat defender, int stack)
     {
@@ -29,8 +33,10 @@ public sealed record DirectStudy(Seat Defender, double[] Opening, RaiseLine[] Li
 
     public void Check(double stack, Seat opener, double open)
     {
-        if (!Enum.IsDefined(ForceFolds) || ForceFolds != ForcedFolds.None && Defender == Seat.BB)
-            throw new ArgumentException("A forced fold needs at least one seat behind the responder.");
+        if (!Enum.IsDefined(ForceFolds) || NeedsLaterSeat && Defender == Seat.BB)
+            throw new ArgumentException("A blind control needs at least one seat behind the responder.");
+        if (ColdFour.HasValue && ForceFolds is ForcedFolds.Both or ForcedFolds.AfterThreeBet)
+            throw new ArgumentException("Cold 4-bets are disabled by the forced folds.");
         if (Defender <= opener || Defender > Seat.BB ||
             Opening.Length != Classes || Opening.Any(p => !(p is >= 0 and <= 1)) || !Opening.Any(p => p > 0))
             throw new ArgumentException("Invalid defender or opening range.");
@@ -38,6 +44,7 @@ public sealed record DirectStudy(Seat Defender, double[] Opening, RaiseLine[] Li
             throw new ArgumentException("Choose 1–12 different 3-bet totals.");
         foreach (var line in Lines)
             if (!(line.ThreeBet >= 2 * open - 1 && line.ThreeBet < stack) ||
+                ColdFour is double cold && !(cold + 1e-10 >= 2 * line.ThreeBet - open && cold < stack) ||
                 line.FourBets.Length is < 1 or > 10 || line.FourBets.Distinct().Count() != line.FourBets.Length ||
                 line.FourBets.Any(f => !(f + 1e-10 >= 2 * line.ThreeBet - open && f < stack)))
                 throw new ArgumentException("Use legal 3-bet and 4-bet totals below the stack. Jam is always separate.");

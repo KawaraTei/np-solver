@@ -7,6 +7,8 @@ import { sizingConfig } from "./size-config.mjs";
 const [command, folder, ...args] = process.argv.slice(2);
 const kinds = ["Both", "AfterThreeBet", "AfterCall", "None"];
 const threeBets = [7.5, 9.5, 11.5];
+const coldFour = 23.8;
+const coldKey = "Cold-" + coldFour;
 const seeds = [1931, 2701];
 const plan = {stack:100, opening:"CO.field", field:true,
   searches:[{defenders:["BTN"], threeBets, fourFactors:[2]}]};
@@ -18,6 +20,10 @@ if (command === "prepare") {
     await save(join(folder,seed+".json"),{...config,chance:{...config.chance,seed}});
   for (const forceFolds of kinds)
     await save(join(folder,forceFolds+".json"),{...plan,forceFolds});
+  // At the middle size the standard blind reply is already 23.8bb.
+  await save(join(folder,"Cold.json"),{...plan,coldFour,searches:[
+    {...plan.searches[0],threeBets:[threeBets[0],threeBets.at(-1)]}
+  ]});
 } else if (command === "report") {
   await report(folder,args);
 } else throw Error("node tools/blinds.mjs prepare <plans> [workers] | report <out.json> <scan directories...>");
@@ -29,6 +35,7 @@ function close(a,b) { assert(Math.abs(a-b) < 1e-6, a+" != "+b); }
 function behind(nodes, start, move, forced) {
   let n = start;
   let pass = 1, call = 0, raise = 0, jam = 0;
+  const sizes = [];
   for (const seat of ["SB","BB"]) {
     assert.equal(n.actor,seat);
     const options = n.actions;
@@ -36,7 +43,10 @@ function behind(nodes, start, move, forced) {
     for (const a of options) {
       if (a.move === "Call") call += pass*a.frequency;
       else if (a.move === "Jam") jam += pass*a.frequency;
-      else if (a.move === move) raise += pass*a.frequency;
+      else if (a.move === move) {
+        sizes.push(a.to);
+        raise += pass*a.frequency;
+      }
       else assert.equal(a.move,"Fold");
     }
     const fold = options.find(a => a.move === "Fold");
@@ -46,7 +56,7 @@ function behind(nodes, start, move, forced) {
   close(pass+call+raise+jam,1);
   if (move === "FourBet") assert.equal(n.actor,"CO");
   else assert.equal(n,undefined);
-  return {pass,call,raise,jam};
+  return {pass,call,raise,jam,sizes};
 }
 
 function summarize(r, kind) {
@@ -60,12 +70,16 @@ function summarize(r, kind) {
   const afterThree = behind(nodes,nodes.get(raise.next),"FourBet",["Both","AfterThreeBet"].includes(kind));
   const reply = r.summary.actions.find(a => a.move==="ThreeBet");
   close(afterThree.pass,reply.passed);
+  if (kind===coldKey || (kind==="None" && raise.to===threeBets[1]))
+    assert.deepEqual(afterThree.sizes,[coldFour,coldFour]);
+  const opener = Object.fromEntries(reply.next.map(a=>[a.move,a.frequency]));
+  close(Object.values(opener).reduce((a,b)=>a+b,0),1);
   const values = r.trend.slice(-3).map(t => t.defender);
   close(values.at(-1),r.summary.defenderEv);
   assert.equal(r.solution.history.length,r.context.accuracy.rounds+1);
   return { three:raise.to, four:reply.next.find(a=>a.move==="FourBet").to,
     ev:r.summary.defenderEv, last3:values, gain:r.summary.gain, call:call.frequency,
-    raise:raise.frequency, jam:jam.frequency, afterCall, afterThree };
+    raise:raise.frequency, jam:jam.frequency, afterCall, afterThree, opener };
 }
 
 async function report(file, folders) {
@@ -87,7 +101,7 @@ async function report(file, folders) {
       base ??= {...other,chance};
       assert.deepEqual(base,{...other,chance});
       const [version,kind="None",extra] = algorithm.split("/");
-      assert(version==="field-sizes-1" && !extra && seeds.includes(seed) && kinds.includes(kind));
+      assert(version==="field-sizes-1" && !extra && seeds.includes(seed) && [...kinds,coldKey].includes(kind));
       const key = [seed,kind,t].join("/");
       assert(!results.has(key),key);
       const row = summarize(r,kind);
@@ -96,6 +110,7 @@ async function report(file, folders) {
     }
   }
   const tests = [];
+  const cold = [...results.keys()].some(k => k.includes("/"+coldKey+"/"));
   for (const seed of seeds) {
     const variants = [];
     for (const forceFolds of kinds) {
@@ -114,8 +129,16 @@ async function report(file, folders) {
     const [neither,callOnly,raiseOnly,both] = variants.map(v => v.difference);
     const effects = {call:callOnly-neither, raise:raiseOnly-neither,
       interaction:both-raiseOnly-callOnly+neither, total:both-neither};
+    let fixed;
+    if (cold) {
+      const pairs = threeBets.map(t => results.get([seed,t===threeBets[1] ? "None" : coldKey,t].join("/")));
+      assert(pairs.every(Boolean),"Incomplete cold 4-bet control");
+      const difference = pairs.at(-1).ev-pairs[0].ev;
+      fixed = {coldFour,pairs,difference};
+      effects.cold = difference-both;
+    }
     console.log(seed,effects);
-    tests.push({seed,variants,effects});
+    tests.push({seed,variants,effects,fixed});
   }
   await writeFile(file,JSON.stringify({base,tests},(_,v)=>typeof v==="number" ? +v.toFixed(8) : v)+"\n");
 }

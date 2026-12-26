@@ -169,9 +169,12 @@ public sealed partial class Squeeze
                     ip ? sizes.FourIp : sizes.FourOop;
                 Seat? direct = level == 2 && !fixedMultiple ? seat :
                     level == 3 && actor == 0 && live != 7 ? seats[raiser] : null;
-                // A blind's squeeze after another player called, or a
-                // cold 4-bet, must not change with its direct 3-bet menu.
-                if (study != null && direct == study.Defender && !squeezing)
+                // A cold 4-bet control applies only to a new entrant
+                // immediately behind the studied direct 3-bet.
+                if (study?.ColdFour is double cold && seats[1] == study.Defender &&
+                    fieldThird != null && depth == 1 && actor == 2 && level == 3 && live == 7)
+                    Add(Move.FourBet, cold, "r");
+                else if (study != null && direct == study.Defender && !squeezing)
                 {
                     var amounts = study.Amounts(level, facing);
                     for (int i = 0; i < amounts.Length; ++i)
