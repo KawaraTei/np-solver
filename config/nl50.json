@@ -11,7 +11,26 @@
     "threeBb": 4.4,
     "fourIp": 2.25,
     "fourOop": 2.5,
-    "btnBb": { "threeBet": 13, "fourBet": 27 },
+    "direct": {
+      "stack": 100,
+      "lines": [
+        { "opener": "UTG", "defender": "HJ",  "threeBet": 6.5 },
+        { "opener": "UTG", "defender": "CO",  "threeBet": 6.5 },
+        { "opener": "UTG", "defender": "BTN", "threeBet": 7.5 },
+        { "opener": "UTG", "defender": "SB",  "threeBet": 10 },
+        { "opener": "UTG", "defender": "BB",  "threeBet": 12 },
+        { "opener": "HJ",  "defender": "CO",  "threeBet": 6.5 },
+        { "opener": "HJ",  "defender": "BTN", "threeBet": 7.5 },
+        { "opener": "HJ",  "defender": "SB",  "threeBet": 11 },
+        { "opener": "HJ",  "defender": "BB",  "threeBet": 12.3 },
+        { "opener": "CO",  "defender": "BTN", "threeBet": 7.5 },
+        { "opener": "CO",  "defender": "SB",  "threeBet": 11.5 },
+        { "opener": "CO",  "defender": "BB",  "threeBet": 13.5 },
+        { "opener": "BTN", "defender": "SB",  "threeBet": 12 },
+        { "opener": "BTN", "defender": "BB",  "threeBet": 13, "fourBet": 27 },
+        { "opener": "SB",  "defender": "BB",  "threeBet": 10 }
+      ]
+    },
     "sbIsolation": 4
   },
   "chance": { "flops": 16, "samples": 8, "seed": 1931 },

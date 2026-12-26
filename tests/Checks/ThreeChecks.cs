@@ -7,7 +7,8 @@ internal static class ThreeChecks
     public static void Joint(Equity eq, string file, int count)
     {
         var chance = ThreeWayChance.Load(file, eq);
-        var sizing = new Sizing([2, 2, 2.3, 2.5, 3], 3.2, 4.2, 4.4, 2.25, 2.5, BtnBb: new(13, 27));
+        var sizing = new Sizing([2, 2, 2.3, 2.5, 3], 3.2, 4.2, 4.4, 2.25, 2.5,
+            Direct: new(100, [new(Seat.BTN, Seat.BB, 13, 27), new(Seat.BTN, Seat.SB, 12, 25)]));
         var rules = new Rules(100, .05, 4);
         var tree = new Squeeze(new Projection(eq, chance), rules, sizing, Seat.BTN, Seat.SB, null, 5);
         var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -26,6 +27,9 @@ internal static class ThreeChecks
         Near(call.Pot, 6, 1e-12, "No extra blind when SB calls");
         Near(fold.Choices.Single(c => c.Move == Move.ThreeBet).To, 13, 1e-10, "BB 3-bet");
         Near(nodes[fold.Id + "-r-r"].Facing, 27, 1e-10, "Direct 4-bet amount");
+        Near(nodes[sb.Id + "-r"].Facing, 12, 1e-10, "Direct SB 3-bet");
+        Near(nodes[sb.Id + "-r-f-r"].Facing, 25, 1e-10, "Direct 4-bet vs SB");
+        Near(nodes[sb.Id + "-r-c-r"].Facing, 27, 1e-10, "Cold call excludes direct 4-bet");
         Near(nodes[call.Id + "-r-r"].Facing, 28.1, 1e-10, "4-bet against squeeze keeps multiplier");
         Near(call.Choices.Single(c => c.Move == Move.Squeeze).To, 12.5, 1e-10, "BB squeeze");
         // Direct weighted sums over the BTN and folded SB. BB checkdown

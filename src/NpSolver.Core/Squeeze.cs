@@ -137,7 +137,9 @@ public sealed class Squeeze
                 double mult = squeezing ? squeeze : level == 2 ?
                     ip ? sizes.ThreeIp : seat == Seat.SB ? sizes.ThreeSb : sizes.ThreeBb :
                     ip ? sizes.FourIp : sizes.FourOop;
-                double size = sizes.Reraise(seats[0], live == 5, level, facing, mult, facing + lastRaise);
+                Seat? direct = level == 2 && !squeezing ? seat :
+                    level == 3 && actor == 0 && live != 7 ? seats[raiser] : null;
+                double size = sizes.Reraise(rules.Stack, seats[0], direct, level, facing, mult, facing + lastRaise);
                 if (size < rules.Stack) Add(squeezing ? Move.Squeeze : level == 2 ? Move.ThreeBet : Move.FourBet, size, "r");
             }
             Add(Move.Jam, rules.Stack, "j");

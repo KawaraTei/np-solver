@@ -16,10 +16,14 @@ internal sealed record Settings(string Name, int[] Stacks, Seat[] Seats, double 
     public Accuracy For(Seat seat) => seat == Seat.SB && Sizing.SbIsolation != null && LimpRounds.HasValue
         ? Accuracy with { Rounds = LimpRounds.Value } : Accuracy;
 
-    public Sizing SizesFor(Seat seat) => Sizing with {
-        SbIsolation = seat == Seat.SB ? Sizing.SbIsolation : null,
-        BtnBb = seat == Seat.BTN ? Sizing.BtnBb : null
-    };
+    public Sizing SizesFor(Seat seat, int stack)
+    {
+        var lines = Sizing.Direct?.Lines.Where(l => l.Opener == seat).ToArray();
+        return Sizing with {
+            SbIsolation = seat == Seat.SB ? Sizing.SbIsolation : null,
+            Direct = Sizing.Direct?.Stack == stack && lines is { Length: > 0 } ? new(stack, lines) : null
+        };
+    }
 
     public void Check()
     {
@@ -166,14 +170,14 @@ internal static class Batch
         var eq = new Equity();
         var data = LoadRunouts(cfg, cacheDir, eq, log, cancel);
         var rules = new Rules(stack, cfg.Rake, cfg.Cap);
-        Result Basic() => Engine.Solve(eq, rules, cfg.SizesFor(opener), opener, data, cfg.For(opener), cfg.Workers, cancel: cancel);
+        Result Basic() => Engine.Solve(eq, rules, cfg.SizesFor(opener, stack), opener, data, cfg.For(opener), cfg.Workers, cancel: cancel);
         Result result;
         if (line == null) result = Basic();
         else
         {
             var tri = cfg.ThreeWay!;
             var range = line.SolveOpen ? null : Solution.Pack("", stack, Basic(), []).Nodes[0].Actions.Single(a => a.Move == Move.Open).Mix;
-            var tree = new Squeeze(LoadProjection(cfg, cacheDir, eq, log, cancel), rules, cfg.SizesFor(opener),
+            var tree = new Squeeze(LoadProjection(cfg, cacheDir, eq, log, cancel), rules, cfg.SizesFor(opener, stack),
                 opener, line.Caller, range, tri.Squeeze);
             var boards = new ThreeBoards(cfg.Chance.Flops, cfg.Workers, log, cancel);
             result = SqueezeEngine.Solve(tree, data, boards, tri.Accuracy, cfg.Workers, cancel: cancel);
@@ -201,14 +205,13 @@ internal static class Batch
             FileShare.None, 1, FileOptions.DeleteOnClose);
         string indexPath = Path.Combine(data, "index.json");
         // Ignore unrelated branches in both the solver inputs and cache key.
-        string Key(Seat seat) => Hash(JsonSerializer.SerializeToUtf8Bytes(new {
+        string Key(Seat seat, int stack) => Hash(JsonSerializer.SerializeToUtf8Bytes(new {
             Version = cfg.Chance.Turns == null ? Version : "pf-turn-dcfr-1",
-            cfg.Rake, cfg.Cap, Sizing = cfg.SizesFor(seat),
+            cfg.Rake, cfg.Cap, Sizing = cfg.SizesFor(seat, stack),
             cfg.Chance, Accuracy = cfg.For(seat)
         }, Json))[..16];
-        var keys = cfg.Seats.ToDictionary(s => s, Key);
         var entries = new ConcurrentDictionary<string, Entry>();
-        var jobs = (from stack in cfg.Stacks from seat in cfg.Seats select new Job(stack, seat, keys[seat])).ToList();
+        var jobs = (from stack in cfg.Stacks from seat in cfg.Seats select new Job(stack, seat, Key(seat, stack))).ToList();
         if (cfg.ThreeWay is { } multi)
         {
             foreach (int stack in cfg.Stacks)
@@ -216,10 +219,10 @@ internal static class Batch
             {
                 string key = line.SolveOpen ? Hash(JsonSerializer.SerializeToUtf8Bytes(new {
                     Algorithm = cfg.Chance.Turns == null ? "joint-1" : "joint-turn-dcfr-1",
-                    cfg.Rake, cfg.Cap, Sizing = cfg.SizesFor(line.Opener),
+                    cfg.Rake, cfg.Cap, Sizing = cfg.SizesFor(line.Opener, stack),
                     cfg.Chance, multi.Squeeze, multi.Samples, multi.Accuracy
                 }, Json))[..16] : Hash(JsonSerializer.SerializeToUtf8Bytes(new {
-                    Algorithm = "sq-1", BaseKey = keys[line.Opener], multi.Squeeze, multi.Samples, multi.Accuracy
+                    Algorithm = "sq-1", BaseKey = Key(line.Opener, stack), multi.Squeeze, multi.Samples, multi.Accuracy
                 }, Json))[..16];
                 jobs.Add(new(stack, line.Opener, key, line.Caller, line.SolveOpen));
             }
@@ -292,12 +295,12 @@ internal static class Batch
                 double[]? range = null;
                 if (!job.SolveOpen)
                 {
-                    var source = new Job(job.Stack, job.Seat, keys[job.Seat]);
+                    var source = new Job(job.Stack, job.Seat, Key(job.Seat, job.Stack));
                     var first = JsonSerializer.Deserialize<Solution>(File.ReadAllBytes(Path.Combine(data, source.File)), Json)!;
                     range = first.Nodes[0].Actions.Single(a => a.Move == Move.Open).Mix;
                 }
                 var cfg3 = cfg.ThreeWay!;
-                var tree = new Squeeze(projection!, rules, cfg.SizesFor(job.Seat), job.Seat, caller, range, cfg3.Squeeze);
+                var tree = new Squeeze(projection!, rules, cfg.SizesFor(job.Seat, job.Stack), job.Seat, caller, range, cfg3.Squeeze);
                 result = SqueezeEngine.Solve(tree, runouts, boards!, cfg3.Accuracy, inside, (p, r) =>
                 {
                     history.Add(p);
@@ -309,7 +312,7 @@ internal static class Batch
             else
             {
                 var accuracy = cfg.For(job.Seat);
-                result = Engine.Solve(eq, rules, cfg.SizesFor(job.Seat), job.Seat, runouts, accuracy, inside, (p, _) =>
+                result = Engine.Solve(eq, rules, cfg.SizesFor(job.Seat, job.Stack), job.Seat, runouts, accuracy, inside, (p, _) =>
                 {
                     history.Add(p);
                     if (p.Round == 1 || p.Round % 5 == 0)

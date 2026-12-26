@@ -12,19 +12,25 @@ public static class Position
     public static bool IsIpTo(this Seat s, Seat other) => s.PostflopOrder() > other.PostflopOrder();
 }
 
-public sealed record ReraiseSizes(double ThreeBet, double FourBet);
+public sealed record DirectLine(Seat Opener, Seat Defender, double ThreeBet, double? FourBet = null);
+public sealed record DirectSizes(int Stack, DirectLine[] Lines);
 public sealed record Sizing(double[] Opens, double ThreeIp, double ThreeSb, double ThreeBb, double FourIp, double FourOop,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     double? SbIsolation = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    ReraiseSizes? BtnBb = null)
+    DirectSizes? Direct = null)
 {
-    // Only the direct BB response to a BTN open and BTN's reply use these
-    // absolute amounts. Cold calls, squeezes and raises by SB keep their own sizes.
-    internal double Reraise(Seat opener, bool againstBbAlone, int level, double facing, double mult, double minimum)
+    // A direct line has no caller between the open and the 3-bet, or between
+    // the 3-bet and the opener's reply. Other lines use the usual multiplier.
+    internal double Reraise(double stack, Seat opener, Seat? defender, int level, double facing,
+        double mult, double minimum)
     {
-        if (opener == Seat.BTN && againstBbAlone && BtnBb is { } sizes)
-            return level == 2 ? sizes.ThreeBet : sizes.FourBet;
+        if (defender != null && Direct?.Stack == stack &&
+            Direct.Lines.FirstOrDefault(l => l.Opener == opener && l.Defender == defender) is { } line)
+        {
+            if (level == 2) return line.ThreeBet;
+            if (level == 3 && line.FourBet is { } four) return four;
+        }
         return Math.Max(minimum, Math.Round(facing * mult, 1, MidpointRounding.AwayFromZero));
     }
 
@@ -34,10 +40,19 @@ public sealed record Sizing(double[] Opens, double ThreeIp, double ThreeSb, doub
             SbIsolation is not (null or >= 2 and <= 1000) ||
             new[] { ThreeIp, ThreeSb, ThreeBb, FourIp, FourOop }.Any(x => !(x is >= 2 and <= 10)))
             throw new ArgumentException("Check open and isolation amounts and 3-bet/4-bet multipliers.");
-        double btn = Opens[(int)Seat.BTN];
-        if (BtnBb is { } line && !(line.ThreeBet >= 2 * btn - 1 &&
-            line.FourBet >= 2 * line.ThreeBet - btn && line.FourBet <= 1000))
-            throw new ArgumentException("BTN vs BB amounts must be legal 3-bet and 4-bet totals in bb.");
+        if (Direct is not { } d) return;
+        if (d.Stack is < 5 or > 1000 || d.Lines is not { Length: > 0 } ||
+            d.Lines.DistinctBy(l => (l.Opener, l.Defender)).Count() != d.Lines.Length)
+            throw new ArgumentException("Use a valid stack and distinct seat pairs for direct raises.");
+        foreach (var line in d.Lines)
+        {
+            if (line.Opener < Seat.UTG || line.Opener >= line.Defender || line.Defender > Seat.BB)
+                throw new ArgumentException("Invalid direct raise positions.");
+            double open = Opens[(int)line.Opener];
+            if (!(line.ThreeBet >= 2 * open - 1 && line.ThreeBet < d.Stack) ||
+                line.FourBet is { } four && !(four >= 2 * line.ThreeBet - open && four < d.Stack))
+                throw new ArgumentException("Use legal direct 3-bet and 4-bet totals below the stack.");
+        }
     }
 }
 
@@ -80,7 +95,7 @@ public sealed class Preflop
         responses = Enum.GetValues<Seat>().Where(d => d > opener)
             .Select(d => Build(d, false, 2, d.Blind(), open, $"{opener}-{d}")).ToArray();
         if (opener == Seat.SB && sizes.SbIsolation.HasValue)
-            limped = Build(Seat.BB, false, 1, 1, 1, "SB-BB-l");
+            limped = Build(Seat.BB, false, 1, 1, 1, "SB-BB-l", true);
         first = new(limped == null ? 2 : 3);
     }
 
@@ -102,7 +117,7 @@ public sealed class Preflop
         public CallPayoff? Call;
     }
 
-    private Node Build(Seat d, bool isOpener, int level, double paid, double facing, string id)
+    private Node Build(Seat d, bool isOpener, int level, double paid, double facing, string id, bool limp = false)
     {
         Seat actor = isOpener ? opener : d;
         bool ip = actor.IsIpTo(isOpener ? d : opener);
@@ -123,16 +138,17 @@ public sealed class Preflop
                     2 => (Move.ThreeBet, ip ? sizes.ThreeIp : actor == Seat.SB ? sizes.ThreeSb : sizes.ThreeBb),
                     _ => (Move.FourBet, ip ? sizes.FourIp : sizes.FourOop)
                 };
-                double to = sizes.Reraise(opener, d == Seat.BB, level, facing, mult, 2 * facing - paid);
+                double to = sizes.Reraise(rules.Stack, opener, limp ? null : d,
+                    level, facing, mult, 2 * facing - paid);
                 if (to < rules.Stack)
                 {
                     string next = id + "-r";
                     edges.Add(new(new(move, to, next),
-                        Build(d, !isOpener, level + 1, facing, to, next)));
+                        Build(d, !isOpener, level + 1, facing, to, next, limp)));
                 }
             }
             edges.Add(new(new(Move.Jam, rules.Stack, id + "-j"),
-                Build(d, !isOpener, level + 1, facing, rules.Stack, id + "-j")));
+                Build(d, !isOpener, level + 1, facing, rules.Stack, id + "-j", limp)));
         }
         var n = new Node(id, d, isOpener, level, paid, facing, dead, edges.ToArray());
         if (call) n.Call = new(equity, rules, opener, d, dead, facing);
