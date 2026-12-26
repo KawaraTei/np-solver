@@ -5,22 +5,37 @@ using static Cards;
 // Hold the opponent's learned policy fixed. With the same flop, turn
 // and river buckets, let one player remember their starting class as
 // well. This is an information diagnostic, not a replacement strategy.
-public sealed record RecallValue(double Weight, double Checkdown, double Played, double Best, double[] ByFlop);
-public sealed record RecallReport(RecallValue Pooled, RecallValue[] Hands, double WeightedBest, double GameGain);
+public sealed record ReplayValue(double Played, double Response);
+public sealed record RecallValue(double Weight, double Checkdown, double Played, double Best, double[] ByFlop,
+    ReplayValue? Replay);
+public sealed record RecallReport(RecallValue Pooled, RecallValue[] Hands, double WeightedBest, double GameGain,
+    double? ReplayedMean);
 
 public sealed class HandRecall
 {
     private readonly Runouts.Indexed rows;
+    private readonly Runouts.Indexed? holdout;
     private readonly Equity eq;
     private readonly double[]? thirdFold;
     public string CacheName { get; }
+    public string? HoldoutName { get; }
 
     // The caller owns the stream for the lifetime of this single-threaded audit.
-    public HandRecall(BinaryReader reader, Equity eq, Projection? projection, double[]? folded)
+    public HandRecall(BinaryReader reader, Equity eq, Projection? projection, double[]? folded,
+        BinaryReader? evaluation = null)
     {
         rows = new(reader, eq);
         var r = rows.Layout;
         CacheName = Runouts.CacheName(r.Flops, r.Samples, r.Seed, r.Turns, r.PublicFlops, r.StrengthDraws);
+        if (evaluation != null)
+        {
+            holdout = new(evaluation, eq);
+            var s = holdout.Layout;
+            if (s.Flops != r.Flops || s.Turns != r.Turns || s.PublicFlops != r.PublicFlops ||
+                s.StrengthDraws != r.StrengthDraws)
+                throw new ArgumentException("Replay requires identical private and public hand classifications.");
+            HoldoutName = Runouts.CacheName(s.Flops, s.Samples, s.Seed, s.Turns, s.PublicFlops, s.StrengthDraws);
+        }
         this.eq = eq;
         if ((projection == null) != (folded == null)) throw new ArgumentException("Missing folded player.");
         thirdFold = projection?.FoldWeights(folded!);
@@ -46,17 +61,43 @@ public sealed class HandRecall
         if (!(pot > 0 && behind > 0) || steps < 1 ||
             new[] { hero, opponent }.Any(a => a.Length != Classes || a.Any(p => !(p >= 0 && p <= 1))))
             throw new ArgumentException("Invalid replay.");
-        var joint = new Joint(rows.Layout, eq, inPosition ? opponent : hero, inPosition ? hero : opponent,
-            thirdFold, rows);
-        var game = new Postflop(joint, rules, pot, behind);
-        return game.Recall(rows.Layout, eq, hero, opponent, thirdFold, inPosition ? 1 : 0, steps, cancel);
+        Postflop Game(Runouts.Indexed source) => new(new Joint(source.Layout, eq,
+            inPosition ? opponent : hero, inPosition ? hero : opponent, thirdFold, source), rules, pot, behind);
+        return Game(rows).Recall(rows.Layout, eq, hero, opponent, thirdFold, inPosition ? 1 : 0, steps, cancel,
+            holdout == null ? null : Game(holdout));
     }
 }
 
 internal sealed partial class Postflop
 {
+    // Copy the response chosen on the training sample only. A best-response
+    // traversal leaves counterfactual action values at every hero node, even
+    // those the average hero strategy never reaches. Keep the old mix at
+    // unobserved or completely tied states. Break partial ties by action order.
+    private void CopyResponse(int seat, Postflop from)
+    {
+        for (int k = 0; k < nodes.Count; ++k)
+        {
+            if (nodes[k].Actor != seat) continue;
+            var values = from.nodes[k].Policy.Value;
+            var play = nodes[k].Policy.Play;
+            for (int i = 0; i < play[0].Length; ++i)
+            {
+                bool tied = true;
+                int best = 0;
+                for (int a = 1; a < values.Length; ++a)
+                {
+                    if (values[a][i] != values[0][i]) tied = false;
+                    if (values[a][i] > values[best][i]) best = a;
+                }
+                if (!tied)
+                    for (int a = 0; a < values.Length; ++a) play[a][i] = a == best ? 1 : 0;
+            }
+        }
+    }
+
     internal RecallReport Recall(Runouts data, Equity eq, double[] hero, double[] opponent,
-        double[]? thirdFold, int seat, int steps, CancellationToken cancel)
+        double[]? thirdFold, int seat, int steps, CancellationToken cancel, Postflop? evaluation)
     {
         var policies = new double[data.PublicFlops][][][];
         var solution = Solve(steps, byGroup: policies);
@@ -66,6 +107,7 @@ internal sealed partial class Postflop
         RecallValue Replay(double weight)
         {
             double check = 0, played = 0, best = 0;
+            double testPlayed = 0, testResponse = 0;
             var byFlop = new double[policies.Length];
             for (group = 0; group < policies.Length; ++group)
             {
@@ -77,6 +119,16 @@ internal sealed partial class Postflop
                 double value = output.Sum();
                 Visit(root, seat, ones, ones, output, true);
                 double optimal = output.Sum();
+                if (evaluation is { } test)
+                {
+                    test.group = group;
+                    for (int i = 0; i < nodes.Count; ++i) test.nodes[i].Policy.SetPlay(policies[group][i]);
+                    test.Visit(test.root, seat, ones, ones, output, false);
+                    testPlayed += output.Sum();
+                    test.CopyResponse(seat, this);
+                    test.Visit(test.root, seat, ones, ones, output, false);
+                    testResponse += output.Sum();
+                }
                 var s = chance.Streets[0];
                 int cells = s.Width * s.Width;
                 double equity = 0;
@@ -89,7 +141,7 @@ internal sealed partial class Postflop
                 best += optimal;
             }
             if (!(best >= played - 1e-8)) throw new InvalidOperationException("Invalid best response.");
-            return new(weight, check, played, best, byFlop);
+            return new(weight, check, played, best, byFlop, evaluation == null ? null : new(testPlayed, testResponse));
         }
 
         var pooled = Replay(1);
@@ -99,6 +151,7 @@ internal sealed partial class Postflop
         {
             one[h] = 1;
             chance.Recondition(data, eq, seat == 0 ? one : opponent, seat == 0 ? opponent : one, thirdFold);
+            evaluation?.chance.Recondition(data, eq, seat == 0 ? one : opponent, seat == 0 ? opponent : one, thirdFold);
             hands[h] = Replay(hero[h] * chance.Deals / total);
             one[h] = 0;
         }
@@ -111,6 +164,12 @@ internal sealed partial class Postflop
             Math.Abs(hands.Sum(h => h.Weight * h.Checkdown) - pooled.Checkdown) > 1e-7 ||
             pooled.Best - pooled.Played > solution.Gain + 1e-7 || mean < pooled.Best - 1e-7)
             throw new InvalidOperationException("Hand-conditional replays disagree with the original game.");
-        return new(pooled, hands, mean, solution.Gain);
+        // For a different sample the response can lose. Only the unchanged
+        // policy is required to agree with its hand-by-hand decomposition.
+        if (pooled.Replay is { } test &&
+            Math.Abs(hands.Sum(h => h.Weight * h.Replay!.Played) - test.Played) > 1e-7)
+            throw new InvalidOperationException("Replay disagrees with the held-out game.");
+        return new(pooled, hands, mean, solution.Gain,
+            evaluation == null ? null : hands.Sum(h => h.Weight * h.Replay!.Response));
     }
 }

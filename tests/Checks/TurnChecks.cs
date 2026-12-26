@@ -20,12 +20,20 @@ internal static class TurnChecks
             expected += m * values.Ip[i] + (m - joint.River.Win[0][i]) * values.Pot[i];
         }
         using var reader = new BinaryReader(File.OpenRead(path));
-        var replay = new HandRecall(reader, eq, null, null).Evaluate(rules, 6, 97, ip, oop, true, 9);
+        using var evaluation = new BinaryReader(File.OpenRead(path));
+        var replay = new HandRecall(reader, eq, null, null, evaluation).Evaluate(rules, 6, 97, ip, oop, true, 9);
         Near(replay.GameGain, gain, 1e-9, "Indexed runouts changed the game");
         Near(replay.Hands[b].Played, expected, 1e-8, "Replay differs from exported IP values");
         Near(replay.Hands[b].Checkdown, 5.7 * eq.Share[b * Classes + a], 1e-5, "Checkdown vs known hand");
         Near(replay.WeightedBest, replay.Pooled.Best, 1e-9, "A singleton has no extra information");
-        Console.WriteLine("Hand recall: IP export, equity, singleton and best response OK.");
+        Near(replay.Pooled.Replay!.Response, replay.Pooled.Best, 1e-9, "Replayed pooled best response");
+        for (int i = 0; i < Classes; ++i)
+        {
+            var row = replay.Hands[i];
+            Near(row.Replay!.Played, row.Played, 1e-9, "Replayed average policy");
+            Near(row.Replay.Response, row.Best, 1e-9, "Replayed hand-specific best response");
+        }
+        Console.WriteLine("Hand recall: IP export, equity, singleton and frozen response replay OK.");
     }
 
     private static void Discounting()

@@ -25,15 +25,17 @@ internal static partial class Batch
         string normal = Runouts.CacheName(chance.Flops, chance.Samples, chance.Seed,
             chance.Turns ?? 1, chance.PublicFlops ?? 1, chance.StrengthDraws ?? 1);
         string file = normal;
+        string? holdout = null;
         var hands = new List<int>();
         foreach (var arg in args)
         {
             if (arg.StartsWith("--table=", StringComparison.Ordinal)) file = arg[8..];
+            else if (arg.StartsWith("--replay=", StringComparison.Ordinal)) holdout = arg[9..];
             else if (arg.StartsWith("--steps=", StringComparison.Ordinal)) steps = int.Parse(arg[8..]);
             else if (Array.IndexOf(Names, arg) is int h and >= 0) hands.Add(h);
             else throw new ArgumentException("Unknown hand " + arg);
         }
-        if (file != Path.GetFileName(file) || steps is < 1 or > 10000)
+        if (file != Path.GetFileName(file) || holdout != Path.GetFileName(holdout) || steps is < 1 or > 10000)
             throw new ArgumentException("Specify a cache name and 1–10,000 steps.");
         if (hands.Count == 0) hands.AddRange(Enumerable.Range(0, Classes));
 
@@ -87,8 +89,11 @@ internal static partial class Batch
         log($"{stack}bb {id} open {open.To} 3bet {three.To} {steps} steps. HU table {file}" +
             (normal == file ? "" : " (override, original " + normal + ")"));
         using var reader = new BinaryReader(File.OpenRead(Path.Combine(cache, file)));
-        var audit = new HandRecall(reader, eq, projection, folded);
-        if (audit.CacheName != file) throw new InvalidDataException("Table name and header disagree.");
+        using var evaluation = holdout == null ? null : new BinaryReader(File.OpenRead(Path.Combine(cache, holdout)));
+        var audit = new HandRecall(reader, eq, projection, folded, evaluation);
+        if (audit.CacheName != file || audit.HoldoutName != holdout)
+            throw new InvalidDataException("Table name and header disagree.");
+        if (holdout != null) log($"Replay without adapting strategies on {holdout}");
         var reached = audit.OpponentMass(opening);
         var called = audit.OpponentMass(continued);
 
@@ -101,6 +106,10 @@ internal static partial class Batch
             log($"{name} pot={pot} pooled EV={p.Played - (to - bb.Paid):F5} " +
                 $"BB response gain={p.Best - p.Played:F5} extra with hand={report.WeightedBest - p.Best:F5} " +
                 $"both response gains={report.GameGain:F5} bb");
+            if (p.Replay is { } test)
+                log($"{name} replay EV={test.Played - (to - bb.Paid):F5} " +
+                    $"BB response gain={test.Response - test.Played:F5} " +
+                    $"extra with hand={report.ReplayedMean - test.Response:F5} bb");
             return report;
         }
         var first = Evaluate("call", call.To, call.Mix, opening);
@@ -118,6 +127,17 @@ internal static partial class Batch
             Console.WriteLine($"{Names[h],4} {a.Played - call.To + bb.Paid,7:F3} {changeA,8:F3} " +
                 $"{p * 100,8:F3} {b.Played - three.To + bb.Paid,10:F3} {changeB,6:F3} " +
                 $"{p * changeB - changeA,14:F3}   {Detail(a)} / {Detail(b)}");
+        }
+        if (holdout == null) return;
+        Console.WriteLine("Replay: hand   callEV  callBR+  3b|called   3bBR+  3b-call shift (bb)");
+        foreach (int h in hands)
+        {
+            var a = first.Hands[h].Replay!;
+            var b = raised.Hands[h].Replay!;
+            double changeA = a.Response - a.Played, changeB = b.Response - b.Played;
+            double p = called[h] / reached[h];
+            Console.WriteLine($"replay  {Names[h],4}  {a.Played - call.To + bb.Paid,7:F3} {changeA,8:F3} " +
+                $"{b.Played - three.To + bb.Paid,10:F3} {changeB,7:F3} {p * changeB - changeA,14:F3}");
         }
     }
 }
