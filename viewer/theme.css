@@ -186,6 +186,13 @@ td.loss {color:#ff9ca4}
 td.primary {font-weight:700}
 .marker {vertical-align:middle;margin:0 8px 2px 0}
 .baseline,.hint {font-size:.8rem;margin-top:11px}
+.baseline:has(button) {display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px}
+.baseline .text-button {font-size:inherit;white-space:nowrap}
+.future-ev td:nth-child(4) {width:auto}
+.future-ev th:not(:first-child),.future-ev td:not(:first-child) {padding-left:6px}
+.future-ev table {margin-bottom:15px}
+.gap-list {display:flex;justify-content:space-between;margin:13px 0;font-size:.8rem;color:var(--muted);text-align:center}
+.gap-list strong {display:block;margin-top:4px;font-size:1rem;color:var(--white)}
 .hint {color:#f6cb83}
 #depthBox {padding-bottom:14px}
 .chart-head,#compare,.dialog-head {justify-content:space-between;gap:8px}
@@ -504,6 +511,9 @@ button.study-row:hover {background:#27374d}
   .match-head {font-size:.77rem}
 }
 @media(max-width:360px) {
+  .future-ev table,.future-ev th,.baseline:has(button) {font-size:.73rem}
+  .future-ev th:not(:first-child),.future-ev td:not(:first-child) {padding-left:3px}
+  .gap-list {font-size:.72rem}
   #branches.many button {font-size:.75rem;padding-inline:2px}
   .score-pair div {gap:5px}
   .study-row {font-size:.8rem}

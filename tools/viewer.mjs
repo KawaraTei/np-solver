@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { strict as assert } from "node:assert";
 import { groupKey as key, comboCount, comparisonSpots, directId, firstMix, Library, profileFor } from "../viewer/strategy.js";
 import { responseToThreeBet } from "./fold-response.mjs";
+import { continuationReader } from "./continuation.mjs";
 
 const ui = fileURLToPath(new URL("../viewer/", import.meta.url));
 const assets = ["index.html", "mark.svg", "app.js", "strategy.js", "defense.js", "theme.css",
@@ -92,14 +93,27 @@ function checkPrices(row, names, n) {
 
 // Transpose stack-major files into one navigation summary per line and one
 // hand table per decision. Comparing 15 depths never fetches 15 whole trees.
-function bundle(trees, names, prices) {
+let reader;
+function continuationValues(tree, catalog) {
+  if (tree.stack !== catalog.threeWay?.field?.stack ||
+      !/^(SB|\w+\.field|BTN\.SB\.BB\.joint)$/.test(tree.nodes[0].id)) return;
+  const order = catalog.hands.join(",");
+  if (reader?.order !== order) reader = { order, evaluate: continuationReader(catalog.hands) };
+  return reader.evaluate(tree).best;
+}
+function bundle(trees, catalog, prices) {
+  const names = catalog.hands;
   const details = new Map();
   const rows = trees.map(t => {
+    const optimized = continuationValues(t, catalog);
     const nodes = t.nodes.map(({ own, actions, ...n }) => {
       const file = n.id + "-hands.json";
       assert(packPattern.test(file));
       if (!details.has(file)) details.set(file, []);
-      const hands = actions.map(({ move, mix, ev }) => ({ move, mix, ev }));
+      const values = n.level <= 2 && n.id !== "SB-BB-l" ? optimized?.get(n.id) : undefined;
+      const hands = actions.map(({ move, mix, ev }, i) => ({
+        move, mix, ev, best: values?.[i].map(v => +v.toFixed(5))
+      }));
       const foldAfterRaise = responseToThreeBet(names, t, { ...n, actions })?.fold;
       const squeezeStudy = t.stack === 100 ? prices?.rows.get(n.id) : undefined;
       details.get(file).push({ stack: t.stack, own, actions: hands, foldAfterRaise, squeezeStudy });
@@ -133,7 +147,7 @@ async function servePack(name) {
   const prices = entries.some(e => e.field || e.solveOpen) ? await priceStudies(catalog) : undefined;
   const revision = entries.map(e => e.digest).join("-") + (prices?.revision ?? "");
   if (cache.get(seat)?.revision !== revision) {
-    const files = Promise.all(entries.map(checkedTree)).then(rows => bundle(rows.map(r => r.tree), catalog.hands, prices));
+    const files = Promise.all(entries.map(checkedTree)).then(rows => bundle(rows.map(r => r.tree), catalog, prices));
     cache.set(seat, { revision, files });
     files.catch(() => { if (cache.get(seat)?.files === files) cache.delete(seat); });
   }
@@ -251,7 +265,7 @@ async function inspect(writeTo) {
     for (const item of await readdir(join(writeTo, "data")))
       assert(allowance.has(item), "Stale data present. Export into a new directory.");
     for (const groupTrees of trees.values()) {
-      for (const [name, contents] of bundle(groupTrees, catalog.hands, prices)) {
+      for (const [name, contents] of bundle(groupTrees, catalog, prices)) {
         assert(packPattern.test(name) && allowance.has(name));
         await writeFile(join(writeTo, "data", name), contents);
       }

@@ -49,6 +49,14 @@ node tools/viewer.mjs check library
 - **到達時**は局面に来たときの頻度。相手のレンジ、手札の重複、先行するアクションの確率を含む。同じハンド表でも全コンボ均等とは値が異なる。
 - ハンド別のEV差は当ソルバーのモデルで最も高いアクションのEVから、対象アクションのEVを引く。Rに候補が複数あれば最高値を使う。参照元のEVや、実際のゲームでの損失を表す値ではない。
 
+### 後続の判断による差
+
+`--ev` で、今の選択後に自分だけがプリフロップで最適応答を続ける場合を比較する。例えば、通常はコールするハンドで3ベットを試したとき、その先の4ベットへの対応も考慮する。相手は保存された戦略を維持し、ポストフロップの評価も変えない。100bb詳細の「後続の判断とEV」では、各アクションの平均戦略からの改善幅を確認できる。
+
+- 到達率は自分の選択確率を除いて計算する。2人の配札で残る相手の手は1,225通り、3人目は1,128通り。ほかの席のフォールドには計算時と同じ近似を使う。
+- 選択の先に自分がもう一度判断する局面があれば、その局面での「最適な継続EV − 元の平均EV」を相手の条件付き到達確率で重み付けし、現在のアクションのEVに加える。末端から順に行い、手札別の到達率を集計した値と、全席が単独で改善できる量の和を計算時の記録と照合する。丸めた頻度とEVから復元するため、特にまれな分岐では誤差がある。
+- 公開図との不一致は、各ハンド・行動で「公開図の頻度 − 計算頻度」の正の部分を足したもの。合計は全変動距離と一致する。公開図の方が多い行動について、最適化後の最良アクションからの差を0.02bb以下、0.02bb超〜0.10bb以下、0.10bb超、選択肢なしに分ける。各欄の分母は1,326コンボ。境界値は規模を読み取る目安で、誤差の上限ではない。
+
 ## 再現手順
 
 ソルバーの再計算は [README](../README.md) を参照。比較用の入力は別途用意する。戦略の計算と閲覧にPythonは不要。
@@ -60,7 +68,7 @@ node tools/viewer.mjs check library
 
 ```powershell
 python tools/measure_charts.py .local/charts .local/reference.json --name "資料名" --url "https://example.org/source"
-node tools/ranges.mjs library .local/reference.json --detail=BTN-BB --out=library/comparison.json
+node tools/ranges.mjs library .local/reference.json --ev --detail=BTN-BB --out=library/comparison.json
 node tools/viewer.mjs check library
 node tools/bb.mjs library 100 BTN.SB.BB.joint-o-f --split A5s Q2s 99 K8o T9o
 ```

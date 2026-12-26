@@ -187,7 +187,8 @@ export class Library {
           const nodes = t.nodes.slice();
           const actions = n.actions.map((a, i) => {
             const values = row.actions[i];
-            if (a.move !== values.move || values.ev.length !== 169 || values.mix.length !== 169)
+            if (a.move !== values.move || values.ev.length !== 169 || values.mix.length !== 169 ||
+                values.best && values.best.length !== 169)
               throw new Error("Mismatched action");
             return { ...a, ...values };
           });

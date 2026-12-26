@@ -266,7 +266,7 @@ function comparisonSource() {
   a.href = source.url;
   a.target = "_blank";
   a.rel = "noopener noreferrer";
-  p.append(source.estimated ? "公開図の色幅から推定。出典 " : "出典 ", a);
+  p.append(source.estimated ? "行動頻度は公開図の色幅から推定。出典 " : "出典 ", a);
   return p;
 }
 function studyList() {
@@ -728,8 +728,50 @@ function detail() {
   detail.replaceChildren(table);
   if (rare(node)) detail.append(el("p", "hint", "※ 到達率" + cutoff(node) + "の参考値"));
   if (!inRange) detail.append(el("p", "hint", "このハンドは前の判断でほぼレンジから外れます。"));
-  else detail.append(el("div", "baseline", node.paid === node.facing ?
-    "投入済みの1bbを除く、ここからのEV" : "フォールドを0bbとしたEV"));
+  else {
+    const base = el("div", "baseline", node.paid === node.facing ?
+      "投入済みの1bbを除く、ここからのEV" : "フォールドを0bbとしたEV");
+    if (study && node.actions.every(a => a.best))
+      base.append(button("後続の判断とEV", showContinuation, "text-button"));
+    detail.append(base);
+  }
+}
+
+function showContinuation() {
+  const panel = el("div", "defense-panel future-ev");
+  panel.append(el("p", "secondary", describe(tree, node) + " · " + bb(tree.stack)));
+  const table = el("table");
+  const head = table.createTHead().insertRow();
+  for (const t of ["EV (bb)", "平均戦略", "最適化後", "改善幅"]) head.append(el("th", "", t));
+  const body = table.createTBody();
+  for (const a of sortActions(node)) {
+    const tr = body.insertRow();
+    const current = a.ev[hand], best = a.best[hand];
+    tr.insertCell().textContent = label(a);
+    tr.insertCell().textContent = ev(current);
+    tr.insertCell().textContent = ev(best);
+    const delta = tr.insertCell();
+    delta.textContent = ev(best - current);
+    if (best - current >= .0005) delta.classList.add("profit");
+  }
+  panel.append(table,
+    el("p", "secondary", "手札欄のEVと、各行の行動後に自分がプリフロップで最善の判断を続けた場合のEVを比べます。"),
+    el("p", "secondary", "相手の戦略とフロップ以降の評価は固定です。まれな分岐では反復不足や丸めの影響が大きくなります。"));
+  const row = tree.stack === 100 && lib.data.comparison?.report.find(r => r.id === node.id);
+  if (row?.differences) {
+    const title = el("h3", "", "公開図と異なる部分 · 全ハンド");
+    title.append(el("strong", "", pct(1 - row.scores[0])));
+    const gaps = el("div", "gap-list");
+    for (const [i, name] of ["0.02bb以下", "0.02bb超〜0.10bb", "0.10bb超"].entries()) {
+      const cell = el("div", "", name);
+      cell.append(el("strong", "", pct(row.differences[i])));
+      gaps.append(cell);
+    }
+    panel.append(title, el("p", "secondary", "EVはすべてNP Solverで計算しています。公開図での頻度が高い分を最適化後の最高EVとの差で分類しました。全1,326コンボが分母で、レイズはオールインを含みます。"), gaps);
+    if (row.differences[3] > .00001) panel.append(el("p", "secondary", "選択肢にない行動 " + pct(row.differences[3])));
+    panel.append(comparisonSource());
+  }
+  showModal(lib.data.hands[hand] + " · 後続の判断とEV", panel);
 }
 
 $("#defense").onclick = () => {

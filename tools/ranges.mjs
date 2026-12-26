@@ -3,9 +3,10 @@ import { readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { basename, join } from "node:path";
 import { comboCount, groupKey, comparisonSpots, directId, firstMix, firstAction as bin, Library } from "../viewer/strategy.js";
+import { continuationReader } from "./continuation.mjs";
 
 const [folder, file, ...args] = process.argv.slice(2);
-if (!file) throw new Error("node tools/ranges.mjs library observations.json [--basic] [--out=report.json] [--detail=BTN-BB]");
+if (!file) throw new Error("node tools/ranges.mjs library observations.json [--basic] [--ev] [--out=report.json] [--detail=BTN-BB]");
 const data = join(folder, "data");
 const catalog = JSON.parse(await readFile(join(data, "index.json")));
 const library = new Library(catalog);
@@ -31,7 +32,10 @@ const spots = comparisonSpots;
 const basic = args.includes("--basic");
 const details = args.find(s => s.startsWith("--detail="))?.slice(9);
 const out = args.find(s => s.startsWith("--out="))?.slice(6);
-assert(args.every(s => ["--basic", "--out=" + out, "--detail=" + details].includes(s)) && (!details || spots.includes(details)));
+assert(args.every(s => ["--basic", "--ev", "--out=" + out, "--detail=" + details].includes(s)) && (!details || spots.includes(details)));
+const audit = args.includes("--ev");
+const evaluate = (audit || out) && continuationReader(hands);
+const continuations = new Map();
 const pct = p => p == null ? "  —  " : (p * 100).toFixed(1).padStart(5);
 const sum = a => a.reduce((s, p) => s + p, 0);
 const rates = v => v.map(pct).join(" ");
@@ -55,8 +59,15 @@ for (const spot of spots) {
   revisions[group] = catalog.entries.find(e => e.stack === 100 && groupKey(e) === group).digest;
   const n = tree.nodes.find(v => v.id === id);
   assert(n && n.actor === (actor || opener) && n.level === (actor ? 2 : 1), "Invalid node " + id);
+  if (evaluate && !continuations.has(group)) {
+    const open = trees.get(opener)?.nodes[0].actions.find(a => a.move === "Open");
+    const { best } = evaluate(tree, open?.mix);
+    continuations.set(group, best);
+  }
+  const nextBest = continuations.get(group)?.get(id);
   assert(ref[spot] && Object.keys(ref[spot]).length === hands.length, "Missing reference " + spot);
   const observed = [0,0,0], model = [0,0,0], shared = [0,0,0];
+  const differences = nextBest && [0,0,0,0];
   const rows = hands.map((h,i) => {
     const q = ref[spot][h];
     assert(q?.length === 3 && q.every(p => Number.isFinite(p) && p >= 0 && p <= 1) &&
@@ -70,12 +81,24 @@ for (const spot of spots) {
       shared[k] += w * Math.min(q[k], v[k]);
       diff += w * Math.abs(v[k] - q[k]) / 2;
     }
-    const best = Math.max(...n.actions.map(a => a.ev[i]));
-    const gaps = v.map((_,k) => {
-      const options = n.actions.filter(a => bin[a.move] === k);
-      return options.length ? best - Math.max(...options.map(a => a.ev[i])) : null;
-    });
-    return { h, v, q, diff, gaps };
+    const gap = values => {
+      const top = Math.max(...values);
+      return v.map((_,k) => {
+        const options = values.filter((x,j) => bin[n.actions[j].move] === k);
+        return options.length ? top - Math.max(...options) : null;
+      });
+    };
+    const gaps = gap(n.actions.map(a => a.ev[i]));
+    const optimized = nextBest && gap(nextBest.map(a => a[i]));
+    if (optimized) {
+      // The excess reference mass over the solver equals TV for this hand.
+      // Keep missing actions separate from intentional passes.
+      for (const [k, g] of optimized.entries()) {
+        const bucket = g == null ? 3 : g <= .02 ? 0 : g <= .10 ? 1 : 2;
+        differences[bucket] += w * Math.max(0, q[k] - v[k]);
+      }
+    }
+    return { h, v, q, diff, gaps, optimized };
   });
   // Fold agreement is useful for TV, but can hide a very poor positive range.
   const dice = keys => {
@@ -85,6 +108,7 @@ for (const spot of spots) {
   const overlap = sum(shared);
   assert(Math.abs(1 - overlap - sum(rows.map(r => r.diff))) < .0001);
   const scores = [overlap, dice([1,2]), dice([1]), dice([2])];
+  if (differences) assert(Math.abs(sum(differences) + overlap - 1) < .0001);
   const reach = [0,0,0];
   for (const a of n.actions) reach[bin[a.move]] += a.frequency;
   console.log(spot.padEnd(9), "|", rates(observed), "|", rates(model), "|", rates(scores), "|", id);
@@ -95,20 +119,27 @@ for (const spot of spots) {
   });
   if (details === spot) {
     console.log("  reached F/C/R", rates(reach), "overlap pairs / suited / offsuit", rates(byClass));
-    console.log("  hand    | observed F / C / R | solver F / C / R  | delta combos | EV below best F/C/R (bb)");
-    for (const { h, v, q, diff, gaps } of rows.sort((a,b) => b.diff - a.diff).slice(0,10))
+    console.log("  hand    | observed F / C / R | solver F / C / R  | delta combos | EV below best F/C/R (bb)" +
+      (audit ? " | after optimizing later preflop decisions" : ""));
+    const format = gaps => gaps.map(x => x == null ? "—" : x.toFixed(3)).join(" ");
+    for (const { h, v, q, diff, gaps, optimized } of rows.sort((a,b) => b.diff - a.diff).slice(0,10))
       console.log("  " + h.padEnd(7), "|", rates(q), "|", rates(v), "|", (diff * 1326).toFixed(1).padStart(6),
-        "       |", gaps.map(x => x == null ? "—" : x.toFixed(3)).join(" "));
+        "       |", format(gaps), audit ? "| " + format(optimized) : "");
   }
   const open = actor ? n.facing : n.actions.find(a => a.move === "Open").to;
   const threeBet = actor ? n.actions.find(a => a.move === "ThreeBet")?.to : undefined;
-  report.push({ spot, id, open, threeBet, observed, model, reach, scores, byClass });
+  report.push({ spot, id, open, threeBet, observed, model, reach, scores, byClass, differences });
 }
 assert(report.length && (!details || report.some(row => row.spot === details)), "No matching data");
 for (const [label, rows] of [["RFI", report.filter(r => !r.spot.includes("-"))],
     ["response", report.filter(r => r.spot.includes("-"))], ["all", report]]) {
   if (rows.length) console.log(label, rows.length, "mean overlap / non-fold Dice",
     rates([0,1].map(k => sum(rows.map(r => r.scores[k])) / rows.length)));
+}
+if (audit) {
+  console.log("\nExcess reference mix (% of 1,326 combos), grouped by EV gap after best preflop continuation");
+  console.log("spot      |  TV   <=.02 .02-.10 >.10  absent (bb)");
+  for (const row of report) console.log(row.spot.padEnd(9), "|", pct(1-row.scores[0]), rates(row.differences));
 }
 if (out) {
   assert.equal(report.length, spots.length, "Export only after all 17 decisions are present");
