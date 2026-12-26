@@ -1,39 +1,15 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
-import { basename, join } from "node:path";
-import { directId, groupKey, Library, responders } from "../viewer/strategy.js";
+import { join } from "node:path";
+import { Library, responders } from "../viewer/strategy.js";
 import { checkGrid, compareSamples } from "./raise-grid.mjs";
-import { checkFieldSizes } from "./size-config.mjs";
+import { checkFieldSizes, loadOpening } from "./size-config.mjs";
 
 const [library,out,...inputs] = process.argv.slice(2);
 if (!inputs.length) throw Error("node tools/raises.mjs <library> <output.json> <sizes-report.json> [...] [--fine=<sizes-report.json>]");
 const dir = join(library,"data");
 const lib = new Library(JSON.parse(await readFile(join(dir,"index.json"))));
 const reports = new Map();
-
-async function loadSource(context) {
-  const { stack, opener, source, digest, open } = context;
-  assert.equal(source,directId(lib,opener));
-  const entry = lib.data.entries.find(e => e.stack === stack && groupKey(e) === source);
-  assert(entry && entry.digest === digest && basename(entry.file) === entry.file, "Opening range differs");
-  const raw = await readFile(join(dir,entry.file));
-  assert.equal(createHash("sha256").update(raw).digest("hex"),digest);
-  const tree = JSON.parse(raw);
-  const nodes = new Map(tree.nodes.map(n => [n.id,n]));
-  assert.equal(nodes.get(source).actions.find(a => a.move === "Open").to, open);
-  const standard = {};
-  // Follow the real tree. A cold 4-bet by a later blind is not the
-  // opener's ordinary 4-bet, even when both are the same size.
-  for (const d of responders(opener)) {
-    const first = nodes.get(directId(lib,opener,d));
-    const three = first.actions.find(a => a.move === "ThreeBet");
-    let n = nodes.get(three.next);
-    while (n.actor !== opener) n = nodes.get(n.actions.find(a => a.move === "Fold").next);
-    standard[d] = {three:three.to, four:n.actions.find(a => a.move === "FourBet").to};
-  }
-  return { opener,source,digest,open,standard,models:[] };
-}
 
 for (const path of inputs) {
   const fine = path.startsWith("--fine=");
@@ -44,7 +20,7 @@ for (const path of inputs) {
   assert.equal(rake,lib.data.rake);
   assert.equal(cap,lib.data.cap);
   if (c.field) checkFieldSizes(lib.data,c);
-  if (!reports.has(opener)) reports.set(opener,await loadSource(c));
+  if (!reports.has(opener)) reports.set(opener,await loadOpening(lib,dir,c));
   const report = reports.get(opener);
   assert.deepEqual([open,source,digest],[report.open,report.source,report.digest]);
   if (fine) assert(!c.field,"The higher resolution control is heads-up");

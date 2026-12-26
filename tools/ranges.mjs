@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { basename, join } from "node:path";
 import { comboCount, groupKey, comparisonSpots, directId, firstMix, firstAction as bin, Library } from "../viewer/strategy.js";
 import { continuationReader } from "./continuation.mjs";
-import { handGroups } from "./hand-groups.mjs";
+import { handGroups, rangeOverlap } from "./hand-groups.mjs";
 
 const [folder, file, ...args] = process.argv.slice(2);
 if (!file) throw new Error("node tools/ranges.mjs library observations.json [--basic] [--actions] [--groups] [--ev] [--out=report.json] [--detail=BTN-BB]");
@@ -103,22 +103,11 @@ for (const spot of spots) {
     continuations.set(group, best);
   }
   const nextBest = continuations.get(group)?.get(id);
-  assert(ref[spot] && Object.keys(ref[spot]).length === hands.length, "Missing reference " + spot);
-  const observed = [0,0,0], model = [0,0,0], shared = [0,0,0];
+  const {observed,model,scores,rows} = rangeOverlap(hands,ref[spot],i=>firstMix(n,i),spot);
   const differences = nextBest && [0,0,0,0];
-  const rows = hands.map((h,i) => {
-    const q = ref[spot][h];
-    assert(q?.length === 3 && q.every(p => Number.isFinite(p) && p >= 0 && p <= 1) &&
-      Math.abs(sum(q) - 1) < .0001, "Invalid reference " + spot + " " + h);
-    const v = firstMix(n, i);
+  rows.forEach((row,i) => {
+    const {h,v,q} = row;
     const w = comboCount(h) / 1326;
-    let diff = 0;
-    for (let k = 0; k < 3; ++k) {
-      observed[k] += w * q[k];
-      model[k] += w * v[k];
-      shared[k] += w * Math.min(q[k], v[k]);
-      diff += w * Math.abs(v[k] - q[k]) / 2;
-    }
     const gap = values => {
       const top = Math.max(...values);
       return v.map((_,k) => {
@@ -136,15 +125,9 @@ for (const spot of spots) {
         differences[bucket] += w * Math.max(0, q[k] - v[k]);
       }
     }
-    return { h, v, q, diff, gaps, optimized };
+    Object.assign(row,{gaps,optimized});
   });
-  // Fold agreement is useful for TV, but can hide a very poor positive range.
-  const dice = keys => {
-    const mass = sum(keys.map(k => observed[k] + model[k]));
-    return mass > 1e-8 ? 2 * sum(keys.map(k => shared[k])) / mass : null;
-  };
-  const overlap = sum(shared);
-  assert(Math.abs(1 - overlap - sum(rows.map(r => r.diff))) < .0001);
+  const [overlap] = scores;
   const byAction = model.map((p,k) => {
     const extra = actionTotals(rows, k, 1), missing = actionTotals(rows, k, -1);
     assert(Math.abs((extra.combos - missing.combos) / 1326 - (p - observed[k])) < 1e-8);
@@ -152,7 +135,6 @@ for (const spot of spots) {
   });
   for (const side of ["extra", "missing"])
     assert(Math.abs(sum(byAction.map(a => a[side].combos)) / 1326 + overlap - 1) < .0001);
-  const scores = [overlap, dice([1,2]), dice([1]), dice([2])];
   if (differences) assert(Math.abs(sum(differences) + overlap - 1) < .0001);
   const reach = [0,0,0];
   for (const a of n.actions) reach[bin[a.move]] += a.frequency;
