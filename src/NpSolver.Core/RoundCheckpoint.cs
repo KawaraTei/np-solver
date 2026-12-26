@@ -127,6 +127,7 @@ public sealed class RoundCheckpoint(string path, string identity, Action<string>
     private void Remove(string file)
     {
         try { File.Delete(file); }
+        catch (DirectoryNotFoundException) { /* A short solve may never create the checkpoint directory. */ }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             log?.Invoke($"Could not remove checkpoint {identity}: {ex.Message}");
