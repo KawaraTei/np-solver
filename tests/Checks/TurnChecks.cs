@@ -4,6 +4,47 @@ using static Check;
 
 internal static class TurnChecks
 {
+    public static void Flop(Equity eq, string high, string distribution)
+    {
+        using var a = new BinaryReader(File.OpenRead(high));
+        using var b = new BinaryReader(File.OpenRead(distribution));
+        var before = new Runouts.Indexed(a, eq);
+        var after = new Runouts.Indexed(b, eq);
+        var x = before.Layout;
+        var y = after.Layout;
+        That(x.Flop == FlopSignal.High && y.Flop == FlopSignal.Distribution &&
+            x.Flops == y.Flops && x.Turns == y.Turns && x.StrengthDraws == y.StrengthDraws &&
+            x.Signal == y.Signal && x.Seed == y.Seed && x.Samples == y.Samples &&
+            x.PublicFlops == y.PublicFlops && x.Name != y.Name, "Change only the public flop label");
+        var wins = new double[x.Cells / x.PublicFlops];
+        var losses = new double[wins.Length];
+        double worst = 0;
+        bool changed = false;
+        foreach (var (h, v) in new[] { ("AA", "KK"), ("99", "99"), ("A7o", "54o"), ("65s", "T9o") })
+        {
+            Array.Clear(wins);
+            Array.Clear(losses);
+            int i = Array.IndexOf(Names, h), j = Array.IndexOf(Names, v);
+            int k = Math.Min(i, j) * Classes + Math.Max(i, j);
+            var original = before.Points(k);
+            var regrouped = after.Points(k);
+            changed |= !original.SequenceEqual(regrouped);
+            foreach (var p in original)
+            {
+                wins[p.Index % wins.Length] += p.Win;
+                losses[p.Index % wins.Length] += p.Loss;
+            }
+            foreach (var p in regrouped)
+            {
+                wins[p.Index % wins.Length] -= p.Win;
+                losses[p.Index % wins.Length] -= p.Loss;
+            }
+            worst = Math.Max(worst, wins.Sum(Math.Abs) + losses.Sum(Math.Abs));
+        }
+        That(changed && worst < 1e-6, "Changing only the public partition must preserve private payoffs");
+        Console.WriteLine($"Flop distribution marginal L1 at most {worst:E3}.");
+    }
+
     public static void Signal(Equity eq, string before, string after)
     {
         static ulong Board(params int[] cards) => cards.Aggregate(0UL, (m, c) => m | 1UL << c);
@@ -273,7 +314,7 @@ internal static class TurnChecks
             int high = turns.PublicFlops == 4 ? 3 : 7;
             double expected = 1 - (48 - high) * (47 - high) * (46 - high) / (48d * 47 * 46);
             double observed = street.Mass[0].TakeLast(street.Width * street.Width).Sum();
-            Near(observed, expected, .016, "High flop frequency given blockers");
+            if (turns.Flop == FlopSignal.High) Near(observed, expected, .016, "High flop frequency given blockers");
             var opp = new double[street.Size];
             var mass = new double[street.Size];
             Array.Fill(opp, 1, opp.Length - street.Width, street.Width);

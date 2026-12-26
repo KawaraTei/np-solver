@@ -10,13 +10,14 @@ internal sealed record Chance(int Flops, int Samples, int Seed,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PublicFlops = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? StrengthDraws = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RiverSignal? RiverSignal = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RangeGrouping? RangeGrouping = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RangeGrouping? RangeGrouping = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FlopSignal? FlopSignal = null);
 internal sealed record Line(Seat Opener, Seat Caller,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool SolveOpen = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Stack = null);
 internal sealed record FieldSettings(int Stack, Seat[] Openers);
 internal sealed record Focus(int Stack, int Turns, int Postflop, int? PublicFlops = null, int? StrengthDraws = null,
-    RiverSignal? RiverSignal = null, RangeGrouping? RangeGrouping = null);
+    RiverSignal? RiverSignal = null, RangeGrouping? RangeGrouping = null, FlopSignal? FlopSignal = null);
 internal sealed record ActiveProfile(int Stack, Chance Chance, Accuracy Accuracy, MultiAccuracy? ThreeWayAccuracy);
 internal sealed record ThreeSettings(Line[] Lines, double Squeeze, int Samples, MultiAccuracy Accuracy,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FieldSettings? Field = null,
@@ -34,7 +35,7 @@ internal sealed record Settings(string Name, int[] Stacks, Seat[] Seats, double 
     {
         Chance = Chance with { Turns = f.Turns, PublicFlops = f.PublicFlops ?? Chance.PublicFlops,
             StrengthDraws = f.StrengthDraws ?? Chance.StrengthDraws, RiverSignal = f.RiverSignal ?? Chance.RiverSignal,
-            RangeGrouping = f.RangeGrouping ?? Chance.RangeGrouping },
+            RangeGrouping = f.RangeGrouping ?? Chance.RangeGrouping, FlopSignal = f.FlopSignal ?? Chance.FlopSignal },
         Accuracy = Accuracy with { Postflop = f.Postflop },
         ThreeWay = ThreeWay == null ? null : ThreeWay with { Accuracy = ThreeWay.Accuracy with { HeadsUp = f.Postflop } },
         Focus = null
@@ -97,6 +98,9 @@ internal sealed record Settings(string Name, int[] Stacks, Seat[] Seats, double 
             throw new ArgumentException("Choose a supported public river observation.");
         if (Chance.RangeGrouping is { } grouping && !Enum.IsDefined(grouping))
             throw new ArgumentException("Choose Table, River or All for rangeGrouping.");
+        if (Chance.FlopSignal is { } flop && (!Enum.IsDefined(flop) ||
+            flop == FlopSignal.Distribution && Chance.PublicFlops == null))
+            throw new ArgumentException("Choose High or Distribution for flopSignal. Distribution requires publicFlops.");
         if (Workers is < 1 or > 16 || Chance.Flops is < 4 or > 20 || Chance.Samples is < 1 or > 64)
             throw new ArgumentException("Use 1–16 workers, 4–20 flop groups, and 1–64 samples.");
         if (Focus is { } f)
@@ -179,9 +183,10 @@ internal static partial class Batch
         int groups = c.PublicFlops ?? 1;
         int draws = c.StrengthDraws ?? 1;
         var signal = c.RiverSignal ?? RiverSignal.None;
-        string path = Path.Combine(cacheDir, Runouts.CacheName(c.Flops, c.Samples, c.Seed, turns, groups, draws, signal));
+        var flop = c.FlopSignal ?? FlopSignal.High;
+        string path = Path.Combine(cacheDir, Runouts.CacheName(c.Flops, c.Samples, c.Seed, turns, groups, draws, signal, flop));
         if (!File.Exists(path))
-            Runouts.Prepare(path, eq, c.Flops, c.Samples, c.Seed, cfg.Workers, log, cancel, turns, groups, draws, signal);
+            Runouts.Prepare(path, eq, c.Flops, c.Samples, c.Seed, cfg.Workers, log, cancel, turns, groups, draws, signal, flop);
         return path;
     }
 
@@ -204,7 +209,8 @@ internal static partial class Batch
         var table = Runouts.Load(path, eq, c.RangeGrouping ?? RangeGrouping.Table);
         if (table.Flops != c.Flops || table.Samples != c.Samples || table.Seed != c.Seed ||
             table.Turns != (c.Turns ?? 1) || table.PublicFlops != (c.PublicFlops ?? 1) ||
-            table.StrengthDraws != (c.StrengthDraws ?? 1) || table.Signal != (c.RiverSignal ?? RiverSignal.None))
+            table.StrengthDraws != (c.StrengthDraws ?? 1) || table.Signal != (c.RiverSignal ?? RiverSignal.None) ||
+            table.Flop != (c.FlopSignal ?? FlopSignal.High))
             throw new InvalidDataException("Cache does not match config: " + path);
         return table;
     }

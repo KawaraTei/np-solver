@@ -1,6 +1,11 @@
 using NpSolver;
 
 var equity = new Equity();
+if (args is ["--flop-signal", var high, var distribution])
+{
+    TurnChecks.Flop(equity, high, distribution);
+    return;
+}
 if (args is ["--river-signal", var before, var after])
 {
     TurnChecks.Signal(equity, before, after);
