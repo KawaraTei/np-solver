@@ -76,7 +76,7 @@ internal static class Strength
         < 1584 => 4, < 1782 => 5, < 1921 => 6, _ => 7
     };
 
-    private static void Rank(Board board, ulong[] sorted, int[] strength)
+    internal static void Rank(Board board, ulong[] sorted, int[] strength)
     {
         int count = 0;
         for (int i = 0; i < All.Length; ++i)

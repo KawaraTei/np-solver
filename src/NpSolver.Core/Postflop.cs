@@ -1,24 +1,22 @@
 namespace NpSolver;
 
-using static Runouts;
-
-// Two decision streets. Turn and river are dealt together. Both players can check,
-// bet, raise once, fold or call. Joint chance weights are applied only at terminals.
+// Each street permits a bet and one raise. Joint chance weights apply only
+// at terminals. A turn observation, when enabled, refines the flop bucket.
 internal sealed class Postflop
 {
     private sealed record Edge(Node? Child = null, int Folded = -1, double Matched = 0);
 
-    private sealed class Node(int actor, bool river, int n, Edge[] edges)
+    private sealed class Node(int actor, int street, int n, int next, Edge[] edges)
     {
         public readonly int Actor = actor;
-        public readonly bool River = river;
+        public readonly int Street = street;
         public readonly Edge[] Edges = edges;
         public readonly Strategy Policy = new(edges.Length, n);
         public readonly double[] Scaled = new double[n], Temp = new double[n], Scratch = new double[n];
         // Buffers for the public chance transition, shared by sibling actions only.
-        public readonly double[] LongHero = river ? [] : new double[n * Rivers];
-        public readonly double[] LongOpp = river ? [] : new double[n * Rivers];
-        public readonly double[] LongValue = river ? [] : new double[n * Rivers];
+        public readonly double[] LongHero = new double[next];
+        public readonly double[] LongOpp = new double[next];
+        public readonly double[] LongValue = new double[next];
     }
 
     private readonly Joint chance;
@@ -36,23 +34,26 @@ internal sealed class Postflop
         this.pot = pot;
         this.stack = stack;
         ones = Enumerable.Repeat(1d, chance.Flops).ToArray();
-        root = Build(false, 0, 0, 0, 0);
+        root = Build(0, 0, 0, 0, 0);
     }
 
-    private Node Build(bool river, int actor, double paid, double facing, int raises)
+    private Node Build(int street, int actor, double paid, double facing, int raises)
     {
+        bool river = street == chance.Streets.Length - 1;
         List<Edge> edges = [];
         if (paid != facing) edges.Add(new(null, actor, paid));
-        if (paid == facing && actor == 0) edges.Add(new(Build(river, 1, paid, facing, 0)));
+        if (paid == facing && actor == 0) edges.Add(new(Build(street, 1, paid, facing, 0)));
         else if (river || facing == stack) edges.Add(new(null, -1, facing));
-        else edges.Add(new(Build(true, 0, facing, facing, 0)));
+        else edges.Add(new(Build(street + 1, 0, facing, facing, 0)));
         if (facing < stack && raises < 2)
         {
-            double more = paid == facing ? (river ? .8 : .5) * (pot + 2 * facing) : 2 * (facing - paid);
+            double fraction = river ? .8 : street == 0 ? .5 : .75;
+            double more = paid == facing ? fraction * (pot + 2 * facing) : 2 * (facing - paid);
             double to = Math.Min(stack, facing + more);
-            edges.Add(new(Build(river, 1 - actor, facing, to, raises + 1)));
+            edges.Add(new(Build(street, 1 - actor, facing, to, raises + 1)));
         }
-        var node = new Node(actor, river, river ? chance.States : chance.Flops, edges.ToArray());
+        var node = new Node(actor, street, chance.Streets[street].Size,
+            river ? 0 : chance.Streets[street + 1].Size, edges.ToArray());
         nodes.Add(node);
         return node;
     }
@@ -94,7 +95,8 @@ internal sealed class Postflop
 
     private static void Expand(double[] src, double[] dest)
     {
-        for (int i = 0; i < src.Length; ++i) Array.Fill(dest, src[i], i * Rivers, Rivers);
+        int width = dest.Length / src.Length;
+        for (int i = 0; i < src.Length; ++i) Array.Fill(dest, src[i], i * width, width);
     }
 
     private void Visit(Node n, int hero, double[] own, double[] opp, double[] output, bool best)
@@ -112,7 +114,7 @@ internal sealed class Postflop
             var y = acting ? opp : n.Scaled;
             if (edge.Child == null)
             {
-                var round = n.River ? chance.River : chance.Flop;
+                var round = chance.Streets[n.Street];
                 double matched = edge.Matched;
                 double total = pot + 2 * matched;
                 double won = total - rules.Fee(total);
@@ -128,14 +130,15 @@ internal sealed class Postflop
                     for (int i = 0; i < output.Length; i++) v[i] *= net;
                 }
             }
-            else if (edge.Child.River == n.River) Visit(edge.Child, hero, x, y, v, best);
+            else if (edge.Child.Street == n.Street) Visit(edge.Child, hero, x, y, v, best);
             else
             {
                 Expand(x, n.LongHero);
                 Expand(y, n.LongOpp);
                 Visit(edge.Child, hero, n.LongHero, n.LongOpp, n.LongValue, best);
                 Array.Clear(v);
-                for (int i = 0; i < n.LongValue.Length; i++) v[i / Rivers] += n.LongValue[i];
+                int width = n.LongValue.Length / v.Length;
+                for (int i = 0; i < n.LongValue.Length; i++) v[i / width] += n.LongValue[i];
             }
             if (!acting)
                 for (int i = 0; i < output.Length; i++) output[i] += v[i];
@@ -158,7 +161,7 @@ internal sealed class Postflop
             var y = n.Actor == 0 ? ip : n.Scaled;
             if (edge.Child != null)
             {
-                if (edge.Child.River == n.River) Export(edge.Child, x, y, output);
+                if (edge.Child.Street == n.Street) Export(edge.Child, x, y, output);
                 else
                 {
                     Expand(x, n.LongHero);
@@ -171,10 +174,11 @@ internal sealed class Postflop
             double won = total - rules.Fee(total);
             double aNet = (edge.Folded == 1 ? won : 0) - edge.Matched;
             double bNet = (edge.Folded == 0 ? won : 0) - edge.Matched;
+            int stride = chance.States / x.Length;
             for (int i = 0; i < chance.States; ++i)
             for (int j = 0; j < chance.States; ++j)
             {
-                double pxy = n.River ? x[i] * y[j] : x[i / Rivers] * y[j / Rivers];
+                double pxy = x[i / stride] * y[j / stride];
                 int k = i * chance.States + j;
                 output.Visits[k] += pxy;
                 output.Oop[k] += pxy * aNet;

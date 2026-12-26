@@ -9,10 +9,10 @@ Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
 
 try
 {
-    if (args is ["prepare", var path, var buckets, var samples, var seed, var workers])
+    if (args is ["prepare", var path, var buckets, var samples, var seed, var workers, .. var tail] && tail.Length <= 1)
     {
         var table = Runouts.Build(new Equity(), int.Parse(buckets), int.Parse(samples), int.Parse(seed),
-            int.Parse(workers), Log, stop.Token);
+            int.Parse(workers), Log, stop.Token, tail.Length == 0 ? 1 : int.Parse(tail[0]));
         table.Save(path);
         Log($"Saved {new FileInfo(path).Length / 1048576.0:F1} MiB");
     }
@@ -30,7 +30,7 @@ try
     {
         Console.Error.WriteLine("NpSolver solve <config.json> <output folder> <cache folder>");
         Console.Error.WriteLine("NpSolver audit <config.json> <cache folder> <stack> <decision ID> <hand> ...");
-        Console.Error.WriteLine("NpSolver prepare <cache file> <flop groups> <samples> <seed> <workers>");
+        Console.Error.WriteLine("NpSolver prepare <cache file> <flop groups> <samples> <seed> <workers> [turn groups per flop]");
         Console.Error.WriteLine("NpSolver prepare3 <cache file> <samples per triple> <seed> <workers>");
         return 2;
     }

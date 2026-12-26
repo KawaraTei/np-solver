@@ -22,7 +22,7 @@ public static class BoardOrbits
         }
     }
 
-    private static int FlopRow(int a, int b, int c)
+    internal static int FlopRow(int a, int b, int c)
     {
         if (b > a) (a, b) = (b, a);
         if (c > a) (a, c) = (c, a);
@@ -43,9 +43,7 @@ public static class BoardOrbits
         return result;
     }
 
-    // Collapse equivalent (flop, private holding) states under every suit permutation,
-    // including permutations that leave all three flop cards unchanged.
-    internal static (int[] Keys, int Count) FlopKeys()
+    internal static int[][] SuitPermutations()
     {
         List<int[]> maps = [];
         for (int a = 0; a < 4; a++)
@@ -57,6 +55,14 @@ public static class BoardOrbits
             if (order.Distinct().Count() != 4) continue;
             maps.Add(Enumerable.Range(0, 52).Select(x => order[x / 13] * 13 + x % 13).ToArray());
         }
+        return maps.ToArray();
+    }
+
+    // Collapse equivalent (flop, private holding) states under every suit permutation,
+    // including permutations that leave all three flop cards unchanged.
+    internal static (int[] Keys, int Count) FlopKeys()
+    {
+        var maps = SuitPermutations();
         int[] keys = new int[22100 * Cards.Pairs];
         int next = 1;
         for (int a = 2; a < 52; a++)

@@ -4,17 +4,18 @@ using static Cards;
 using static Runouts;
 
 // Condition the postflop chance model on *both* preflop ranges at a call.
-// Preflop hands are forgotten after the call. The flop observation is retained on the river.
+// Preflop hands are forgotten after the call. Street observations are retained.
 internal sealed class Joint
 {
     public sealed class Street(int n)
     {
+        public readonly int Size = n;
         public readonly double[][] Mass = [new double[n * n], new double[n * n]];
         public readonly double[][] Win = [new double[n * n], new double[n * n]];
     }
 
-    public readonly Street Flop;
-    public readonly Street River;
+    public readonly Street[] Streets;
+    public Street River => Streets[^1];
     public readonly int Flops;
     public readonly int States;
 
@@ -22,8 +23,8 @@ internal sealed class Joint
     {
         Flops = runouts.Flops;
         States = runouts.States;
-        Flop = new(Flops);
-        River = new(States);
+        Streets = runouts.Turns == 1 ? [new(Flops), new(States)] :
+            [new(Flops), new(Flops * runouts.Turns), new(States)];
         var mass = River.Mass[0];
         var win = River.Win[0];
         double total = 0;
@@ -55,11 +56,16 @@ internal sealed class Joint
             win[i] /= total;
             River.Mass[1][j] = mass[i];
             River.Win[1][j] = mass[i] - win[i];
-            int f = x / Rivers * Flops + y / Rivers, g = y / Rivers * Flops + x / Rivers;
-            Flop.Mass[0][f] += mass[i];
-            Flop.Win[0][f] += win[i];
-            Flop.Mass[1][g] += mass[i];
-            Flop.Win[1][g] += mass[i] - win[i];
+            for (int s = 0; s < Streets.Length - 1; ++s)
+            {
+                var street = Streets[s];
+                int stride = States / street.Size;
+                int f = x / stride * street.Size + y / stride, g = y / stride * street.Size + x / stride;
+                street.Mass[0][f] += mass[i];
+                street.Win[0][f] += win[i];
+                street.Mass[1][g] += mass[i];
+                street.Win[1][g] += mass[i] - win[i];
+            }
         }
     }
 }

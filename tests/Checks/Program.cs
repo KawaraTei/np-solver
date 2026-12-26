@@ -1,6 +1,11 @@
 using NpSolver;
 
 var equity = new Equity();
+if (args is ["--turn", var basicCache, var turnCache])
+{
+    TurnChecks.Run(equity, basicCache, turnCache);
+    return;
+}
 if (args is ["--squeeze", var triFile, var input, var iterations, .. var options])
 {
     ThreeChecks.SqueezeProfile(equity, triFile, input, int.Parse(iterations), options);

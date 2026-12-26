@@ -10,34 +10,40 @@ public sealed class Runouts
 {
     public const int Rivers = 8;
     private const string Format = "NP-RUNOUT-1";
-    public static string CacheName(int flops, int samples, int seed) => $"{Format}-{flops}-{samples}-{seed}.bin";
+    private const string TurnFormat = "NP-TURN-1";
+    public static string CacheName(int flops, int samples, int seed, int turns = 1) => turns == 1
+        ? $"{Format}-{flops}-{samples}-{seed}.bin" : $"{TurnFormat}-{flops}-{turns}-{samples}-{seed}.bin";
     public int Flops { get; }
-    public int States => Flops * Rivers;
+    public int Turns { get; }
+    public int States => Flops * Turns * Rivers;
     public int Samples { get; }
     public int Seed { get; }
     internal readonly record struct Point(int Index, float Win, float Loss);
     internal readonly Point[][] Distributions = new Point[Classes * Classes][];
 
-    private Runouts(int flops, int samples, int seed)
+    private Runouts(int flops, int samples, int seed, int turns)
     {
-        if (flops is < 4 or > 24 || samples is < 1 or > 64) throw new ArgumentException("Invalid runout settings.");
+        if (flops is < 4 or > 24 || samples is < 1 or > 64 || turns is < 1 or > 8 || flops * turns > 64)
+            throw new ArgumentException("Invalid runout settings.");
         Flops = flops;
         Samples = samples;
         Seed = seed;
+        Turns = turns;
     }
 
     public static Runouts Build(Equity eq, int flops, int samples, int seed, int threads, Action<string> log,
-        CancellationToken cancel = default)
+        CancellationToken cancel = default, int turns = 1)
     {
         if (threads is < 1 or > 32) throw new ArgumentOutOfRangeException(nameof(threads));
-        var result = new Runouts(flops, samples, seed);
+        var result = new Runouts(flops, samples, seed, turns);
         var data = Strength.Build(flops, threads, log, cancel);
-        log($"Sampling {samples} opponent(s) per holding, board orbit and flop subset");
         var options = new ParallelOptions { MaxDegreeOfParallelism = threads, CancellationToken = cancel };
+        var buckets = turns == 1 ? null : TurnBuckets.Build(data, flops, turns, options, log);
+        log($"Sampling {samples} opponent(s) per holding, board orbit and flop subset");
         int finished = 0;
         Parallel.For(0, Classes, options, h =>
         {
-            result.SampleRow(h, data, eq, cancel);
+            result.SampleRow(h, data, buckets, eq, cancel);
             int n = Interlocked.Increment(ref finished);
             if (n % 25 == 0) log($"Runout rows {n}/{Classes}");
         });
@@ -47,7 +53,7 @@ public sealed class Runouts
 
     // Each worker owns a full row. Rejecting incompatible deals instead of retrying
     // preserves the correct conditional frequency because all deals have equal mass.
-    private void SampleRow(int h, Strength.Table data, Equity eq, CancellationToken cancel)
+    private void SampleRow(int h, Strength.Table data, TurnBuckets? turns, Equity eq, CancellationToken cancel)
     {
         var hands = Enumerable.Range(0, Pairs).Where(i => All[i].Id == h).ToArray();
         var rng = new Random(unchecked(Seed + h * 7919));
@@ -62,24 +68,42 @@ public sealed class Runouts
                 int x = board.Scores[i];
                 if (x == 0) continue;
                 ulong mask = All[i].Mask;
-                foreach (int flop in board.Flops)
+                for (int f = 0; f < board.Flops.Length; ++f)
                 {
-                    int bx = data.FlopClass[flop + i] * Rivers + (x & 7);
+                    int flop = board.Flops[f], fx = data.FlopClass[flop + i];
+                    int bx = fx * Rivers + (x & 7);
+                    int turn0 = 0, turn1 = 0, second = bx;
+                    if (turns != null)
+                    {
+                        turn0 = turns.Row(boardNumber - 1, f, 0);
+                        turn1 = turns.Row(boardNumber - 1, f, 1);
+                        if ((Samples & 1) != 0 && rng.Next(2) != 0) (turn0, turn1) = (turn1, turn0);
+                        bx = (fx * Turns + turns.State(turn0, i, fx)) * Rivers + (x & 7);
+                        second = (fx * Turns + turns.State(turn1, i, fx)) * Rivers + (x & 7);
+                    }
                     for (int m = 0; m < Samples; ++m)
                     {
                         int j = rng.Next(Pairs);
                         int y = board.Scores[j], v = All[j].Id;
                         if (v < h || y == 0 || (All[j].Mask & mask) != 0) continue;
-                        int by = data.FlopClass[flop + j] * Rivers + (y & 7);
+                        int fy = data.FlopClass[flop + j];
+                        int ix = bx;
+                        if (turns != null)
+                        {
+                            bool other = (m & 1) != 0;
+                            if (other) ix = second;
+                            fy = fy * Turns + turns.State(other ? turn1 : turn0, j, fy);
+                        }
+                        int by = fy * Rivers + (y & 7);
                         int w = board.Weight;
                         int win = (x >> 3).CompareTo(y >> 3) + 1;
                         int a = w * win, b = w * (2 - win);
-                        ref var item = ref counts[(v - h) * size + bx * States + by];
+                        ref var item = ref counts[(v - h) * size + ix * States + by];
                         item.Win += a;
                         item.Loss += b;
                         if (v == h)
                         {
-                            ref var reverse = ref counts[by * States + bx];
+                            ref var reverse = ref counts[by * States + ix];
                             reverse.Win += b;
                             reverse.Loss += a;
                         }
@@ -123,7 +147,8 @@ public sealed class Runouts
         {
             using (var writer = new BinaryWriter(File.Create(tmp)))
             {
-                writer.Write(Format);
+                writer.Write(Turns == 1 ? Format : TurnFormat);
+                if (Turns != 1) writer.Write(Turns);
                 writer.Write(Flops);
                 writer.Write(Samples);
                 writer.Write(Seed);
@@ -142,8 +167,11 @@ public sealed class Runouts
     public static Runouts Load(string path, Equity eq)
     {
         using var reader = new BinaryReader(File.OpenRead(path));
-        if (reader.ReadString() != Format) throw new InvalidDataException("Incompatible runout cache.");
-        var result = new Runouts(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32());
+        int turns = reader.ReadString() switch {
+            Format => 1, TurnFormat => reader.ReadInt32(),
+            _ => throw new InvalidDataException("Incompatible runout cache.")
+        };
+        var result = new Runouts(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(), turns);
         for (int h = 0; h < Classes; ++h)
         for (int v = h; v < Classes; ++v)
         {
