@@ -26,11 +26,17 @@ internal static partial class Batch
             chance.Turns ?? 1, chance.PublicFlops ?? 1, chance.StrengthDraws ?? 1, chance.RiverSignal ?? RiverSignal.None);
         string file = normal;
         string? holdout = null;
+        var grouping = RangeGrouping.Table;
         var hands = new List<int>();
         foreach (var arg in args)
         {
             if (arg.StartsWith("--table=", StringComparison.Ordinal)) file = arg[8..];
             else if (arg.StartsWith("--replay=", StringComparison.Ordinal)) holdout = arg[9..];
+            else if (arg is "--range-river" or "--range-all")
+            {
+                if (grouping != RangeGrouping.Table) throw new ArgumentException("Choose one grouping.");
+                grouping = arg == "--range-river" ? RangeGrouping.River : RangeGrouping.All;
+            }
             else if (arg.StartsWith("--steps=", StringComparison.Ordinal)) steps = int.Parse(arg[8..]);
             else if (Array.IndexOf(Names, arg) is int h and >= 0) hands.Add(h);
             else throw new ArgumentException("Unknown hand " + arg);
@@ -94,6 +100,7 @@ internal static partial class Batch
         if (audit.CacheName != file || audit.HoldoutName != holdout)
             throw new InvalidDataException("Table name and header disagree.");
         if (holdout != null) log($"Replay without adapting strategies on {holdout}");
+        if (grouping != RangeGrouping.Table) log($"Range-based classification: {grouping} (training deals only).");
         var reached = audit.OpponentMass(opening);
         var called = audit.OpponentMass(continued);
 
@@ -101,7 +108,7 @@ internal static partial class Batch
         {
             double pot = bb.Pot + to - bb.Paid + to - open.To;
             var report = audit.Evaluate(rules, pot, stack - to, bbRange, other,
-                Seat.BB.IsIpTo(tree.Opener), steps, cancel);
+                Seat.BB.IsIpTo(tree.Opener), steps, cancel, grouping);
             var p = report.Pooled;
             log($"{name} pot={pot} pooled EV={p.Played - (to - bb.Paid):F5} " +
                 $"BB response gain={p.Best - p.Played:F5} extra with hand={report.WeightedBest - p.Best:F5} " +

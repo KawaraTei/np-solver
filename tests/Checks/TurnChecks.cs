@@ -61,6 +61,29 @@ internal static class TurnChecks
         That(mass.Take(y.States).Sum() == 0 && mass.Sum() > 0, "Never combine different public observations");
         var (_, gain) = new Postflop(next, new Rules(100, .05, 4), 5.5, 97.5).Solve(8);
         That(double.IsFinite(gain) && gain >= 0, "Public river traversal and payoff export");
+        var map = new RangeBuckets(y, eq, oop, ip, null, observed, default, RangeGrouping.All);
+        int h = Array.IndexOf(Names, "A7o"), v = Array.IndexOf(Names, "KK");
+        for (int group = 0; group < y.PublicFlops; ++group)
+        foreach (int seat in new[] { 0, 1 })
+        {
+            var ids = next.Streets.Select(s => map.PolicyIndices(s, seat, seat == 0 ? h : v, group)).ToArray();
+            // Check both river blocks and every turn/river refinement. Every
+            // private prefix must produce one earlier decision index.
+            for (int i = 0; i < next.River.Count; ++i)
+            {
+                int key = (group * next.River.Count + i) * y.States + i % y.States;
+                int dest = map.Remap(h, v, key, key);
+                That(key / (y.States * y.States) == dest / (y.States * y.States), "Keep the public block");
+                int rank = (seat == 0 ? dest / y.States : dest) % y.States;
+                for (int k = 0; k < ids.Length; ++k)
+                {
+                    var s = next.Streets[k];
+                    int size = y.States / s.Width;
+                    int offset = s == next.River ? i / y.States * y.States : 0;
+                    That(ids[k][offset + i % y.States / size] == offset + rank / size, "No future card in earlier action");
+                }
+            }
+        }
         Console.WriteLine($"{y.Signal} marginal L1 at most {worst:E3}. Joint, traversal and export OK.");
     }
 
@@ -71,7 +94,36 @@ internal static class TurnChecks
         oop[a] = 1;
         ip[b] = 1;
         var rules = new Rules(100, .05, 4);
-        var joint = new Joint(Runouts.Load(path, eq), eq, oop, ip);
+        var data = Runouts.Load(path, eq);
+        var joint = new Joint(data, eq, oop, ip);
+        var buckets = new RangeBuckets(data, eq, oop, ip, null, null, default, RangeGrouping.River);
+        var remapped = new Joint(data, eq, oop, ip, buckets: buckets);
+        static double SumRow(double[] matrix, int i, int width)
+        {
+            double sum = 0;
+            for (int k = i * width; k < (i + 1) * width; ++k) sum += matrix[k];
+            return sum;
+        }
+        for (int seat = 0; seat < 2; ++seat)
+        {
+            var mass = joint.River.Mass[seat];
+            var share = joint.River.Win[seat];
+            var next = new double[mass.Length / data.States];
+            for (int i = 0; i < next.Length; ++i)
+            {
+                double m = SumRow(mass, i, data.States);
+                if (m == 0) continue;
+                double win = SumRow(share, i, data.States);
+                int rank = Strength.River((int)Math.Round(1980 * win / m));
+                next[i / Runouts.Rivers * Runouts.Rivers + rank] += m;
+            }
+            for (int i = 0; i < next.Length; ++i)
+            {
+                double actual = SumRow(remapped.River.Mass[seat], i, data.States);
+                Near(actual, next[i], 1e-9, "Only the private river bucket may change");
+            }
+            Near(remapped.River.Win[seat].Sum(), share.Sum(), 1e-9, "Calibrating river ranks changed equity");
+        }
         var (values, gain) = new Postflop(joint, rules, 6, 97).Solve(9);
         double expected = 0;
         for (int i = 0; i < values.Ip.Length; ++i)

@@ -33,11 +33,14 @@ internal sealed class Joint
     public readonly int States;
     public double Deals { get; private set; }
     private readonly Runouts.Indexed? indexed;
+    private readonly RangeBuckets? buckets;
+    internal RangeBuckets? Buckets => buckets;
 
     public Joint(Runouts runouts, Equity eq, double[] oop, double[] ip, double[]? thirdFold = null,
-        Runouts.Indexed? indexed = null)
+        Runouts.Indexed? indexed = null, RangeBuckets? buckets = null)
     {
         this.indexed = indexed;
+        this.buckets = buckets;
         int groups = runouts.PublicFlops, width = runouts.States;
         Flops = runouts.Flops * groups;
         States = width * groups * runouts.RiverBlocks;
@@ -48,7 +51,8 @@ internal sealed class Joint
         Condition(runouts, eq, oop, ip, thirdFold);
     }
 
-    internal void Recondition(Runouts runouts, Equity eq, double[] oop, double[] ip, double[]? thirdFold)
+    internal void Recondition(Runouts runouts, Equity eq, double[] oop, double[] ip, double[]? thirdFold,
+        int refinedSeat = -1)
     {
         // The transpose and the reverse river matrices are fully assigned.
         // Clear just the accumulators before adding the next ranges.
@@ -60,10 +64,11 @@ internal sealed class Joint
             Array.Clear(street.Mass[1]);
             Array.Clear(street.Win[1]);
         }
-        Condition(runouts, eq, oop, ip, thirdFold);
+        Condition(runouts, eq, oop, ip, thirdFold, refinedSeat);
     }
 
-    private void Condition(Runouts runouts, Equity eq, double[] oop, double[] ip, double[]? thirdFold)
+    private void Condition(Runouts runouts, Equity eq, double[] oop, double[] ip, double[]? thirdFold,
+        int refinedSeat = -1)
     {
         int groups = runouts.PublicFlops, width = runouts.States;
         var mass = River.Mass[0];
@@ -83,6 +88,8 @@ internal sealed class Joint
             foreach (var p in row)
             {
                 int i = p.Index, j = runouts.Transpose[i];
+                if (buckets != null)
+                    (i, j) = (buckets.Remap(h, v, i, j, refinedSeat), buckets.Remap(v, h, j, i, refinedSeat));
                 double w = p.Win, l = p.Loss;
                 mass[i] += a * (w + l);
                 mass[j] += b * (w + l);

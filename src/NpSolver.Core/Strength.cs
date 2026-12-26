@@ -101,7 +101,7 @@ internal static class Strength
 
     // Eight river intervals, finer for high percentiles. Out of C(45,2)=990 opposing hands,
     // a win counts twice, a tie once. The high bits store ordinal rank, not the percentile.
-    private static int River(int score) => score switch
+    internal static int River(int score) => score switch
     {
         < 396 => 0, < 792 => 1, < 1089 => 2, < 1386 => 3,
         < 1584 => 4, < 1782 => 5, < 1921 => 6, _ => 7

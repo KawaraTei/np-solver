@@ -55,14 +55,20 @@ public sealed class HandRecall
     }
 
     public RecallReport Evaluate(Rules rules, double pot, double behind, double[] hero, double[] opponent,
-        bool inPosition, int steps, CancellationToken cancel = default)
+        bool inPosition, int steps, CancellationToken cancel = default, RangeGrouping grouping = RangeGrouping.Table)
     {
         rules.Check();
         if (!(pot > 0 && behind > 0) || steps < 1 ||
             new[] { hero, opponent }.Any(a => a.Length != Classes || a.Any(p => !(p >= 0 && p <= 1))))
             throw new ArgumentException("Invalid replay.");
+        var oop = inPosition ? opponent : hero;
+        var ip = inPosition ? hero : opponent;
+        // Choose the mapping on the original sample and original ranges once.
+        // Neither seat learns that the audit later fixes one player's hand.
+        var buckets = grouping == RangeGrouping.Table ? null :
+            new RangeBuckets(rows.Layout, eq, oop, ip, thirdFold, rows, cancel, grouping);
         Postflop Game(Runouts.Indexed source) => new(new Joint(source.Layout, eq,
-            inPosition ? opponent : hero, inPosition ? hero : opponent, thirdFold, source), rules, pot, behind);
+            oop, ip, thirdFold, source, buckets), rules, pot, behind);
         return Game(rows).Recall(rows.Layout, eq, hero, opponent, thirdFold, inPosition ? 1 : 0, steps, cancel,
             holdout == null ? null : Game(holdout));
     }
@@ -98,12 +104,12 @@ internal sealed partial class Postflop
 
     // Restore average play, then make both seats check this street and
     // later ones. Edge zero is check at every node with no outstanding bet.
-    private void CheckFrom(int street, double[][][] policies)
+    private void CheckFrom(int street, Postflop trained)
     {
         for (int k = 0; k < nodes.Count; ++k)
         {
             var n = nodes[k];
-            if (n.Street < street || n.Edges[0].Folded != -1) n.Policy.SetPlay(policies[k]);
+            if (n.Street < street || n.Edges[0].Folded != -1) n.Policy.SetPlay(trained.nodes[k].Policy.Play);
             else
                 for (int a = 0; a < n.Policy.Count; ++a) Array.Fill(n.Policy.Play[a], a == 0 ? 1d : 0d);
         }
@@ -117,7 +123,7 @@ internal sealed partial class Postflop
         double total = chance.Deals;
         var output = new double[ones.Length];
 
-        RecallValue Replay(double weight)
+        RecallValue Replay(double weight, int hand = -1)
         {
             double check = 0, played = 0, best = 0;
             double testPlayed = 0, testResponse = 0;
@@ -127,7 +133,22 @@ internal sealed partial class Postflop
             for (group = 0; group < policies.Length; ++group)
             {
                 cancel.ThrowIfCancellationRequested();
-                for (int i = 0; i < nodes.Count; ++i) nodes[i].Policy.SetPlay(policies[group][i]);
+                // Expand the hero's learned mix onto all original private
+                // observations. Replaying it must still give the same EV.
+                var mapping = hand >= 0 && chance.Buckets is { } map ?
+                    chance.Streets.Select(s => map.PolicyIndices(s, seat, hand, group)).ToArray() : null;
+                for (int i = 0; i < nodes.Count; ++i)
+                {
+                    var n = nodes[i];
+                    var learned = policies[group][i];
+                    if (mapping == null || n.Actor != seat) n.Policy.SetPlay(learned);
+                    else
+                    {
+                        var index = mapping[n.Street];
+                        for (int a = 0; a < learned.Length; ++a)
+                        for (int j = 0; j < index.Length; ++j) n.Policy.Play[a][j] = learned[a][index[j]];
+                    }
+                }
                 // t is zero after training. The two traversals never update
                 // regrets. Only the second maximizes over the hero's choices.
                 Visit(root, seat, ones, ones, output, false);
@@ -137,7 +158,7 @@ internal sealed partial class Postflop
                 if (evaluation is { } test)
                 {
                     test.group = group;
-                    for (int i = 0; i < nodes.Count; ++i) test.nodes[i].Policy.SetPlay(policies[group][i]);
+                    for (int i = 0; i < nodes.Count; ++i) test.nodes[i].Policy.SetPlay(nodes[i].Policy.Play);
                     test.Visit(test.root, seat, ones, ones, output, false);
                     double baseline = output.Sum();
                     testPlayed += baseline;
@@ -158,7 +179,7 @@ internal sealed partial class Postflop
                     previous = baseline;
                     for (int k = betting.Length - 1; k >= 0; --k)
                     {
-                        test.CheckFrom(k, policies[group]);
+                        test.CheckFrom(k, this);
                         test.Visit(test.root, seat, ones, ones, output, false);
                         double passiveAtEnd = output.Sum();
                         betting[k] += previous - passiveAtEnd;
@@ -190,9 +211,9 @@ internal sealed partial class Postflop
         for (int h = 0; h < Classes; ++h)
         {
             one[h] = 1;
-            chance.Recondition(data, eq, seat == 0 ? one : opponent, seat == 0 ? opponent : one, thirdFold);
-            evaluation?.chance.Recondition(data, eq, seat == 0 ? one : opponent, seat == 0 ? opponent : one, thirdFold);
-            hands[h] = Replay(hero[h] * chance.Deals / total);
+            chance.Recondition(data, eq, seat == 0 ? one : opponent, seat == 0 ? opponent : one, thirdFold, seat);
+            evaluation?.chance.Recondition(data, eq, seat == 0 ? one : opponent, seat == 0 ? opponent : one, thirdFold, seat);
+            hands[h] = Replay(hero[h] * chance.Deals / total, h);
             one[h] = 0;
         }
         // Conditioning on a starting hand without changing actions must

@@ -34,7 +34,7 @@ try
         Console.Error.WriteLine("NpSolver solve <config.json> <output folder> <cache folder> [stack or stack-tree] ...");
         Console.Error.WriteLine("NpSolver cache <config.json> <cache folder> <stack>");
         Console.Error.WriteLine("NpSolver audit <config.json> <cache folder> <stack> <decision ID> <hand> ...");
-        Console.Error.WriteLine("NpSolver recall <library> <cache folder> <stack> <BB decision> [--table=name.bin] [--replay=name.bin] [--steps=n] [hands...]");
+        Console.Error.WriteLine("NpSolver recall <library> <cache folder> <stack> <BB decision> [--table=name.bin] [--replay=name.bin] [--range-river|--range-all] [--steps=n] [hands...]");
         Console.Error.WriteLine("NpSolver prepare <cache file> <flop groups> <samples> <seed> <workers> [turn groups per flop]");
         Console.Error.WriteLine("NpSolver prepare3 <cache file> <samples per triple> <seed> <workers>");
         return 2;
