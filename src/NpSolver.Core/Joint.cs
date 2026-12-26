@@ -18,7 +18,7 @@ internal sealed class Joint
     public readonly int Flops;
     public readonly int States;
 
-    public Joint(Runouts runouts, Equity eq, double[] oop, double[] ip)
+    public Joint(Runouts runouts, Equity eq, double[] oop, double[] ip, double[]? thirdFold = null)
     {
         Flops = runouts.Flops;
         States = runouts.States;
@@ -31,8 +31,9 @@ internal sealed class Joint
         for (int v = h; v < Classes; ++v)
         {
             int k = h * Classes + v;
-            double a = oop[h] * ip[v] * eq.Deals[k];
-            double b = h == v ? 0 : oop[v] * ip[h] * eq.Deals[k];
+            double deals = eq.Deals[k] * (thirdFold?[k] ?? 1);
+            double a = oop[h] * ip[v] * deals;
+            double b = h == v ? 0 : oop[v] * ip[h] * deals;
             if (a + b == 0) continue;
             total += a + b;
             foreach (var p in runouts.Distributions[k])

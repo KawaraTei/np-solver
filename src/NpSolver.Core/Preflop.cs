@@ -25,7 +25,7 @@ public sealed record Sizing(double[] Opens, double ThreeIp, double ThreeSb, doub
     }
 }
 
-public enum Move { Fold, Call, Open, ThreeBet, FourBet, Jam, Limp, Check, Iso }
+public enum Move { Fold, Call, Open, ThreeBet, FourBet, Jam, Limp, Check, Iso, Squeeze }
 public sealed record Choice(Move Move, double To, string? Next);
 public sealed record Spot(string Id, Seat Actor, Seat? Defender, int Level, double Paid, double Facing,
     double Pot, Choice[] Choices, double[][] Mix, double[][] Ev, double[] Reach, double[] OwnReach);

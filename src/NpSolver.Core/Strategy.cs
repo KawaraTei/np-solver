@@ -65,6 +65,29 @@ internal sealed class Strategy
     {
         for (int a = 0; a < Count; a++) values[a].CopyTo(Play[a], 0);
     }
+
+    // DCFR (Brown & Sandholm): positive regret exponent 1.5, negative
+    // exponent 0, quadratic averaging. Used for the 3-player preflop game.
+    public void DiscountedUpdate(double[] reach, double[] expected, int step)
+    {
+        double t = step, power = t * Math.Sqrt(t);
+        double discount = power / (power + 1);
+        for (int i = 0; i < total.Length; ++i)
+        {
+            double scale = t * t * reach[i], positive = 0;
+            total[i] += scale;
+            for (int a = 0; a < Count; ++a)
+            {
+                sum[a][i] += scale * Play[a][i];
+                double r = regret[a][i] + (Value[a][i] - expected[i]);
+                regret[a][i] = r * (r > 0 ? discount : .5);
+                positive += Math.Max(0, regret[a][i]);
+            }
+            double inv = positive > 0 ? 1 / positive : 0;
+            for (int a = 0; a < Count; ++a)
+                Play[a][i] = positive > 0 ? Math.Max(0, regret[a][i]) * inv : 1.0 / Count;
+        }
+    }
 }
 
 internal static class Maths

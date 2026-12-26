@@ -1,6 +1,11 @@
 using NpSolver;
 
 var equity = new Equity();
+if (args is ["--squeeze", var triFile, var input, var iterations, .. var options])
+{
+    ThreeChecks.SqueezeProfile(equity, triFile, input, int.Parse(iterations), options);
+    return;
+}
 if (args is ["--reference3", var triples])
 {
     ThreeChecks.Run(equity, triples);

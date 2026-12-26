@@ -4,6 +4,84 @@ using static NpSolver.Cards;
 
 internal static class ThreeChecks
 {
+    public static void SqueezeProfile(Equity eq, string file, string input, int count, string[] options)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(input));
+        var root = doc.RootElement;
+        var open = root.GetProperty("nodes")[0].GetProperty("actions")[1].GetProperty("mix")
+            .EnumerateArray().Select(x => x.GetDouble()).ToArray();
+        var seat = Enum.Parse<Seat>(root.GetProperty("opener").GetString()!);
+        var chance = ThreeWayChance.Load(file, eq);
+        var projection = new Projection(eq, chance);
+        var sizing = new Sizing([2, 2, 2.3, 2.5, 3], 3.2, 4.2, 4.4, 2.25, 2.5);
+        var rules = new Rules(root.GetProperty("stack").GetInt32(), .05, 4);
+        var tree = new Squeeze(projection, rules, sizing, seat, Seat.BTN, open, 5);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        Result result;
+        if (options is [var runouts, var rounds, var warmup, var steps, var batch, var draws])
+        {
+            var data = Runouts.Load(runouts, eq);
+            var boards = new ThreeBoards(data.Flops, 5, Console.WriteLine);
+            var accuracy = new MultiAccuracy(int.Parse(rounds), int.Parse(warmup), count, 400, int.Parse(steps), int.Parse(batch), int.Parse(draws));
+            Console.WriteLine($"Ready at {clock.Elapsed.TotalSeconds:F1}s");
+            result = SqueezeEngine.Solve(tree, data, boards, accuracy, 5, (p, r) =>
+            {
+                var first = r.Spots[0];
+                var blind = r.Spots.First(n => n.Id == tree.Id + "-c");
+                Console.WriteLine($"{clock.Elapsed.TotalSeconds:F1}s round={p.Round} BTN call {Engine.Frequency(first,1):P2}, BTN 3B {Engine.Frequency(first,2):P2}, BB call {Engine.Frequency(blind,1):P2}, BB squeeze {Engine.Frequency(blind,2):P2}, gain {p.Gain:F6} delta {p.RangeDelta:P2}");
+            });
+        }
+        else
+        {
+            tree.Train(count);
+            result = tree.Finish();
+        }
+        Console.WriteLine($"{tree.Decisions} decisions, {count} iterations in {clock.Elapsed.TotalSeconds:F3}s, gain {result.Gain:F6}bb");
+        var nodes = result.Spots.ToDictionary(n => n.Id);
+        var btn = nodes[tree.Id];
+        var bb = nodes[tree.Id + "-c"];
+        var again = nodes[tree.Id + "-c-r"];
+        var back = nodes[tree.Id + "-c-r-f"];
+        var amount = sizing.Opens[(int)seat];
+        That(btn.Actor == Seat.BTN && bb.Actor == Seat.BB && again.Actor == seat && back.Actor == Seat.BTN, "Action order");
+        Near(bb.Pot, 2 * amount + 1.5, 1e-10, "Pot after cold call");
+        Near(again.Pot, 7 * amount + .5, 1e-10, "Pot after squeeze");
+        Near(back.Pot, again.Pot, 1e-10, "Opener's dead money");
+        // Recompute BTN's decision versus a squeeze jam both when the opener
+        // folds and when it calls. These sums do not use the vectorized solver.
+        var jam = nodes[tree.Id + "-c-j"];
+        foreach (int h in new[] { 0, 1, 28 })
+        for (int called = 0; called <= 1; ++called)
+        {
+            var decision = nodes[jam.Id + (called == 1 ? "-c" : "-f")];
+            double total = 0, win = 0;
+            for (int v = 0; v < Classes; v++)
+            for (int z = 0; z < Classes; z++)
+            {
+                int k = ThreeWayChance.At(h, v, z);
+                double w = chance.Deals[k] * open[z] * jam.Mix[called][z] * bb.Mix[^1][v];
+                total += w;
+                win += w * (called == 1 ? chance.Share[k] : chance.Pair[k]);
+            }
+            double pot = .5 + 2 * rules.Stack + (called == 1 ? rules.Stack : amount);
+            double value = win / total * (pot - rules.Fee(pot)) - (rules.Stack - amount);
+            Near(decision.Ev[1][h], value, 1e-8, "BTN call vs jam");
+        }
+        foreach (var n in result.Spots)
+        {
+            if (n.Id.Length <= tree.Id.Length + 6 && n.Id.StartsWith(tree.Id + "-c") || n == btn)
+                Console.WriteLine($"{n.Id,-18} {n.Actor} {n.Pot:F1}bb reach={Mean(n.Reach):P3} {string.Join(" ", n.Choices.Select((a,i) => $"{a.Move} {Engine.Frequency(n,i):P2}"))}");
+            for (int i = 0; i < n.Choices.Length; i++)
+            {
+                var a = n.Choices[i];
+                if (a.Next == null) continue;
+                var child = nodes[a.Next];
+                Near(Mean(child.Reach), Mean(n.Reach) * Engine.Frequency(n, i), 1e-9, "Child probability " + a.Next);
+            }
+        }
+        static double Mean(double[] reach) => Enumerable.Range(0, Classes).Sum(i => Combos(i) * reach[i]) / Pairs;
+    }
+
     public static void Run(Equity eq, string cache)
     {
         var table = ThreeWayChance.Load(cache, eq);
