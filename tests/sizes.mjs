@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { rankPairs, compareSamples } from "../tools/raise-grid.mjs";
+import { rankPairs, compareSamples, rankedSamples } from "../tools/raise-grid.mjs";
+import { fourBetAt } from "../viewer/sizes.js";
 
 // Same six cells, deliberately different score origins across samples.
 // One chooses 7.5, the other 11.5. The smallest worst gap is at 9.5.
@@ -20,4 +21,11 @@ assert.deepEqual(got,{three:9.5, four:19, defenderLoss:3, openerLoss:2,
 const reversed = compareSamples(b,a);
 assert.deepEqual([reversed.three,reversed.four,reversed.defenderLoss],[9.5,19,3]);
 assert.throws(() => compareSamples(a,{...b,fixed:b.fixed.slice(1)}),/Matched/);
+const single = {...a,baseline:3};
+const group = {...single,ranked:rankedSamples(a,b),second:{...b,baseline:3}};
+assert.deepEqual(fourBetAt(group,9.5),{three:9.5,four:19,maxLoss:2,
+  samples:[{best:19,loss:0,delta:3},{best:21,loss:2,delta:-2}]});
+assert.equal(fourBetAt(group,11.5).four,23);
+assert.equal(fourBetAt(single,11.5).samples[0].delta,null);
+assert.equal(fourBetAt(group,10),undefined);
 console.log("Sizing sensitivity checks passed.");

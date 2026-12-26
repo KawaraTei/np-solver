@@ -583,6 +583,9 @@ dialog:has(.size-panel) {scroll-padding-top:66px}
 .four-replies table {margin-top:12px}
 .four-replies td {padding-block:9px}
 .four-replies td:nth-child(4) {width:auto}
+.four-pick::after {content:"候補";display:block;font-size:.72rem;font-weight:600;color:var(--mint)}
+.size-panel .four-amounts {flex-wrap:wrap}
+.size-panel .four-amounts button {flex:1 0 16%;padding-inline:3px}
 @media(max-width:480px) {
   .size-panel table {font-size:.83rem}
   .size-panel th,.size-panel .secondary {font-size:.79rem}

@@ -580,9 +580,9 @@ function controls() {
 $("#guide").onclick = () => {
   const controls = {el,button,selected};
   const title = "サイズ早見表 · 100bb";
-  const panel = guidePanel(lib.data.sizeGuide,tree.opener,node.actor,controls,(row,trigger) => {
+  const panel = guidePanel(lib.data.sizeGuide,tree.opener,node.actor,controls,(row,trigger,startThree) => {
     const offset = dialog.scrollTop;
-    const details = sizePanel(row.opener,row.defender,lib.data.hands[hand],hand,controls);
+    const details = sizePanel(row.opener,row.defender,lib.data.hands[hand],hand,controls,startThree);
     showModal(row.opener + " · 100bb",details);
     const back = $("#guideBack");
     back.hidden = false;

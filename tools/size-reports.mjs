@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { seats, groupKey, responders } from "../viewer/strategy.js";
+import { fourBetAt } from "../viewer/sizes.js";
 import { checkGrid, rankedSamples } from "./raise-grid.mjs";
 
 // Read from the same validated model, grid and rankings as the detail card.
@@ -16,8 +17,10 @@ export function sizeGuide(files) {
     for (const defender of responders(opener)) {
       const g = groups[defender];
       const pair = p => [p.three,p.four];
+      const standard = pair(g.fixed[g.baseline]);
       rows.push({opener,defender,open:raises.open,kind,samples:g.second ? 2 : 1,
-        standard:pair(g.fixed[g.baseline]),pick:pair(g.ranked?.[0] ?? g.fixed[g.selected])});
+        standard,pick:pair(g.ranked?.[0] ?? g.fixed[g.selected]),
+        reply:fourBetAt(g,standard[0]).four});
     }
   }
   return rows.length ? rows : undefined;
