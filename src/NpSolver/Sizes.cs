@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json;
 using NpSolver;
@@ -139,7 +140,10 @@ internal static partial class Batch
         var boards = plan.Field ? new ThreeBoards(cfg.Chance.Flops, cfg.Workers, log, cancel) : null;
         int outer = Math.Min(cfg.Workers, todo.Count);
         var sync = new object();
-        Parallel.ForEach(todo, new ParallelOptions { MaxDegreeOfParallelism = outer, CancellationToken = cancel }, job =>
+        // A single multi-size menu can cost more than ten fixed pairs.
+        // Claim just one case at a time so idle workers can take the next.
+        var queue = Partitioner.Create(todo, EnumerablePartitionerOptions.NoBuffering);
+        Parallel.ForEach(queue, new ParallelOptions { MaxDegreeOfParallelism = outer, CancellationToken = cancel }, job =>
         {
             var timer = Stopwatch.StartNew();
             var trial = job.Value;
