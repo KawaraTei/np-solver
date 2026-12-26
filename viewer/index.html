@@ -26,6 +26,10 @@
     <div class="wrap topbar">
       <div class="brand"><img src="./mark.svg" alt="">NP Solver</div>
       <span id="game"></span>
+      <div id="families" role="group" aria-label="計算の種類" class="segments small" hidden>
+        <button id="basic">基本・SBリンプ</button>
+        <button id="multi">コールドコール・スクイーズ</button>
+      </div>
       <div class="tools">
         <button id="model" aria-label="計算条件と簡略化の内容"><span>簡略モデル</span><svg><use href="#i-info"/></svg></button>
         <button id="saved" aria-label="お気に入り一覧"><svg><use href="#i-star"/></svg><span>お気に入り</span></button>
@@ -62,6 +66,7 @@
           </div>
         </div>
         <div id="history"></div>
+        <div id="branches" hidden></div>
         <div id="grid" role="group" aria-label="ハンド別戦略"></div>
         <div id="scale" hidden></div>
         <div id="totals" aria-label="レンジ全体の頻度"></div>

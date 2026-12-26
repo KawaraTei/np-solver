@@ -1,6 +1,7 @@
 import {
   Library, readJson, seats, steps, moves, pct, ev, bb, label, color, sortActions, active, comboCount,
   expected, responders, gradient, stage, previous, title, describe, jamName, actionLine, rare, actionOrder,
+  groupKey, cutoff, reaches,
 } from "./strategy.js";
 
 const $ = q => document.querySelector(q);
@@ -69,6 +70,7 @@ function syncUrl(replace = true) {
 }
 async function go(stack, id, options = {}) {
   const token = ++request;
+  $("#toast").hidden = true;
   const opener = id.split("-")[0];
   main.setAttribute("aria-busy", "true");
   try {
@@ -84,8 +86,8 @@ async function go(stack, id, options = {}) {
     }
     tree = loaded;
     node = target || tree.nodes[0];
-    if (node.defender) opponent = node.defender;
-    if (!responders(opener).includes(opponent)) opponent = "BB";
+    if (!tree.caller && node.defender) opponent = node.defender;
+    if (!responders(tree.opener).includes(opponent)) opponent = "BB";
     const idx = lib.data.hands.indexOf(options.name);
     hand = idx >= 0 ? idx : hand ?? 9;
     if (options.restore) {
@@ -178,18 +180,82 @@ function raiseControls(opening) {
     return selected(b, stage(node.id) === i);
   }));
 }
+function threeControls() {
+  const lines = lib.data.threeWay.lines;
+  const keep = node.id.slice(tree.key.length);
+  const pick = line => go(tree.stack, groupKey(line) + keep);
+  $("#seats").replaceChildren(...seats.filter(s => lines.some(l => l.opener === s)).map(s => {
+    const choices = lines.filter(l => l.opener === s && lib.has(tree.stack, groupKey(l)));
+    const b = button(s, () => pick(choices.find(l => l.caller === tree.caller) || choices[0]));
+    b.disabled = !choices.length;
+    return selected(b, s === tree.opener);
+  }));
+  const callers = lines.filter(l => l.opener === tree.opener);
+  $("#responders").hidden = callers.length < 2;
+  $("#responders .field-title").textContent = "コール位置";
+  $("#players").setAttribute("aria-label", "コール位置");
+  $("#players").replaceChildren(...callers.map(line => {
+    const b = button(line.caller, () => pick(line));
+    b.disabled = !lib.has(tree.stack, groupKey(line));
+    return selected(b, line.caller === tree.caller);
+  }));
+  const jumps = [
+    ["", tree.caller + " 初手", tree.caller + " 初手"],
+    ["-c", "BB vs コール", "BB vs Call"],
+    ["-c-r", "vs スクイーズ", "vs SQ"],
+    ["-c-j", "vs オールイン", "vs All-in"],
+  ];
+  $("#steps").replaceChildren(...jumps.map(([suffix, label, short]) => {
+    const id = tree.key + suffix;
+    const b = button(null, () => go(tree.stack, id));
+    b.append(el("span", "wide", label), el("span", "narrow", short));
+    b.disabled = !tree.nodes.some(n => n.id === id);
+    return selected(b, node.id === id || (suffix.length > 2 && node.id.startsWith(id + "-")));
+  }));
+  const parent = previous(tree, node.id).at(-1)?.node;
+  const next = $("#branches");
+  next.replaceChildren();
+  if (parent) next.append(button("‹ 戻る", () => go(tree.stack, parent.id), "previous"));
+  const options = node.actions.filter(a => a.next);
+  if (options.length) next.append(el("span", "", "次の局面"));
+  for (const a of options) {
+    const key = { Fold: "Fold", Call: "Call", Squeeze: "SQ", Jam: "All-in", ThreeBet: "3bet", FourBet: "4bet" };
+    const child = tree.nodes.find(n => n.id === a.next);
+    const b = button(key[a.move] + "後", () => go(tree.stack, a.next));
+    b.title = node.actor + " " + label(a) + " → " + title(child);
+    b.setAttribute("aria-label", b.title);
+    next.append(b);
+  }
+}
+
 function controls() {
   const opening = tree.opener;
   $("#stack span").textContent = bb(tree.stack);
-  $("#seats").replaceChildren(...seats.slice(0, 5).map(s => {
-    const b = button(s, () => navigateSeat(s, responders(s).includes(opponent) ? opponent : "BB"));
-    b.disabled = !lib.has(tree.stack, s);
-    return selected(b, s === opening);
-  }));
+  const available = lib.data.entries.filter(e => e.caller && e.stack === tree.stack);
+  $("#families").hidden = !lib.data.entries.some(e => e.caller);
+  selected($("#basic"), !tree.caller).onclick = () => {
+    if (tree.caller) go(tree.stack, opening);
+  };
+  const multi = selected($("#multi"), !!tree.caller);
+  multi.disabled = !available.length;
+  multi.onclick = () => {
+    if (tree.caller) return;
+    const line = available.find(e => e.opener === opening) || available[0];
+    go(tree.stack, groupKey(line) + "-c");
+  };
   const sb = tree.nodes[0].actions.some(a => a.move === "Limp");
   $("#responders").classList.toggle("subline", sb);
-  if (sb) sbControls();
-  else raiseControls(opening);
+  $("#branches").hidden = !tree.caller;
+  if (tree.caller) threeControls();
+  else {
+    $("#seats").replaceChildren(...seats.slice(0, 5).map(s => {
+      const b = button(s, () => navigateSeat(s, responders(s).includes(opponent) ? opponent : "BB"));
+      b.disabled = !lib.has(tree.stack, s);
+      return selected(b, s === opening);
+    }));
+    if (sb) sbControls();
+    else raiseControls(opening);
+  }
   $("#heading").textContent = title(node);
   const story = $("#history");
   story.replaceChildren();
@@ -198,15 +264,16 @@ function controls() {
     for (const text of actionLine(tree, node)) trail.append(el("span", "", text));
     story.append(trail);
   }
+  if (tree.caller) story.append(el("span", "arrival", "到達率 " + reaches(node)));
   story.append(el("span", "small-pot", "ポット " + bb(node.pot)));
   $("#message").hidden = !rare(node);
-  $("#message").textContent = "到達率0.01%未満のため、頻度とEVは参考値です";
+  $("#message").textContent = "到達率" + cutoff(node) + "のため、頻度とEVは参考値です";
 }
 
 $("#stack").onclick = async () => {
   const grid = el("div", "depth-picker");
   const note = el("p", "secondary", "局面を確認しています…");
-  const seat = tree.opener, id = node.id;
+  const seat = tree.key, id = node.id;
   showModal("実効スタック", grid, note);
   let groups;
   try { groups = await lib.overview(seat); }
@@ -229,9 +296,14 @@ function situation() {
   const openerIndex = seats.indexOf(tree.opener);
   seats.forEach((seat, i) => statuses.set(seat, i < openerIndex ? "フォールド" :
     seat === "SB" ? "0.5bb" : seat === "BB" ? "1bb" : ""));
+  if (tree.caller) {
+    for (const seat of seats)
+      if (![tree.opener, tree.caller, "BB"].includes(seat)) statuses.set(seat, "フォールド");
+    statuses.set(tree.opener, bb(tree.nodes[0].facing));
+  }
   for (const { node: n, action: a } of path)
     statuses.set(n.actor, a.move === "Fold" ? "フォールド" : bb(a.to));
-  if (node.level > 2) {
+  if (!tree.caller && node.level > 2) {
     for (const s of seats)
       if (s !== tree.opener && s !== node.defender) statuses.set(s, "フォールド");
   }
@@ -350,7 +422,7 @@ function detail() {
   $("#hand").textContent = name;
   $("#oneDepth").textContent = name;
   $("#combos").textContent = comboCount(name) + "コンボ";
-  const acted = previous(tree, node.id).some(e => e.node.actor === node.actor);
+  const acted = (tree.caller && node.actor === tree.opener) || previous(tree, node.id).some(e => e.node.actor === node.actor);
   if (acted) $("#combos").append(el("span", "compact-own", "残存率 " + pct(node.own[hand])));
   $("#cards").replaceChildren(...[0, 1].map(i => {
     const red = i === 1 && !name.endsWith("s");
@@ -400,7 +472,7 @@ function detail() {
     }
   }
   detail.replaceChildren(table);
-  if (rare(node)) detail.append(el("p", "hint", "※ 到達率0.01%未満の参考値"));
+  if (rare(node)) detail.append(el("p", "hint", "※ 到達率" + cutoff(node) + "の参考値"));
   if (!inRange) detail.append(el("p", "hint", "このハンドは前の判断でほぼレンジから外れます。"));
   else detail.append(el("div", "baseline", node.paid === node.facing ?
     "投入済みの1bbを除く、ここからのEV" : "フォールドを0bbとしたEV"));
@@ -470,13 +542,33 @@ $("#model").onclick = () => {
     +(m.rake * 100).toFixed(2) + "%、上限は" + bb(m.cap) + "です。");
   section("ベットサイズ", "オープンは" + s.opens.map((size, i) => seats[i] + " " + bb(size)).join("、") + "。3ベットはIPで" +
     s.threeIp + "倍、SBで" + s.threeSb + "倍、OOPのBBで" + s.threeBb + "倍。4ベットはIPで" + s.fourIp + "倍、OOPで" + s.fourOop + "倍です。レイズ額には投入済みのチップを含みます。");
+  if (tree.caller) {
+    const cfg = m.threeWay, t = cfg.accuracy;
+    const trio = tree.opener + "・" + tree.caller + "・BB";
+    section("コールドコールとスクイーズ", "基本モデルの" + tree.opener + "のオープンレンジを固定し、" +
+      trio + "の3人で計算しています。他の席はフォールド固定です。" + tree.caller +
+      "がコールした後のBBのレイズ（SQ）は、オープンの" + cfg.squeeze + "倍です。");
+    section("配札と勝率", "3人の6枚は重複しないように配り、途中で降りた人の手札も考慮します。配れる手札の組み合わせごとに" +
+      cfg.samples.toLocaleString("ja") + "回ボードを抽選し、同着時はポットを等分します。");
+    section("コール後の近似", "フロップとリバーでポットの50%、80%をベットできます。2人なら各ラウンドで1回までレイズできます。3人でフロップを見た場合、ベットに対してはコールかフォールドです。ターン単独の判断は省略します。");
+    section("頻度とEV", "全体はこの局面に来たレンジでの頻度、残存率はその手札で自分がここまでの行動を取る確率です。残存率0.5%未満をレンジ外とします。EVはここで降りたときとの差です。コールの金額は追加分です。");
+    section("到達率と精度", tree.opener + "の初手からこの局面に進む確率は" + reaches(node) +
+      "です。到達率" + cutoff(node) + "の頻度・EVは参考値です。コール後の価値を固定すると、各席が単独で戦略を変えて得られる改善幅の合計は、オープン1回あたり" +
+      p.gain.toFixed(5) + "bbです。抽選誤差や省略した分岐の影響は含みません。");
+    section("反復", p.round + "回の更新で、プリフロップは各" + t.warmup + "回、最後は" +
+      t.preflop.toLocaleString("ja") + "回反復しました。最後の更新で" + tree.caller +
+      "の初手の配分は平均" + (100 * p.rangeDelta).toFixed(2) + "ポイント変化しました。");
+    showModal("計算条件", details);
+    return;
+  }
   if (s.sbIsolation) section("SBのリンプ", "SBは追加0.5bbでリンプできます。BBはチェック、合計" +
     bb(s.sbIsolation) + "のアイソレイズ、オールインを選べます。チェックできる局面のEVは、投入済みのブラインドを除いた今後の収支です。");
-  section("計算した範囲", "オープンにコールできるのはBBだけです。1人が参加した後の判断は、オープンした人とその相手に限ります。スクイーズとコールド4ベットは含みません。手札の重複はオープンした人と各相手の間だけで考慮します。");
+  section("基本モデルの範囲", "オープンにコールできるのはBBだけです。1人が参加した後の判断は、オープンした人とその相手に限ります。手札の重複はオープンした人と各相手の間だけで考慮します。" +
+    (m.threeWay ? "3人の分岐は「コールドコール・スクイーズ」で別に計算しています。" : ""));
   section("コール後の近似", "オールインの勝率は全ボードから集計。通常のコール後は、フロップで手札を" + m.chance.flops +
     "組、リバーで8段階に分け、対戦の組合せをサンプリングします。ベットはフロップでポットの50%、リバーで80%。各ラウンドのレイズは1回までで、ターン単独の判断は省いています。");
   section("頻度とEVの読み方", "「全体」はこの局面に来たレンジでの頻度です。残存率は、その手札で自分がここまでのアクションを選ぶ確率です。0.5%未満のハンドは暗く表示します。フォールドできる局面では、ここで降りたときとの差をEVで示します。コール額は追加で支払う額です。アクション名を押すと、その頻度だけを表示できます。");
-  const reach = rare(node) ? "0.01%未満" : (100 * node.probability).toFixed(2) + "%";
+  const reach = reaches(node);
   section("反復と到達率", "初手からこの局面に進む確率は" + reach + "です。レンジを" + p.round + "回更新し、各回でプリフロップを" +
     a.preflop.toLocaleString("ja") + "回、コール後を" + a.postflop.toLocaleString("ja") + "回反復しました。直近の更新で" +
     tree.opener + "のオープン頻度はハンド別に平均" + (100 * p.rangeDelta).toFixed(2) + "ポイント変わりました。");
@@ -504,7 +596,7 @@ async function detailsFor(seat) {
 async function loadChart() {
   if (!chartVisible) return;
   const ticket = ++chartGeneration;
-  const seat = tree.opener;
+  const seat = tree.key;
   selected($("#allDepths"), !chartHand);
   selected($("#oneDepth"), chartHand);
   currentSeat = null;
@@ -526,7 +618,7 @@ function chooseDepth(d) {
   go(d, node.id, { keepFilter: true, toTop: true });
 }
 function drawChart() {
-  if (!chartVisible || currentSeat !== tree.opener) return;
+  if (!chartVisible || currentSeat !== tree.key) return;
   const chart = $("#chart");
   chart.replaceChildren();
   let caution = false, missing = false, absent = false, out = false;
@@ -550,7 +642,7 @@ function drawChart() {
     if (n && rare(n)) {
       caution = true;
       b.classList.add("rare");
-      b.title += "（到達率0.01%未満）";
+      b.title += "（到達率" + cutoff(n) + "）";
     }
     b.setAttribute("aria-label", b.title);
     b.append(bar, el("small", "", d));
@@ -559,7 +651,7 @@ function drawChart() {
   const info = $("#compare");
   const ref = el("div");
   ref.append(el("span", "", "単位 bb"));
-  if (caution) ref.append(el("span", "caution", "※ 到達率0.01%未満"));
+  if (caution) ref.append(el("span", "caution", "※ 到達率" + cutoff(node)));
   const hatched = [out && "レンジ外", missing && "該当なし", absent && "未収録"].filter(Boolean);
   if (hatched.length) ref.append(el("span", "", "斜線は" + hatched.join("・")));
   info.replaceChildren(ref, button("数値を比較", () => compare(chartHand ? "hand" : "all"), "text-button"));
@@ -575,7 +667,7 @@ async function compare(mode) {
   showModal("スタック比較", caption, controls, panel);
   panel.textContent = "読み込み中…";
   let group;
-  try { group = await (mode === "all" ? lib.overview(tree.opener) : detailsFor(tree.opener)); }
+  try { group = await (mode === "all" ? lib.overview(tree.key) : detailsFor(tree.key)); }
   catch { panel.textContent = "読み込みに失敗しました。項目を選び直してください。"; return; }
   if (!panel.isConnected) return;
   panel.replaceChildren();
@@ -585,14 +677,14 @@ async function compare(mode) {
   const header = el("div", "compare-row compare-label");
   header.append(el("span", "", "bb"));
   for (const m of actions) {
-    const label = el("span", "", m === "Jam" ? "All-in" : moves[m].name);
+    const label = el("span", "", m === "Jam" ? "All-in" : m === "Squeeze" ? "SQ" : moves[m].name);
     const values = new Set(series.map(({ n }) => n?.actions.find(a => a.move === m)?.to).filter(v => v != null));
     if (values.size === 1 && !["Jam", "Fold", "Call", "Check", "Limp"].includes(m)) label.append(el("small", "", bb([...values][0])));
     header.append(label);
   }
   panel.append(header);
   const notes = el("div", "compare-notes");
-  if (series.some(({ n }) => n && rare(n))) notes.append(el("span", "caution", "※ 到達率0.01%未満の参考値"));
+  if (series.some(({ n }) => n && rare(n))) notes.append(el("span", "caution", "※ 到達率" + cutoff(node) + "の参考値"));
   if (mode === "ev") notes.append(el("span", "", actions.includes("Check") ?
     "投入済みの1bbを除くEV（bb）" : "EVの単位はbb。フォールドは0bb。"));
   if (actions.includes("Jam")) notes.append(el("span", "", "All-inは各行のスタック全額"));

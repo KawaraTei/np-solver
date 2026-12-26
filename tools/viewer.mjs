@@ -12,14 +12,16 @@ const assets = ["index.html", "mark.svg", "app.js", "strategy.js", "theme.css"];
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml" };
 const [cmd, folder = "library", arg] = process.argv.slice(2);
 const data = resolve(folder, "data");
-const namePattern = /^\d+-(UTG|HJ|CO|BTN|SB)-[a-f0-9]{16}\.json$/;
-const summaryPattern = /^data\/(UTG|HJ|CO|BTN|SB)-summary\.json$/;
+const group = "(?:UTG|HJ|CO|BTN|SB)(?:\\.(?:HJ|CO|BTN|SB)\\.BB)?";
+const namePattern = new RegExp("^\\d+-" + group + "-[a-f0-9]{16}\\.json$");
+const summaryPattern = new RegExp("^data/(" + group + ")-summary\\.json$");
+const key = e => e.caller ? [e.opener, e.caller, "BB"].join(".") : e.opener;
 
 // The overview is derived from the same checked files as the detail views. Reading
 // the depth chart or validating a jump needs only one small file per opening seat.
 async function summary(catalog, seat) {
   const rows = [];
-  for (const entry of catalog.entries.filter(e => e.opener === seat)) {
+  for (const entry of catalog.entries.filter(e => key(e) === seat)) {
     assert(namePattern.test(entry.file));
     const tree = JSON.parse(await readFile(join(data, entry.file)));
     const nodes = tree.nodes.map(({ id, probability, actions }) => ({
@@ -38,7 +40,9 @@ async function inspect(writeTo) {
   const liveFiles = new Set(catalog.entries.map(e => e.file));
   assert.equal(liveFiles.size, catalog.entries.length);
   assert(liveFiles.size > 0);
-  const seats = new Set(catalog.entries.map(e => e.opener));
+  const seats = new Set(catalog.entries.map(key));
+  const groups = new Map(catalog.entries.map(e => [e.stack + "/" + key(e), e]));
+  assert.equal(groups.size, liveFiles.size);
   const allowance = new Set([...liveFiles, "index.json", ...[...seats].map(s => s + "-summary.json")]);
   if (writeTo) {
     await mkdir(join(writeTo, "data"), { recursive: true });
@@ -53,14 +57,23 @@ async function inspect(writeTo) {
     const buf = await readFile(join(data, e.file));
     assert.equal(createHash("sha256").update(buf).digest("hex"), e.digest, e.file);
     const tree = JSON.parse(buf);
+    assert.equal(e.file, e.stack + "-" + key(e) + "-" + tree.id + ".json");
     assert.equal(tree.stack, e.stack);
     assert.equal(tree.opener, e.opener);
     assert.equal(tree.nodes.length, e.decisions);
     const ids = new Set(tree.nodes.map(n => n.id));
     assert.equal(ids.size, e.decisions);
-    assert(ids.has(e.opener));
+    assert.equal(tree.nodes[0].id, key(e));
+    if (e.caller) {
+      assert(groups.has(e.stack + "/" + e.opener), "Missing opening range");
+      assert.equal(tree.nodes[0].actor, e.caller);
+      const blind = tree.nodes.find(n => n.id === key(e) + "-c");
+      assert.equal(blind.actor, "BB");
+      assert(Math.abs(blind.pot - (2 * blind.facing + (e.caller === "SB" ? 1 : 1.5))) < 1e-5);
+    }
     const last = tree.history.at(-1);
-    assert.equal(last.round, e.opener === "SB" && catalog.limpRounds || catalog.accuracy.rounds);
+    assert.equal(last.round, e.caller ? catalog.threeWay.accuracy.rounds :
+      e.opener === "SB" && catalog.limpRounds || catalog.accuracy.rounds);
     assert(last.gain >= -1e-8 && last.maxPostGainFraction >= -1e-8);
     maxGain = Math.max(maxGain, last.gain);
     maxDelta = Math.max(maxDelta, last.rangeDelta);
@@ -73,6 +86,11 @@ async function inspect(writeTo) {
       assert(Math.abs(n.actions.reduce((s, a) => s + a.frequency, 0) - 1) < 1e-6, msg);
       for (const a of n.actions) {
         assert(!a.next || ids.has(a.next), msg);
+        if (e.caller && a.next) {
+          const child = tree.nodes.find(n => n.id === a.next);
+          assert(Math.abs(child.probability - n.probability * a.frequency) < 1e-7, msg + " reach");
+          assert(Math.abs(child.pot - n.pot - (a.to - n.paid)) < 1e-5, msg + " pot");
+        }
         assert(a.to <= e.stack && a.mix.length === 169 && a.ev.length === 169, msg);
         assert(a.ev.every(Number.isFinite) && a.mix.every(x => x >= 0 && x <= 1), msg);
         if (a.move === "Fold") assert(a.ev.every(x => x === 0), msg);

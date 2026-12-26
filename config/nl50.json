@@ -16,5 +16,23 @@
   "chance": { "flops": 16, "samples": 8, "seed": 1931 },
   "accuracy": { "preflop": 2600, "postflop": 1000, "rounds": 12, "blend": 0.6 },
   "limpRounds": 36,
+  "threeWay": {
+    "lines": [
+      { "opener": "CO", "caller": "BTN" },
+      { "opener": "HJ", "caller": "BTN" },
+      { "opener": "UTG", "caller": "BTN" }
+    ],
+    "squeeze": 5,
+    "samples": 4096,
+    "accuracy": {
+      "rounds": 12,
+      "warmup": 450,
+      "preflop": 1500,
+      "headsUp": 400,
+      "sampleSteps": 320,
+      "batch": 768,
+      "draws": 2048
+    }
+  },
   "workers": 6
 }

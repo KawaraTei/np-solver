@@ -6,8 +6,10 @@ using System.Text.Json.Serialization;
 using NpSolver;
 
 internal sealed record Chance(int Flops, int Samples, int Seed);
+internal sealed record Line(Seat Opener, Seat Caller);
+internal sealed record ThreeSettings(Line[] Lines, double Squeeze, int Samples, MultiAccuracy Accuracy);
 internal sealed record Settings(string Name, int[] Stacks, Seat[] Seats, double Rake, double Cap,
-    Sizing Sizing, Chance Chance, Accuracy Accuracy, int Workers, int? LimpRounds = null)
+    Sizing Sizing, Chance Chance, Accuracy Accuracy, int Workers, int? LimpRounds = null, ThreeSettings? ThreeWay = null)
 {
     public Accuracy For(Seat seat) => seat == Seat.SB && Sizing.SbIsolation != null && LimpRounds.HasValue
         ? Accuracy with { Rounds = LimpRounds.Value } : Accuracy;
@@ -30,14 +32,22 @@ internal sealed record Settings(string Name, int[] Stacks, Seat[] Seats, double 
         if (LimpRounds.HasValue && Sizing.SbIsolation == null)
             throw new ArgumentException("limpRounds requires a BB isolation amount.");
         For(Seat.SB).Check();
+        if (ThreeWay is { } tri)
+        {
+            if (tri.Lines.Length == 0 || tri.Lines.Distinct().Count() != tri.Lines.Length ||
+                tri.Lines.Any(l => !Seats.Contains(l.Opener) || l.Opener >= l.Caller || l.Caller >= Seat.BB) ||
+                !(tri.Squeeze is >= 2 and <= 12) || tri.Samples is < 32 or > 131072)
+                throw new ArgumentException("Check the three-handed lines, squeeze multiplier and sample count.");
+            tri.Accuracy.Check();
+        }
         if (Workers is < 1 or > 16 || Chance.Flops is < 4 or > 20 || Chance.Samples is < 1 or > 64)
             throw new ArgumentException("Use 1–16 workers, 4–20 flop groups, and 1–64 samples.");
     }
 }
 
-internal sealed record Entry(int Stack, Seat Opener, string File, int Decisions, string Digest);
+internal sealed record Entry(int Stack, Seat Opener, string File, int Decisions, string Digest, Seat? Caller = null);
 internal sealed record IndexFile(string Version, string Name, double Rake, double Cap, Sizing Sizing,
-    Chance Chance, Accuracy Accuracy, string[] Hands, Entry[] Entries, int? LimpRounds = null);
+    Chance Chance, Accuracy Accuracy, string[] Hands, Entry[] Entries, int? LimpRounds = null, ThreeSettings? ThreeWay = null);
 internal sealed record ChoiceData(Move Move, double To, string? Next, double Frequency, double[] Mix, double[] Ev);
 internal sealed record NodeData(string Id, Seat Actor, Seat? Defender, int Level, double Paid, double Facing,
     double Pot, double Probability, double[] Own, ChoiceData[] Actions);
@@ -62,6 +72,11 @@ internal sealed record Solution(string Id, int Stack, Seat Opener, Progress[] Hi
 
 internal static class Batch
 {
+    private sealed record Job(int Stack, Seat Seat, string Key, Seat? Caller = null)
+    {
+        public string Label => Caller == null ? Seat.ToString() : $"{Seat}.{Caller}.BB";
+        public string File => $"{Stack}-{Label}-{Key}.json";
+    }
     // Increment if solver semantics or schema change. Seat, stack and all numerical
     // inputs are part of the cache key, while job order and worker count are not.
     public const string Version = "pf-1";
@@ -107,35 +122,45 @@ internal static class Batch
         }, Json))[..16];
         var keys = cfg.Seats.ToDictionary(s => s, Key);
         var entries = new ConcurrentDictionary<string, Entry>();
-        string[] order = (from stack in cfg.Stacks from seat in cfg.Seats select $"{stack}-{seat}-{keys[seat]}.json").ToArray();
+        var jobs = (from stack in cfg.Stacks from seat in cfg.Seats select new Job(stack, seat, keys[seat])).ToList();
+        if (cfg.ThreeWay is { } multi)
+        {
+            foreach (int stack in cfg.Stacks)
+            foreach (var line in multi.Lines)
+            {
+                string key = Hash(JsonSerializer.SerializeToUtf8Bytes(new {
+                    Algorithm = "sq-1", BaseKey = keys[line.Opener], multi.Squeeze, multi.Samples, multi.Accuracy
+                }, Json))[..16];
+                jobs.Add(new(stack, line.Opener, key, line.Caller));
+            }
+        }
         var previous = new Dictionary<string, Entry>();
         if (File.Exists(indexPath))
         {
             var catalog = JsonSerializer.Deserialize<IndexFile>(File.ReadAllBytes(indexPath), Json);
             if (catalog != null) previous = catalog.Entries.ToDictionary(e => e.File);
         }
-        List<(int Stack, Seat Seat, string File)> pending = [];
-        int pos = 0;
-        foreach (int stack in cfg.Stacks)
-        foreach (var seat in cfg.Seats)
+        var pending = new List<Job>();
+        foreach (var job in jobs)
         {
-            string file = order[pos++], path = Path.Combine(data, file);
+            string file = job.File, path = Path.Combine(data, file);
             if (previous.TryGetValue(file, out var old) && File.Exists(path) &&
-                old.Stack == stack && old.Opener == seat && old.Digest == Hash(File.ReadAllBytes(path)))
+                old.Stack == job.Stack && old.Opener == job.Seat && old.Caller == job.Caller &&
+                old.Digest == Hash(File.ReadAllBytes(path)))
                 entries[file] = old;
-            else pending.Add((stack, seat, file));
+            else pending.Add(job);
         }
 
         object sync = new();
         void SaveIndex()
         {
-            var available = order.Where(entries.ContainsKey).Select(name => entries[name]).ToArray();
+            var available = jobs.Select(j => j.File).Where(entries.ContainsKey).Select(name => entries[name]).ToArray();
             var catalog = new IndexFile(Version, cfg.Name, cfg.Rake, cfg.Cap, cfg.Sizing, cfg.Chance, cfg.Accuracy,
-                Cards.Names, available, cfg.LimpRounds);
+                Cards.Names, available, cfg.LimpRounds, cfg.ThreeWay);
             Write(indexPath, JsonSerializer.SerializeToUtf8Bytes(catalog, Json));
         }
 
-        log($"{entries.Count}/{order.Length} verified from disk, {pending.Count} to solve");
+        log($"{entries.Count}/{jobs.Count} verified from disk, {pending.Count} to solve");
         if (pending.Count == 0) { SaveIndex(); return; }
         var eq = new Equity();
         var c = cfg.Chance;
@@ -153,32 +178,87 @@ internal static class Batch
             runouts = Runouts.Build(eq, c.Flops, c.Samples, c.Seed, cfg.Workers, log, cancel);
             runouts.Save(pathCache);
         }
-        int concurrency = Math.Min(cfg.Workers, pending.Count);
-        var options = new ParallelOptions { MaxDegreeOfParallelism = concurrency, CancellationToken = cancel };
-        int inside = Math.Max(1, cfg.Workers / concurrency);
-        log($"Solving {concurrency} trees in parallel, {inside} worker(s) per tree");
-        Parallel.ForEach(pending, options, job =>
+        Projection? projection = null;
+        ThreeBoards? boards = null;
+        Run(pending.Where(j => j.Caller == null).ToArray());
+        var additional = pending.Where(j => j.Caller != null).ToArray();
+        if (additional.Length == 0) return;
+        var tri = cfg.ThreeWay!;
+        string triFile = Path.Combine(cacheDir, ThreeWayChance.CacheName(tri.Samples, c.Seed));
+        ThreeWayChance chance;
+        if (File.Exists(triFile))
+        {
+            log($"Loading {Path.GetFileName(triFile)}");
+            chance = ThreeWayChance.Load(triFile, eq);
+            if (chance.Samples != tri.Samples || chance.Seed != c.Seed)
+                throw new InvalidDataException("Three-hand cache does not match configuration.");
+        }
+        else
+        {
+            chance = ThreeWayChance.Build(eq, tri.Samples, c.Seed, cfg.Workers, log, cancel);
+            chance.Save(triFile);
+        }
+        projection = new Projection(eq, chance);
+        boards = new ThreeBoards(c.Flops, cfg.Workers, log, cancel);
+        Run(additional);
+
+        void Run(Job[] group)
+        {
+            if (group.Length == 0) return;
+            var queue = new ConcurrentQueue<Job>(group);
+            int concurrency = Math.Min(cfg.Workers, group.Length);
+            int inside = Math.Max(1, cfg.Workers / concurrency);
+            var options = new ParallelOptions { MaxDegreeOfParallelism = concurrency, CancellationToken = cancel };
+            log($"Solving {concurrency} trees in parallel, {inside} worker(s) per tree");
+            Parallel.For(0, concurrency, options, _ =>
+            {
+                while (queue.TryDequeue(out var job))
+                {
+                    cancel.ThrowIfCancellationRequested();
+                    Process(job, inside);
+                }
+            });
+        }
+
+        void Process(Job job, int inside)
         {
             var timer = Stopwatch.StartNew();
             var history = new List<Progress>();
             var rules = new Rules(job.Stack, cfg.Rake, cfg.Cap);
-            var accuracy = cfg.For(job.Seat);
-            var result = Engine.Solve(eq, rules, cfg.Sizing, job.Seat, runouts, accuracy, inside,
-                (p, _) =>
+            Result result;
+            if (job.Caller is { } caller)
+            {
+                var source = new Job(job.Stack, job.Seat, keys[job.Seat]);
+                var first = JsonSerializer.Deserialize<Solution>(File.ReadAllBytes(Path.Combine(data, source.File)), Json)!;
+                var range = first.Nodes[0].Actions.Single(a => a.Move == Move.Open).Mix;
+                var cfg3 = cfg.ThreeWay!;
+                var tree = new Squeeze(projection!, rules, cfg.Sizing, job.Seat, caller, range, cfg3.Squeeze);
+                result = SqueezeEngine.Solve(tree, runouts, boards!, cfg3.Accuracy, inside, (p, r) =>
+                {
+                    history.Add(p);
+                    var bb = r.Spots.First(n => n.Id == tree.Id + "-c");
+                    log($"{job.Stack}bb {job.Label}  {p.Round}/{cfg3.Accuracy.Rounds}  {caller} call {Engine.Frequency(r.Spots[0], 1):P2}  BB call {Engine.Frequency(bb, 1):P2}  gain {p.Gain:F6}bb");
+                }, cancel);
+            }
+            else
+            {
+                var accuracy = cfg.For(job.Seat);
+                result = Engine.Solve(eq, rules, cfg.Sizing, job.Seat, runouts, accuracy, inside, (p, _) =>
                 {
                     history.Add(p);
                     if (p.Round == 1 || p.Round % 5 == 0)
-                        log($"{job.Stack}bb {job.Seat}  {p.Round}/{accuracy.Rounds}  open {p.Open:P2}");
+                        log($"{job.Stack}bb {job.Label}  {p.Round}/{accuracy.Rounds}  open {p.Open:P2}");
                 }, cancel);
-            var sol = Solution.Pack(keys[job.Seat], job.Stack, result, history);
+            }
+            var sol = Solution.Pack(job.Key, job.Stack, result, history);
             byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(sol, Json);
             Write(Path.Combine(data, job.File), bytes);
             lock (sync)
             {
-                entries[job.File] = new(job.Stack, job.Seat, job.File, sol.Nodes.Length, Hash(bytes));
+                entries[job.File] = new(job.Stack, job.Seat, job.File, sol.Nodes.Length, Hash(bytes), job.Caller);
                 SaveIndex();
-                log($"[{entries.Count}/{order.Length}] {job.Stack}bb {job.Seat}  open {result.OpenRate:P2}  gain {result.Gain:F6}bb  delta {history[^1].RangeDelta:P2}  {bytes.Length / 1024.0:F0} KiB  {timer.Elapsed.TotalSeconds:F1}s");
+                log($"[{entries.Count}/{jobs.Count}] {job.Stack}bb {job.Label}  open {result.OpenRate:P2}  gain {result.Gain:F6}bb  delta {history[^1].RangeDelta:P2}  {bytes.Length / 1024.0:F0} KiB  {timer.Elapsed.TotalSeconds:F1}s");
             }
-        });
+        }
     }
 }
