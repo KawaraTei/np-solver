@@ -39,10 +39,11 @@ internal static partial class Batch
                 if (flopPercent != null) throw new ArgumentException("Choose flop sizes once.");
                 flopPercent = arg["--flop-bets=".Length..].Split(',').Select(int.Parse).ToArray();
             }
-            else if (arg is "--range-table" or "--range-river" or "--range-all")
+            else if (arg is "--range-table" or "--range-river" or "--range-all" or "--range-opponent")
             {
                 if (requested.HasValue) throw new ArgumentException("Choose one grouping.");
                 requested = arg switch {
+                    "--range-opponent" => RangeGrouping.Opponent,
                     "--range-all" => RangeGrouping.All, "--range-river" => RangeGrouping.River, _ => RangeGrouping.Table
                 };
             }

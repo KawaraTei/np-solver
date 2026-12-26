@@ -209,6 +209,19 @@ internal static class TurnChecks
         var audit = new HandRecall(auditFile, eq, null, null);
         oop[b] = .35;
         ip[Array.IndexOf(Names, "AA")] = .5;
+        var all = new RangeBuckets(data, eq, oop, ip, null, null, default, RangeGrouping.All);
+        var profiles = new RangeBuckets(data, eq, oop, ip, null, null, default, RangeGrouping.Opponent);
+        var original = new Joint(data, eq, oop, ip, buckets: all);
+        var revised = new Joint(data, eq, oop, ip, buckets: profiles);
+        for (int seat = 0; seat < 2; ++seat)
+        {
+            Near(revised.River.Win[seat].Sum(), original.River.Win[seat].Sum(), 1e-9, "Showdown strength");
+            foreach (var street in original.Streets.SkipLast(1))
+            for (int g = 0; g < data.PublicFlops; g++)
+            foreach (var hand in new[] { a, b, Array.IndexOf(Names, "AA") })
+                That(profiles.PolicyIndices(street, seat, hand, g).SequenceEqual(all.PolicyIndices(street, seat, hand, g)),
+                    "No change in earlier observations when clustering rivers by opponent rank");
+        }
         for (int pass = 0; pass < 2; ++pass)
         {
             const double pot = 6.5;

@@ -2,7 +2,7 @@ namespace NpSolver;
 
 using static Cards;
 
-public enum RangeGrouping { Table, River, All }
+public enum RangeGrouping { Table, River, All, Opponent }
 
 // Calibrate the private ranks to the hands that enter one heads-up pot.
 // Each player can distinguish their own starting class and observations. The
@@ -28,7 +28,8 @@ internal sealed partial class RangeBuckets
     public RangeBuckets(Runouts data, Equity eq, double[] oop, double[] ip, double[]? thirdFold,
         Runouts.Indexed? source, CancellationToken cancel, RangeGrouping grouping)
     {
-        if (grouping is not (RangeGrouping.River or RangeGrouping.All)) throw new ArgumentException("Unknown grouping.");
+        if (grouping is not (RangeGrouping.River or RangeGrouping.All or RangeGrouping.Opponent))
+            throw new ArgumentException("Unknown grouping.");
         width = data.States;
         riverBlocks = data.RiverBlocks;
         stride = data.Cells / width;
@@ -36,6 +37,9 @@ internal sealed partial class RangeBuckets
         for (int i = 0; i < state.Length; ++i) state[i] = i / width;
         var left = new Shares[stride * Classes];
         var right = new Shares[stride * Classes];
+        int features = grouping == RangeGrouping.Opponent ? left.Length * Runouts.Rivers : 0;
+        var leftRanks = new Shares[features];
+        var rightRanks = new Shares[features];
         for (int h = 0; h < Classes; ++h)
         for (int v = h; v < Classes; ++v)
         {
@@ -56,10 +60,21 @@ internal sealed partial class RangeBuckets
                 right[y].Add(av, l, m);
                 left[y].Add(bv, l, m);
                 right[x].Add(bh, w, m);
+                if (features > 0)
+                {
+                    // The other seat's private rank is a histogram axis,
+                    // never part of the key for our own policy.
+                    int xy = x * Runouts.Rivers + y % Runouts.Rivers;
+                    int yx = y * Runouts.Rivers + x % Runouts.Rivers;
+                    leftRanks[xy].Add(ah, w, m);
+                    rightRanks[yx].Add(av, l, m);
+                    leftRanks[yx].Add(bv, l, m);
+                    rightRanks[xy].Add(bh, w, m);
+                }
             }
         }
         // If the estimation sample has no observations, retain the old rank.
-        int[] Shifts(Shares[] table, double[] own, int step)
+        int[] Shifts(Shares[] table, Shares[] ranks, double[] own, int step)
         {
             var result = new int[table.Length];
             for (int i = 0; i < result.Length; ++i)
@@ -69,12 +84,13 @@ internal sealed partial class RangeBuckets
                 int score = (int)Math.Round(1980 * p.Won / p.Total);
                 result[i] = Strength.River(score) - i % Runouts.Rivers;
             }
-            if (grouping == RangeGrouping.All) GroupEarlier(data, table, result, own, cancel);
+            if (grouping != RangeGrouping.River) GroupEarlier(data, table, result, own, cancel);
+            if (features > 0) GroupShowdowns(table, ranks, result, own, cancel);
             if (step != 1) for (int i = 0; i < result.Length; ++i) result[i] *= step;
             return result;
         }
-        oopShift = Shifts(left, oop, width);
-        ipShift = Shifts(right, ip, 1);
+        oopShift = Shifts(left, leftRanks, oop, width);
+        ipShift = Shifts(right, rightRanks, ip, 1);
     }
 
     // For a hand-aware response give the hero the entire original

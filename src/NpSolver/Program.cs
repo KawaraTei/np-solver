@@ -37,7 +37,7 @@ try
         Console.Error.WriteLine("NpSolver cache <config.json> <cache folder> <stack>");
         Console.Error.WriteLine("NpSolver sizes <config.json> <library> <cache folder> <scan.json> <results folder>");
         Console.Error.WriteLine("NpSolver audit <config.json> <cache folder> <stack> <decision ID> <hand> ...");
-        Console.Error.WriteLine("NpSolver recall <library> <cache folder> <stack> <BB decision> [--table=name.bin] [--replay=name.bin] [--range-table|--range-river|--range-all] [--flop-bets=33,75] [--steps=n] [hands...]");
+        Console.Error.WriteLine("NpSolver recall <library> <cache folder> <stack> <BB decision> [--table=name.bin] [--replay=name.bin] [--range-table|--range-river|--range-all|--range-opponent] [--flop-bets=33,75] [--steps=n] [hands...]");
         Console.Error.WriteLine("NpSolver prepare <cache file> <flop groups> <samples> <seed> <workers> [turn groups per flop]");
         Console.Error.WriteLine("NpSolver prepare3 <cache file> <samples per triple> <seed> <workers>");
         return 2;

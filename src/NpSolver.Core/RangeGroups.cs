@@ -5,15 +5,16 @@ using static Runouts;
 
 internal sealed partial class RangeBuckets
 {
-    private sealed class State(int original)
+    private sealed class State(int original, int dimensions = Rivers - 1)
     {
-        public readonly double[] Distribution = new double[Rivers];
+        public readonly double[] Distribution = new double[dimensions];
         public int Group = original;
         public double Mass, Weight;
 
         public void Add(int rank, double probability)
         {
-            Distribution[rank] += probability;
+            // The last value of the CDF would always be 1.
+            if (rank < Distribution.Length) Distribution[rank] += probability;
             Mass += probability;
         }
 
@@ -22,7 +23,7 @@ internal sealed partial class RangeBuckets
             Weight = Mass * reach;
             if (Mass == 0) return;
             double cumulative = 0;
-            for (int i = 0; i < Rivers; ++i)
+            for (int i = 0; i < Distribution.Length; ++i)
                 Distribution[i] = (cumulative += Distribution[i]) / Mass;
         }
 
@@ -30,7 +31,7 @@ internal sealed partial class RangeBuckets
         public double Distance(double[] center)
         {
             double d = 0;
-            for (int i = 0; i < Rivers - 1; ++i)
+            for (int i = 0; i < Distribution.Length; ++i)
             {
                 double gap = Distribution[i] - center[i];
                 d += gap * gap;
@@ -93,6 +94,43 @@ internal sealed partial class RangeBuckets
         }
     }
 
+    // Preserve the flop and turn partitions from GroupEarlier. Within
+    // each remembered history, cluster the cumulative chances to win and
+    // to lose against a private river rank <= k. Ties contribute half to
+    // each. The final components sum over the whole opposing range.
+    private void GroupShowdowns(Shares[] table, Shares[] ranks, int[] shifts, double[] own, CancellationToken cancel)
+    {
+        var byHistory = Enumerable.Range(0, width / Rivers).Select(_ => new List<State>()).ToArray();
+        var entries = new List<(int Index, State State)>();
+        for (int block = 0; block < stride; block += width)
+        {
+            cancel.ThrowIfCancellationRequested();
+            foreach (var group in byHistory) group.Clear();
+            entries.Clear();
+            for (int h = 0; h < Classes; ++h)
+            for (int x = 0; x < width; ++x)
+            {
+                int i = h * stride + block + x;
+                double total = table[i].Total;
+                if (total == 0) continue;
+                int code = x + shifts[i];
+                var s = new State(code % Rivers, Rivers * 2) { Weight = own[h] * total };
+                double won = 0, lost = 0;
+                for (int rank = 0; rank < Rivers; ++rank)
+                {
+                    var p = ranks[i * Rivers + rank];
+                    s.Distribution[rank] = (won += p.Won) / total;
+                    s.Distribution[rank + Rivers] = (lost += p.Total - p.Won) / total;
+                }
+                byHistory[code / Rivers].Add(s);
+                entries.Add((i, s));
+            }
+            foreach (var group in byHistory) Partition(group, Rivers);
+            foreach (var (i, s) in entries)
+                shifts[i] += s.Group - (i + shifts[i]) % Rivers;
+        }
+    }
+
     // Seed with the most probable state, then the largest weighted residual.
     // Off-policy hands use the resulting partition without moving the centers.
     private static void Partition(List<State> list, int count)
@@ -118,7 +156,8 @@ internal sealed partial class RangeBuckets
                 distance[i] = Math.Min(distance[i], list[i].Distance(center));
         }
         if (centers.Count == 0) return;
-        var means = centers.Select(_ => new double[Rivers]).ToArray();
+        int dimensions = centers[0].Length;
+        var means = centers.Select(_ => new double[dimensions]).ToArray();
         var weights = new double[centers.Count];
         for (int it = 0; it < 20; ++it)
         {
@@ -137,12 +176,12 @@ internal sealed partial class RangeBuckets
                 changed |= best != s.Group;
                 s.Group = best;
                 weights[best] += s.Weight;
-                for (int i = 0; i < Rivers - 1; ++i) means[best][i] += s.Weight * s.Distribution[i];
+                for (int i = 0; i < dimensions; ++i) means[best][i] += s.Weight * s.Distribution[i];
             }
             if (!changed && it > 0) break;
             for (int k = 0; k < centers.Count; ++k)
                 if (weights[k] > 0)
-                    for (int i = 0; i < Rivers - 1; ++i) centers[k][i] = means[k][i] / weights[k];
+                    for (int i = 0; i < dimensions; ++i) centers[k][i] = means[k][i] / weights[k];
         }
     }
 }

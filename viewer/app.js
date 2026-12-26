@@ -1089,6 +1089,8 @@ $("#model").onclick = () => {
     (m.chance.strengthDraws > 1 ? "強さの分類では、相手の手を" + m.chance.strengthDraws + "回引いて最強の手を残す分布を使います。" : "") +
     (m.chance.rangeGrouping === "All" || m.chance.rangeGrouping === "River" ?
       "残ったレンジで" + (m.chance.rangeGrouping === "All" ? "全ストリート" : "リバー") + "の分類を更新します。" : "") +
+    (m.chance.rangeGrouping === "Opponent" ?
+      "残ったレンジで全ストリートを分類し、リバーでは相手の強さ別の勝敗分布を使います。" : "") +
     (m.chance.riverSignal === "Flush" ? "リバーで同じスートが3枚以上あるかを区別します。" :
       m.chance.riverSignal === "FourStraight" ? "リバーでストレートに使えるランクが4つ以上あるかを区別します。" : "") +
     "ベットはポットの50%、" +
