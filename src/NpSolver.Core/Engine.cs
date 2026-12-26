@@ -25,7 +25,10 @@ public static class Engine
         onRound?.Invoke(new(0, result.OpenRate, result.Gain, 0, 0), result);
         for (int round = 1; round <= accuracy.Rounds; ++round)
         {
-            var (next, postGain) = tree.Refine(runouts, accuracy.Postflop, round == 1 ? 1 : accuracy.Blend, threads, cancel);
+            // Smooth the outer iteration: later best replies should not replace an
+            // entire continuation table when only a few boundary hands have moved.
+            double blend = round == 1 ? 1 : Math.Min(accuracy.Blend, 2.0 / (round + 1));
+            var (next, postGain) = tree.Refine(runouts, accuracy.Postflop, blend, threads, cancel);
             tree = next;
             tree.Train(accuracy.Preflop, cancel);
             var previous = result;

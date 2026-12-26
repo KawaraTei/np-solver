@@ -7,13 +7,33 @@ void Log(string message) => Console.WriteLine($"[{clock.Elapsed.TotalSeconds,7:F
 using var stop = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
 
-if (args is ["prepare", var path, var buckets, var samples, var seed, var workers])
+try
 {
-    var table = Runouts.Build(new Equity(), int.Parse(buckets), int.Parse(samples), int.Parse(seed),
-        int.Parse(workers), Log, stop.Token);
-    table.Save(path);
-    Log($"Saved {new FileInfo(path).Length / 1048576.0:F1} MiB, peak {Process.GetCurrentProcess().PeakWorkingSet64 / 1048576.0:F1} MiB");
+    if (args is ["prepare", var path, var buckets, var samples, var seed, var workers])
+    {
+        var table = Runouts.Build(new Equity(), int.Parse(buckets), int.Parse(samples), int.Parse(seed),
+            int.Parse(workers), Log, stop.Token);
+        table.Save(path);
+        Log($"Saved {new FileInfo(path).Length / 1048576.0:F1} MiB");
+    }
+    else if (args is ["solve", var config, var output, var cache])
+        Batch.Solve(Batch.ReadSettings(config), output, cache, Log, stop.Token);
+    else
+    {
+        Console.Error.WriteLine("NpSolver solve <config.json> <output folder> <cache folder>");
+        Console.Error.WriteLine("NpSolver prepare <cache file> <flop groups> <samples> <seed> <workers>");
+        return 2;
+    }
+    Log($"Done. Peak working set: {Process.GetCurrentProcess().PeakWorkingSet64 / 1048576.0:F1} MiB");
     return 0;
 }
-Console.Error.WriteLine("Usage: NpSolver prepare <cache> <flop buckets> <samples> <seed> <workers>");
-return 2;
+catch (OperationCanceledException)
+{
+    Log("Stopped. Run the same command to resume from completed trees.");
+    return 130;
+}
+catch (Exception e)
+{
+    Console.Error.WriteLine(e.GetBaseException().Message);
+    return 1;
+}

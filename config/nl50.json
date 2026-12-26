@@ -1,0 +1,18 @@
+{
+  "name": "NL50",
+  "stacks": [100, 20, 40, 60, 80, 25, 30, 35, 45, 50, 55, 65, 70, 75, 90],
+  "seats": ["BTN", "SB", "CO", "HJ", "UTG"],
+  "rake": 0.05,
+  "cap": 4,
+  "sizing": {
+    "opens": [2, 2, 2.3, 2.5, 3],
+    "threeIp": 3.2,
+    "threeSb": 4.2,
+    "threeBb": 4.4,
+    "fourIp": 2.25,
+    "fourOop": 2.5
+  },
+  "chance": { "flops": 16, "samples": 8, "seed": 1931 },
+  "accuracy": { "preflop": 2600, "postflop": 1000, "rounds": 12, "blend": 0.6 },
+  "workers": 6
+}

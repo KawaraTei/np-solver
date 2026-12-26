@@ -10,6 +10,7 @@ public sealed class Runouts
 {
     public const int Rivers = 8;
     private const string Format = "NP-RUNOUT-1";
+    public static string CacheName(int flops, int samples, int seed) => $"{Format}-{flops}-{samples}-{seed}.bin";
     public int Flops { get; }
     public int States => Flops * Rivers;
     public int Samples { get; }
