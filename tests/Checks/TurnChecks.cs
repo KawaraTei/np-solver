@@ -8,7 +8,7 @@ internal static class TurnChecks
     {
         var basic = Runouts.Load(basicCache, eq);
         var turns = Runouts.Load(turnCache, eq);
-        That(basic.Turns == 1 && turns.Turns > 1 && basic.Flops == turns.Flops &&
+        That(basic.Turns == 1 && basic.PublicFlops == 1 && turns.Turns > 1 && basic.Flops == turns.Flops &&
             basic.Samples == turns.Samples && turns.Samples % 2 == 0 && basic.Seed == turns.Seed,
             "Use matching caches with an even number of draws");
         // For even sample counts the player cards, flops and river boards are
@@ -23,7 +23,7 @@ internal static class TurnChecks
             var losses = new double[wins.Length];
             foreach (var p in turns.Distributions[k])
             {
-                int n = Collapse(p.Index / turns.States) * basic.States + Collapse(p.Index % turns.States);
+                int n = Collapse(p.Index / turns.States % turns.States) * basic.States + Collapse(p.Index % turns.States);
                 wins[n] += p.Win;
                 losses[n] += p.Loss;
             }
@@ -40,11 +40,25 @@ internal static class TurnChecks
         oop[Array.IndexOf(Names, "Q2s")] = 1;
         ip[Array.IndexOf(Names, "A6o")] = 1;
         var joint = new Joint(turns, eq, oop, ip);
-        That(joint.Streets.Length == 3 && joint.Streets[1].Size == turns.Flops * turns.Turns, "Remember turn");
+        That(joint.Streets.Length == 3 && joint.Streets[1].Size == turns.Flops * turns.Turns * turns.PublicFlops,
+            "Remember public and private flop information on the turn");
         foreach (var street in joint.Streets)
         {
             Near(street.Mass[0].Sum(), 1, 1e-6, "Chance mass");
             Near(street.Win[0].Sum() + street.Win[1].Sum(), 1, 1e-6, "Shares sum to one");
+            if (turns.PublicFlops == 1) continue;
+            // No private ace or king in Q2s vs A6o except one A. The highest
+            // group contains flops with one of the 3 remaining aces (or 3 A and 4 K).
+            int high = turns.PublicFlops == 4 ? 3 : 7;
+            double expected = 1 - (48 - high) * (47 - high) * (46 - high) / (48d * 47 * 46);
+            double observed = street.Mass[0].TakeLast(street.Width * street.Width).Sum();
+            Near(observed, expected, .016, "High flop frequency given blockers");
+            var opp = new double[street.Size];
+            var mass = new double[street.Size];
+            Array.Fill(opp, 1, opp.Length - street.Width, street.Width);
+            Maths.Product(street.Mass[0], opp, mass, street.Width);
+            Near(mass.Sum(), observed, 1e-9, "Block traversal");
+            Near(mass.SkipLast(street.Width).Sum(), 0, 1e-10, "No leakage to another public board");
         }
         var (_, gain) = new Postflop(joint, new Rules(100, .05, 4), 5.5, 97.5).Solve(8);
         That(double.IsFinite(gain) && gain >= 0, "Three-street traversal");

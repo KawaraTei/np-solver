@@ -78,7 +78,7 @@ internal sealed class Postflop
             Visit(root, hero, ones, ones, output, true);
             gain += output.Sum();
         }
-        var values = new ReturnTable(chance.States);
+        var values = new ReturnTable(chance.River.Mass[0].Length);
         Export(root, ones, ones, values);
         double oop = 0, ip = 0;
         for (int k = 0; k < values.Visits.Length; ++k)
@@ -121,11 +121,11 @@ internal sealed class Postflop
                 double won = total - rules.Fee(total);
                 // At the acting player's decision fold and call face exactly
                 // the same opponent reach. On the opponent's turn it changes.
-                if (!haveMass) Maths.Product(round.Mass[hero], y, n.Scratch);
+                if (!haveMass) Maths.Product(round.Mass[hero], y, n.Scratch, round.Width);
                 haveMass = acting;
                 if (edge.Folded == -1)
                 {
-                    Maths.Product(round.Win[hero], y, v);
+                    Maths.Product(round.Win[hero], y, v, round.Width);
                     for (int i = 0; i < output.Length; i++) v[i] = v[i] * won - n.Scratch[i] * matched;
                 }
                 else
@@ -184,11 +184,12 @@ internal sealed class Postflop
             double aNet = (edge.Folded == 1 ? won : 0) - edge.Matched;
             double bNet = (edge.Folded == 0 ? won : 0) - edge.Matched;
             int stride = chance.States / x.Length;
+            int width = chance.River.Width, nHands = width / stride;
             for (int i = 0; i < chance.States; ++i)
             {
                 double xi = x[i / stride];
-                int k = i * chance.States;
-                for (int j = 0; j < y.Length; ++j)
+                int k = i * width, start = i / width * nHands;
+                for (int j = start; j < start + nHands; ++j)
                 {
                     double pxy = xi * y[j];
                     if (pxy == 0) { k += stride; continue; }

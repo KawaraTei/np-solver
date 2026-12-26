@@ -7,11 +7,11 @@ using static Runouts;
 // Preflop hands are forgotten after the call. Street observations are retained.
 internal sealed class Joint
 {
-    public sealed class Street(int n)
+    public sealed class Street(int n, int groups)
     {
-        public readonly int Size = n;
-        public readonly double[][] Mass = [new double[n * n], new double[n * n]];
-        public readonly double[][] Win = [new double[n * n], new double[n * n]];
+        public readonly int Size = n * groups, Width = n;
+        public readonly double[][] Mass = [new double[n * n * groups], new double[n * n * groups]];
+        public readonly double[][] Win = [new double[n * n * groups], new double[n * n * groups]];
     }
 
     public readonly Street[] Streets;
@@ -21,10 +21,13 @@ internal sealed class Joint
 
     public Joint(Runouts runouts, Equity eq, double[] oop, double[] ip, double[]? thirdFold = null)
     {
-        Flops = runouts.Flops;
-        States = runouts.States;
-        Streets = runouts.Turns == 1 ? [new(Flops), new(States)] :
-            [new(Flops), new(Flops * runouts.Turns), new(States)];
+        int groups = runouts.PublicFlops, width = runouts.States;
+        Flops = runouts.Flops * groups;
+        States = width * groups;
+        var flop = new Street(runouts.Flops, groups);
+        var river = new Street(width, groups);
+        Streets = runouts.Turns == 1 ? [flop, river] :
+            [flop, new(runouts.Flops * runouts.Turns, groups), river];
         var mass = River.Mass[0];
         var win = River.Win[0];
         double total = 0;
@@ -48,10 +51,11 @@ internal sealed class Joint
             }
         }
         if (!(total > 0)) throw new InvalidOperationException("Empty postflop ranges.");
-        for (int x = 0; x < States; ++x)
-        for (int y = 0; y < States; ++y)
+        for (int group = 0; group < groups; ++group)
+        for (int x = 0; x < width; ++x)
+        for (int y = 0; y < width; ++y)
         {
-            int i = x * States + y, j = y * States + x;
+            int i = (group * width + x) * width + y, j = runouts.Transpose[i];
             mass[i] /= total;
             win[i] /= total;
             River.Mass[1][j] = mass[i];
@@ -59,8 +63,9 @@ internal sealed class Joint
             for (int s = 0; s < Streets.Length - 1; ++s)
             {
                 var street = Streets[s];
-                int stride = States / street.Size;
-                int f = x / stride * street.Size + y / stride, g = y / stride * street.Size + x / stride;
+                int n = street.Width, stride = width / n;
+                int f = (group * n + x / stride) * n + y / stride;
+                int g = (group * n + y / stride) * n + x / stride;
                 street.Mass[0][f] += mass[i];
                 street.Win[0][f] += win[i];
                 street.Mass[1][g] += mass[i];
@@ -72,12 +77,12 @@ internal sealed class Joint
 
 // Once the two postflop strategies are fixed, the payoff is affine in showdown
 // equity for each bucket pair: offset[player] + share[player] * showdown pot.
-internal sealed class ReturnTable(int states)
+internal sealed class ReturnTable(int cells)
 {
-    public readonly double[] Oop = new double[states * states];
-    public readonly double[] Ip = new double[states * states];
-    public readonly double[] Pot = new double[states * states];
-    public readonly double[] Visits = new double[states * states];
+    public readonly double[] Oop = new double[cells];
+    public readonly double[] Ip = new double[cells];
+    public readonly double[] Pot = new double[cells];
+    public readonly double[] Visits = new double[cells];
 
     public void Apply(Runouts data, CallPayoff leaf, Equity eq, double blend)
     {

@@ -118,38 +118,43 @@ internal static class Maths
         return s / Pairs;
     }
 
-    public static void Product(double[] m, double[] x, double[] output)
+    public static void Product(double[] m, double[] x, double[] output) => Product(m, x, output, x.Length);
+
+    // One matrix per shared public observation. The actor and opponent vectors
+    // concatenate the private states of those blocks in the same order.
+    public static void Product(double[] m, double[] x, double[] output, int n)
     {
-        int n = x.Length;
         if (Vector512.IsHardwareAccelerated && Vector<double>.Count == 4 && (n & 7) == 0)
         {
             // One load for the two 256-bit accumulators in Dot. Keep exactly
             // the same addition order, including the final horizontal sum.
-            for (int i = 0; i < output.Length; ++i)
+            for (int block = 0; block < x.Length; block += n)
+            for (int i = block; i < block + n; ++i)
             {
                 var sum = Vector512<double>.Zero;
                 for (int j = 0; j < n; j += 8)
-                    sum += Vector512.LoadUnsafe(ref m[i * n + j]) * Vector512.LoadUnsafe(ref x[j]);
+                    sum += Vector512.LoadUnsafe(ref m[i * n + j]) * Vector512.LoadUnsafe(ref x[block + j]);
                 output[i] = Vector.Sum((sum.GetLower() + sum.GetUpper()).AsVector());
             }
             return;
         }
-        for (int i = 0; i < output.Length; ++i) output[i] = Dot(m, i * n, x);
+        for (int block = 0; block < x.Length; block += n)
+        for (int i = block; i < block + n; ++i) output[i] = Dot(m, i * n, x, block, n);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static double Dot(double[] m, int start, double[] x)
+    private static double Dot(double[] m, int start, double[] x, int block, int n)
     {
-        int n = x.Length, i = 0, w = Vector<double>.Count;
+        int i = 0, w = Vector<double>.Count;
         var s = Vector<double>.Zero;
         var t = Vector<double>.Zero;
         for (; i <= n - 2 * w; i += 2 * w)
         {
-            s += new Vector<double>(m, start + i) * new Vector<double>(x, i);
-            t += new Vector<double>(m, start + i + w) * new Vector<double>(x, i + w);
+            s += new Vector<double>(m, start + i) * new Vector<double>(x, block + i);
+            t += new Vector<double>(m, start + i + w) * new Vector<double>(x, block + i + w);
         }
         double result = Vector.Sum(s + t);
-        for (; i < n; ++i) result += m[start + i] * x[i];
+        for (; i < n; ++i) result += m[start + i] * x[block + i];
         return result;
     }
 }

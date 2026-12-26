@@ -11,35 +11,45 @@ public sealed class Runouts
     public const int Rivers = 8;
     private const string Format = "NP-RUNOUT-1";
     private const string TurnFormat = "NP-TURN-1";
-    public static string CacheName(int flops, int samples, int seed, int turns = 1) => turns == 1
-        ? $"{Format}-{flops}-{samples}-{seed}.bin" : $"{TurnFormat}-{flops}-{turns}-{samples}-{seed}.bin";
+    private const string PublicFormat = "NP-FLOP-HIGH-1";
+    public static string CacheName(int flops, int samples, int seed, int turns = 1, int publicFlops = 1) =>
+        publicFlops > 1 ? $"{PublicFormat}-{publicFlops}-{flops}-{turns}-{samples}-{seed}.bin" :
+        turns == 1 ? $"{Format}-{flops}-{samples}-{seed}.bin" : $"{TurnFormat}-{flops}-{turns}-{samples}-{seed}.bin";
     public int Flops { get; }
+    public int PublicFlops { get; }
     public int Turns { get; }
+    // Players observe the same public class. Distributions store only the
+    // diagonal blocks of the hypothetical (public x private)^2 matrix.
     public int States => Flops * Turns * Rivers;
+    internal int Cells => PublicFlops * States * States;
     public int Samples { get; }
     public int Seed { get; }
     internal readonly record struct Point(int Index, float Win, float Loss);
     internal readonly Point[][] Distributions = new Point[Classes * Classes][];
     internal int[] Transpose { get; }
 
-    private Runouts(int flops, int samples, int seed, int turns)
+    private Runouts(int flops, int samples, int seed, int turns, int publicFlops)
     {
-        if (flops is < 4 or > 24 || samples is < 1 or > 64 || turns is < 1 or > 8 || flops * turns > 64)
+        if (flops is < 4 or > 24 || samples is < 1 or > 64 || turns is < 1 or > 8 ||
+            flops * turns > 64 || publicFlops is not (1 or 2 or 4))
             throw new ArgumentException("Invalid runout settings.");
         Flops = flops;
         Samples = samples;
         Seed = seed;
         Turns = turns;
-        Transpose = new int[States * States];
+        PublicFlops = publicFlops;
+        Transpose = new int[Cells];
+        for (int block = 0; block < Cells; block += States * States)
         for (int i = 0; i < States; i++)
-        for (int j = 0; j < States; j++) Transpose[i * States + j] = j * States + i;
+        for (int j = 0; j < States; j++) Transpose[block + i * States + j] = block + j * States + i;
     }
 
     public static Runouts Build(Equity eq, int flops, int samples, int seed, int threads, Action<string> log,
-        CancellationToken cancel = default, int turns = 1)
+        CancellationToken cancel = default, int turns = 1, int publicFlops = 1)
     {
         if (threads is < 1 or > 32) throw new ArgumentOutOfRangeException(nameof(threads));
-        var result = new Runouts(flops, samples, seed, turns);
+        var result = new Runouts(flops, samples, seed, turns, publicFlops);
+        var blocks = result.FlopOffsets();
         var data = Strength.Build(flops, threads, log, cancel);
         var options = new ParallelOptions { MaxDegreeOfParallelism = threads, CancellationToken = cancel };
         var buckets = turns == 1 ? null : TurnBuckets.Build(data, flops, turns, options, log);
@@ -47,7 +57,7 @@ public sealed class Runouts
         int finished = 0;
         Parallel.For(0, Classes, options, h =>
         {
-            result.SampleRow(h, data, buckets, eq, cancel);
+            result.SampleRow(h, data, buckets, eq, blocks, cancel);
             int n = Interlocked.Increment(ref finished);
             if (n % 25 == 0) log($"Runout rows {n}/{Classes}");
         });
@@ -55,13 +65,31 @@ public sealed class Runouts
         return result;
     }
 
+    // Only the exposed three cards may determine the common information.
+    // Never derive this key from the completed board or either private hand.
+    private int[] FlopOffsets()
+    {
+        var offsets = new int[22100];
+        if (PublicFlops == 1) return offsets;
+        for (int a = 2; a < 52; ++a)
+        for (int b = 1; b < a; ++b)
+        for (int c = 0; c < b; ++c)
+        {
+            int high = Math.Max(a % 13, Math.Max(b % 13, c % 13));
+            int group = PublicFlops == 2 ? (high >= 11 ? 1 : 0) :
+                high switch { 12 => 3, >= 10 => 2, >= 8 => 1, _ => 0 };
+            offsets[BoardOrbits.FlopRow(a, b, c) / Pairs] = group * States * States;
+        }
+        return offsets;
+    }
+
     // Each worker owns a full row. Rejecting incompatible deals instead of retrying
     // preserves the correct conditional frequency because all deals have equal mass.
-    private void SampleRow(int h, Strength.Table data, TurnBuckets? turns, Equity eq, CancellationToken cancel)
+    private void SampleRow(int h, Strength.Table data, TurnBuckets? turns, Equity eq, int[] blocks, CancellationToken cancel)
     {
         var hands = Enumerable.Range(0, Pairs).Where(i => All[i].Id == h).ToArray();
         var rng = new Random(unchecked(Seed + h * 7919));
-        int size = States * States;
+        int size = Cells;
         var counts = new (int Win, int Loss)[(Classes - h) * size];
         int boardNumber = 0;
         foreach (var board in data.Boards)
@@ -75,6 +103,7 @@ public sealed class Runouts
                 for (int f = 0; f < board.Flops.Length; ++f)
                 {
                     int flop = board.Flops[f], fx = data.FlopClass[flop + i];
+                    int block = blocks[flop / Pairs];
                     int bx = fx * Rivers + (x & 7);
                     int turn0 = 0, turn1 = 0, second = bx;
                     if (turns != null)
@@ -102,12 +131,12 @@ public sealed class Runouts
                         int w = board.Weight;
                         int win = (x >> 3).CompareTo(y >> 3) + 1;
                         int a = w * win, b = w * (2 - win);
-                        ref var item = ref counts[(v - h) * size + ix * States + by];
+                        ref var item = ref counts[(v - h) * size + block + ix * States + by];
                         item.Win += a;
                         item.Loss += b;
                         if (v == h)
                         {
-                            ref var reverse = ref counts[by * States + ix];
+                            ref var reverse = ref counts[block + by * States + ix];
                             reverse.Win += b;
                             reverse.Loss += a;
                         }
@@ -151,8 +180,9 @@ public sealed class Runouts
         {
             using (var writer = new BinaryWriter(File.Create(tmp)))
             {
-                writer.Write(Turns == 1 ? Format : TurnFormat);
-                if (Turns != 1) writer.Write(Turns);
+                writer.Write(PublicFlops > 1 ? PublicFormat : Turns == 1 ? Format : TurnFormat);
+                if (PublicFlops > 1) writer.Write(PublicFlops);
+                if (Turns != 1 || PublicFlops > 1) writer.Write(Turns);
                 writer.Write(Flops);
                 writer.Write(Samples);
                 writer.Write(Seed);
@@ -171,16 +201,17 @@ public sealed class Runouts
     public static Runouts Load(string path, Equity eq)
     {
         using var reader = new BinaryReader(File.OpenRead(path));
-        int turns = reader.ReadString() switch {
-            Format => 1, TurnFormat => reader.ReadInt32(),
+        var (groups, turns) = reader.ReadString() switch {
+            Format => (1, 1), TurnFormat => (1, reader.ReadInt32()),
+            PublicFormat => (reader.ReadInt32(), reader.ReadInt32()),
             _ => throw new InvalidDataException("Incompatible runout cache.")
         };
-        var result = new Runouts(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(), turns);
+        var result = new Runouts(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(), turns, groups);
         for (int h = 0; h < Classes; ++h)
         for (int v = h; v < Classes; ++v)
         {
             int length = reader.ReadInt32();
-            if (length <= 0 || length > result.States * result.States)
+            if (length <= 0 || length > result.Cells)
                 throw new InvalidDataException("Bad runout length.");
             var row = new Point[length];
             reader.BaseStream.ReadExactly(MemoryMarshal.AsBytes(row.AsSpan()));
@@ -200,7 +231,7 @@ public sealed class Runouts
             double x = 0, y = 0;
             foreach (var point in Distributions[k])
             {
-                if (point.Index <= prev || point.Index >= States * States || !(point.Win >= 0 && point.Loss >= 0))
+                if (point.Index <= prev || point.Index >= Cells || !(point.Win >= 0 && point.Loss >= 0))
                     throw new InvalidDataException("Invalid chance distribution.");
                 x += point.Win;
                 y += point.Loss;

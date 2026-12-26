@@ -6,7 +6,8 @@ using System.Text.Json.Serialization;
 using NpSolver;
 
 internal sealed record Chance(int Flops, int Samples, int Seed,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Turns = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Turns = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PublicFlops = null);
 internal sealed record Line(Seat Opener, Seat Caller,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool SolveOpen = false);
 internal sealed record ThreeSettings(Line[] Lines, double Squeeze, int Samples, MultiAccuracy Accuracy);
@@ -53,6 +54,8 @@ internal sealed record Settings(string Name, int[] Stacks, Seat[] Seats, double 
         }
         if (Chance.Turns is < 2 or > 8 || Chance.Flops * (Chance.Turns ?? 1) > 64)
             throw new ArgumentException("Use 2–8 turn groups per flop with at most 64 flop/turn combinations.");
+        if (Chance.PublicFlops is not (null or 2 or 4))
+            throw new ArgumentException("Choose two or four public flop groups or omit publicFlops.");
         if (Workers is < 1 or > 16 || Chance.Flops is < 4 or > 20 || Chance.Samples is < 1 or > 64)
             throw new ArgumentException("Use 1–16 workers, 4–20 flop groups, and 1–64 samples.");
     }
@@ -124,16 +127,18 @@ internal static class Batch
     {
         var c = cfg.Chance;
         int turns = c.Turns ?? 1;
-        string path = Path.Combine(cacheDir, Runouts.CacheName(c.Flops, c.Samples, c.Seed, turns));
+        int groups = c.PublicFlops ?? 1;
+        string path = Path.Combine(cacheDir, Runouts.CacheName(c.Flops, c.Samples, c.Seed, turns, groups));
         if (!File.Exists(path))
         {
-            var created = Runouts.Build(eq, c.Flops, c.Samples, c.Seed, cfg.Workers, log, cancel, turns);
+            var created = Runouts.Build(eq, c.Flops, c.Samples, c.Seed, cfg.Workers, log, cancel, turns, groups);
             created.Save(path);
             return created;
         }
         log($"Loading {Path.GetFileName(path)}");
         var table = Runouts.Load(path, eq);
-        if (table.Flops != c.Flops || table.Samples != c.Samples || table.Seed != c.Seed || table.Turns != turns)
+        if (table.Flops != c.Flops || table.Samples != c.Samples || table.Seed != c.Seed ||
+            table.Turns != turns || table.PublicFlops != groups)
             throw new InvalidDataException("Cache does not match config: " + path);
         return table;
     }
