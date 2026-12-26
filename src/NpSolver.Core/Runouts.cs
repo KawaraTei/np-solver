@@ -1,5 +1,8 @@
-using System.Runtime.InteropServices;
+using System.Buffers;
+using System.Buffers.Binary;
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace NpSolver;
 
@@ -70,6 +73,9 @@ public sealed class Runouts
             // completed rows waiting to be written in canonical hand order.
             var buffers = new (int Win, int Loss)[threads][];
             int batch = 3 * threads;
+            // Reuse the encoded output as well. A separate large array for
+            // every pair would allocate another entire cache during sampling.
+            var rows = Enumerable.Range(0, batch).Select(_ => new ArrayBufferWriter<byte>()).ToArray();
             for (int start = 0; start < Classes; start += batch)
             {
                 int end = Math.Min(Classes, start + batch);
@@ -82,21 +88,15 @@ public sealed class Runouts
                         var counts = buffers[worker];
                         if (counts == null) counts = buffers[worker] = new (int, int)[size];
                         else Array.Clear(counts, 0, size);
-                        result.SampleRow(h, data, buckets, eq, blocks, counts, cancel);
-                        result.ValidateRow(eq, h);
+                        var row = rows[h - start];
+                        row.ResetWrittenCount();
+                        result.SampleRow(h, data, buckets, eq, blocks, counts, row, cancel);
                     }
                 });
                 for (int h = start; h < end; ++h)
                 {
                     cancel.ThrowIfCancellationRequested();
-                    for (int v = h; v < Classes; ++v)
-                    {
-                        int k = h * Classes + v;
-                        var row = result.Distributions[k];
-                        writer.Write(row.Length);
-                        writer.Write(MemoryMarshal.AsBytes(row.AsSpan()));
-                        result.Distributions[k] = null!;
-                    }
+                    writer.Write(rows[h - start].WrittenSpan);
                     if ((h + 1) % 25 == 0) log($"Runout rows {h + 1}/{Classes}");
                 }
             }
@@ -125,7 +125,7 @@ public sealed class Runouts
     // Each worker owns a full row. Rejecting incompatible deals instead of retrying
     // preserves the correct conditional frequency because all deals have equal mass.
     private void SampleRow(int h, Strength.Table data, TurnBuckets? turns, Equity eq, int[] blocks,
-        (int Win, int Loss)[] counts, CancellationToken cancel)
+        (int Win, int Loss)[] counts, ArrayBufferWriter<byte> output, CancellationToken cancel)
     {
         var hands = Enumerable.Range(0, Pairs).Where(i => All[i].Id == h).ToArray();
         var rng = new Random(unchecked(Seed + h * 7919));
@@ -199,7 +199,10 @@ public sealed class Runouts
             // independent of the seed, while betting values still have sampling error.
             int k = h * Classes + v;
             double p = eq.Share[k];
-            var row = new Point[length];
+            int bytes = sizeof(int) + length * Unsafe.SizeOf<Point>();
+            var encoded = output.GetSpan(bytes)[..bytes];
+            BinaryPrimitives.WriteInt32LittleEndian(encoded, length);
+            var row = MemoryMarshal.Cast<byte, Point>(encoded[sizeof(int)..]);
             int pos = 0;
             for (int xy = 0; xy < size; ++xy)
             {
@@ -207,7 +210,8 @@ public sealed class Runouts
                 if ((c.Win | c.Loss) != 0)
                     row[pos++] = new(xy, (float)(c.Win * p / wins), (float)(c.Loss * (1 - p) / losses));
             }
-            Distributions[k] = row;
+            ValidatePair(eq, k, row);
+            output.Advance(bytes);
         }
     }
 
@@ -291,12 +295,6 @@ public sealed class Runouts
         }
         if (reader.BaseStream.Position != reader.BaseStream.Length) throw new InvalidDataException("Unexpected cache data.");
         return result;
-    }
-
-    private void ValidateRow(Equity eq, int h)
-    {
-        for (int v = h; v < Classes; ++v)
-            ValidatePair(eq, h * Classes + v, Distributions[h * Classes + v]);
     }
 
     private void ValidatePair(Equity eq, int k, ReadOnlySpan<Point> row)
