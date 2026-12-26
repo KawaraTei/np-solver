@@ -135,6 +135,23 @@ HJ・UTGでは手札を覚える利益が減るが、BTNでは増える。HJに�
 
 2つの標本の役割を入れ替えても、6ポットすべてで追加利益が減った。特に3ベットがコールされた後の差が大きい。一方で依然0.8〜1bb程度の追加利益があり、この指標だけから個々のプリフロップの手の選択やサイズの精度は判断できない。
 
+### フロップとターンにも相手の最終的な強さを反映する
+
+リバーの区分を維持し、フロップとターンの分類にも相手のリバーの強さ別の勝敗分布を使った（Outcomes）。各時点で知り得ない手札やカードについては全ケースで平均する。先のポットごとに両者の戦略と分類を学習標本で決め、別の標本で再生した。表中の単位はbbで、左は1931→2701、右は2701→1931。
+
+|相手|ポット|平均戦略のBBのEV|手札を覚える追加利益・Opponent|同・Outcomes|
+|---|---|---:|---:|---:|
+|BTN|コール|0.462 / 0.457|0.247 / 0.245|0.256 / 0.264|
+|HJ|コール|0.419 / 0.418|0.252 / 0.259|0.245 / 0.255|
+|UTG|コール|0.407 / 0.407|0.243 / 0.239|0.251 / 0.248|
+|BTN|3ベットにコール|−0.013 / −0.026|0.989 / 0.964|0.952 / 0.989|
+|HJ|3ベットにコール|0.198 / 0.192|0.890 / 0.949|0.854 / 0.830|
+|UTG|3ベットにコール|−0.077 / −0.061|0.796 / 0.810|0.809 / 0.787|
+
+どちらの標本でも追加利益が小さくなったのはHJの2ポット。HJのオープンへのBBコールで、A7oは+0.010 / +0.017bb、54oは+0.221 / +0.223bbだった。A7oが低い差は0.211 / 0.206bbで、Opponentの0.188 / 0.176bbから広がった。BTNに対する3ベットがコールされた場合もA7oが−5.651 / −5.852bb、T9oが−4.368 / −4.342bbだった。弱いAxの選択を改善する証拠は得られず、標準設定は維持する。
+
+学習時の最適応答を別標本で試すと、平均戦略との差が小さな負になる場合もある。例えばHJの3ベットポットで2701→1931の共通応答は−0.00468bb。評価時に相手や応答を最適化し直していないためである。計6回の診断の経過時間合計はOpponentで約32分、Outcomesで約42分。各回で2ポットを扱い、他の計算の負荷も変動した。
+
 ## ボード情報とベット候補
 
 3回抽選で条件を一つずつ変更した。ここでのボード分類は学習、採点ともに乱数1931。対戦する両レンジは固定したまま。
@@ -193,10 +210,11 @@ dotnet $solver recall library .local/cache 100 HJ-BB --table=$train --replay=$te
 dotnet $solver recall library .local/cache 100 UTG-BB --table=$train --replay=$test A7o 54o 65o 54s
 dotnet $solver recall library .local/cache 100 HJ-BB --table=$train --replay=$test --range-all A7o 54o 65s
 dotnet $solver recall library .local/cache 100 HJ-BB --table=$train --replay=$test --range-opponent A7o 54o 65s
+dotnet $solver recall library .local/cache 100 HJ-BB --table=$train --replay=$test --range-outcomes A7o 54o 65s
 dotnet $solver recall library .local/cache 100 HJ-BB --table=$train --replay=$test --flop-bets=33,75 A7o 54o 65s
 node tools/bb.mjs library 100 BTN.SB.BB.joint-o-f --split A7o T9o
 ```
 
 均等分類のファイル名は `NP-FLOP-HIGH-1-4-16-3-8-1931.bin` と末尾が `2701.bin` のもの。後者は標準設定の `chance.seed` を2701にした設定で `cache` を実行する。8回抽選は `strengthDraws` を8に変更して前処理する。3回抽選・100bbの配札表は1つ約3.26GiB。別々の乱数、抽選数、ボードの分類で作った表はディスク上で別ファイルになる。
 
-`--range-all` を `--range-river` にするとリバーのみを再分類する。プリフロップから計算する場合は `focus.rangeGrouping` を `"All"`、`"River"`、`"Opponent"` のいずれかに設定する。ボード分類を替える場合は `focus.riverSignal` を `"Flush"` または `"FourStraight"` 、あるいは `focus.flopSignal` を `"Distribution"` とする。
+`--range-all` を `--range-river` にするとリバーのみを再分類する。プリフロップから計算する場合は `focus.rangeGrouping` を `"All"`、`"River"`、`"Opponent"`、`"Outcomes"` のいずれかに設定する。ボード分類を替える場合は `focus.riverSignal` を `"Flush"` または `"FourStraight"` 、あるいは `focus.flopSignal` を `"Distribution"` とする。
