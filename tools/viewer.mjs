@@ -6,7 +6,7 @@ import { join, resolve, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { strict as assert } from "node:assert";
-import { groupKey as key, comboCount, comparisonSpots, directId, Library } from "../viewer/strategy.js";
+import { groupKey as key, comboCount, comparisonSpots, directId, Library, profileFor } from "../viewer/strategy.js";
 import { responseToThreeBet } from "./fold-response.mjs";
 
 const ui = fileURLToPath(new URL("../viewer/", import.meta.url));
@@ -141,8 +141,9 @@ async function inspect(writeTo) {
       assert(Math.abs(blind.pot - (2 * blind.facing + (e.caller === "SB" ? 1 : 1.5))) < 1e-5);
     }
     const last = tree.history.at(-1);
-    assert.equal(last.round, e.caller || e.field ? catalog.threeWay.accuracy.rounds :
-      e.opener === "SB" && catalog.limpRounds || catalog.accuracy.rounds);
+    const model = profileFor(catalog, e.stack);
+    assert.equal(last.round, e.caller || e.field ? model.threeWay.accuracy.rounds :
+      e.opener === "SB" && model.limpRounds || model.accuracy.rounds);
     assert(last.gain >= -1e-8 && last.maxPostGainFraction >= -1e-8);
     maxGain = Math.max(maxGain, last.gain);
     maxDelta = Math.max(maxDelta, last.rangeDelta);

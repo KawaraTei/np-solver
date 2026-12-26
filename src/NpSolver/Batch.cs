@@ -12,11 +12,24 @@ internal sealed record Line(Seat Opener, Seat Caller,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool SolveOpen = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Stack = null);
 internal sealed record FieldSettings(int Stack, Seat[] Openers);
+internal sealed record Focus(int Stack, int Turns, int Postflop, int? PublicFlops = null);
+internal sealed record ActiveProfile(int Stack, Chance Chance, Accuracy Accuracy, MultiAccuracy? ThreeWayAccuracy);
 internal sealed record ThreeSettings(Line[] Lines, double Squeeze, int Samples, MultiAccuracy Accuracy,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FieldSettings? Field = null);
 internal sealed record Settings(string Name, int[] Stacks, Seat[] Seats, double Rake, double Cap,
-    Sizing Sizing, Chance Chance, Accuracy Accuracy, int Workers, int? LimpRounds = null, ThreeSettings? ThreeWay = null)
+    Sizing Sizing, Chance Chance, Accuracy Accuracy, int Workers, int? LimpRounds = null, ThreeSettings? ThreeWay = null,
+    Focus? Focus = null)
 {
+    // Expand the overrides once, before computing job keys, loading tables, or
+    // reporting the model. Only the selected stack pays for a deeper tree.
+    public Settings ForStack(int stack) => Focus is { } f && f.Stack == stack ? this with
+    {
+        Chance = Chance with { Turns = f.Turns, PublicFlops = f.PublicFlops ?? Chance.PublicFlops },
+        Accuracy = Accuracy with { Postflop = f.Postflop },
+        ThreeWay = ThreeWay == null ? null : ThreeWay with { Accuracy = ThreeWay.Accuracy with { HeadsUp = f.Postflop } },
+        Focus = null
+    } : this;
+
     public Accuracy For(Seat seat) => seat == Seat.SB && Sizing.SbIsolation != null && LimpRounds.HasValue
         ? Accuracy with { Rounds = LimpRounds.Value } : Accuracy;
 
@@ -67,6 +80,11 @@ internal sealed record Settings(string Name, int[] Stacks, Seat[] Seats, double 
             throw new ArgumentException("Choose two or four public flop groups or omit publicFlops.");
         if (Workers is < 1 or > 16 || Chance.Flops is < 4 or > 20 || Chance.Samples is < 1 or > 64)
             throw new ArgumentException("Use 1–16 workers, 4–20 flop groups, and 1–64 samples.");
+        if (Focus is { } f)
+        {
+            if (!Stacks.Contains(f.Stack)) throw new ArgumentException("The focus stack must be one of the requested depths.");
+            ForStack(f.Stack).Check();
+        }
     }
 }
 
@@ -74,7 +92,8 @@ internal sealed record Entry(int Stack, Seat Opener, string File, int Decisions,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool SolveOpen = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Field = false);
 internal sealed record IndexFile(string Version, string Name, double Rake, double Cap, Sizing Sizing,
-    Chance Chance, Accuracy Accuracy, string[] Hands, Entry[] Entries, int? LimpRounds = null, ThreeSettings? ThreeWay = null);
+    Chance Chance, Accuracy Accuracy, string[] Hands, Entry[] Entries, int? LimpRounds = null, ThreeSettings? ThreeWay = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ActiveProfile? Focus = null);
 internal sealed record ChoiceData(Move Move, double To, string? Next, double Frequency, double[] Mix, double[] Ev);
 internal sealed record NodeData(string Id, Seat Actor, Seat? Defender, int Level, double Paid, double Facing,
     double Pot, double Probability, double[] Own, ChoiceData[] Actions);
@@ -177,6 +196,7 @@ internal static class Batch
     public static void Audit(Settings cfg, string cacheDir, int stack, string id, string[] hands,
         Action<string> log, CancellationToken cancel)
     {
+        cfg = cfg.ForStack(stack);
         var opener = cfg.Seats.SingleOrDefault(s => id.Split('-', '.')[0] == s.ToString(), Seat.BB);
         var line = cfg.ThreeWay?.Lines.FirstOrDefault(l => (l.Stack == null || l.Stack == stack) &&
             id.Split('-')[0] == Squeeze.Group(l.Opener, l.Caller, l.SolveOpen));
@@ -222,7 +242,8 @@ internal static class Batch
         }
     }
 
-    public static void Solve(Settings cfg, string output, string cacheDir, Action<string> log, CancellationToken cancel)
+    public static void Solve(Settings cfg, string output, string cacheDir, Action<string> log, CancellationToken cancel,
+        params string[] selected)
     {
         cfg.Check();
         string data = Path.Combine(output, "data");
@@ -232,11 +253,16 @@ internal static class Batch
             FileShare.None, 1, FileOptions.DeleteOnClose);
         string indexPath = Path.Combine(data, "index.json");
         // Ignore unrelated branches in both the solver inputs and cache key.
-        string Key(Seat seat, int stack) => Hash(JsonSerializer.SerializeToUtf8Bytes(new {
-            Version = cfg.Chance.Turns == null ? Version : "pf-turn-dcfr-1",
-            cfg.Rake, cfg.Cap, Sizing = cfg.SizesFor(seat, stack),
-            cfg.Chance, Accuracy = cfg.For(seat)
-        }, Json))[..16];
+        var profiles = cfg.Stacks.ToDictionary(stack => stack, cfg.ForStack);
+        string Key(Seat seat, int stack)
+        {
+            var profile = profiles[stack];
+            return Hash(JsonSerializer.SerializeToUtf8Bytes(new {
+                Version = profile.Chance.Turns == null ? Version : "pf-turn-dcfr-1",
+                cfg.Rake, cfg.Cap, Sizing = cfg.SizesFor(seat, stack),
+                profile.Chance, Accuracy = profile.For(seat)
+            }, Json))[..16];
+        }
         var entries = new ConcurrentDictionary<string, Entry>();
         var jobs = (from stack in cfg.Stacks from seat in cfg.Seats select new Job(stack, seat, Key(seat, stack))).ToList();
         if (cfg.ThreeWay is { } multi)
@@ -244,9 +270,10 @@ internal static class Batch
             if (multi.Field is { } field)
             foreach (var opener in field.Openers)
             {
+                var profile = profiles[field.Stack];
                 string key = Hash(JsonSerializer.SerializeToUtf8Bytes(new {
                     Algorithm = "field-1", cfg.Rake, cfg.Cap, Sizing = cfg.SizesFor(opener, field.Stack),
-                    cfg.Chance, multi.Squeeze, multi.Samples, multi.Accuracy
+                    profile.Chance, multi.Squeeze, multi.Samples, profile.ThreeWay!.Accuracy
                 }, Json))[..16];
                 jobs.Add(new(field.Stack, opener, key, Field: true));
             }
@@ -254,14 +281,29 @@ internal static class Batch
             foreach (var line in multi.Lines)
             {
                 if (line.Stack.HasValue && stack != line.Stack.Value) continue;
+                var profile = profiles[stack];
+                var accuracy = profile.ThreeWay!.Accuracy;
                 string key = line.SolveOpen ? Hash(JsonSerializer.SerializeToUtf8Bytes(new {
-                    Algorithm = cfg.Chance.Turns == null ? "joint-1" : "joint-turn-dcfr-1",
+                    Algorithm = profile.Chance.Turns == null ? "joint-1" : "joint-turn-dcfr-1",
                     cfg.Rake, cfg.Cap, Sizing = cfg.SizesFor(line.Opener, stack),
-                    cfg.Chance, multi.Squeeze, multi.Samples, multi.Accuracy
+                    profile.Chance, multi.Squeeze, multi.Samples, Accuracy = accuracy
                 }, Json))[..16] : Hash(JsonSerializer.SerializeToUtf8Bytes(new {
-                    Algorithm = "sq-1", BaseKey = Key(line.Opener, stack), multi.Squeeze, multi.Samples, multi.Accuracy
+                    Algorithm = "sq-1", BaseKey = Key(line.Opener, stack), multi.Squeeze, multi.Samples, Accuracy = accuracy
                 }, Json))[..16];
                 jobs.Add(new(stack, line.Opener, key, line.Caller, line.SolveOpen));
+            }
+        }
+        // A targeted run can populate one large solution at a time. Preserve
+        // every other verified entry from the same configuration on disk.
+        var requested = new HashSet<Job>();
+        foreach (var id in selected)
+        {
+            var matches = jobs.Where(j => id == $"{j.Stack}" || id == $"{j.Stack}-{j.Label}").ToArray();
+            if (matches.Length == 0) throw new ArgumentException($"No matching stack or tree: {id}");
+            foreach (var j in matches)
+            {
+                requested.Add(j);
+                if (j.Caller.HasValue && !j.SolveOpen) requested.Add(new(j.Stack, j.Seat, Key(j.Seat, j.Stack)));
             }
         }
         var previous = new Dictionary<string, Entry>();
@@ -278,32 +320,40 @@ internal static class Batch
                 old.Stack == job.Stack && old.Opener == job.Seat && old.Caller == job.Caller && old.SolveOpen == job.SolveOpen &&
                 old.Field == job.Field && old.Digest == Hash(File.ReadAllBytes(path)))
                 entries[file] = old;
-            else pending.Add(job);
+            else if (selected.Length == 0 || requested.Contains(job)) pending.Add(job);
         }
 
         object sync = new();
+        ActiveProfile? info = null;
+        if (cfg.Focus is { } f)
+        {
+            var profile = profiles[f.Stack];
+            info = new(f.Stack, profile.Chance, profile.Accuracy, profile.ThreeWay?.Accuracy);
+        }
         void SaveIndex()
         {
             var available = jobs.Select(j => j.File).Where(entries.ContainsKey).Select(name => entries[name]).ToArray();
             var catalog = new IndexFile(Version, cfg.Name, cfg.Rake, cfg.Cap, cfg.Sizing, cfg.Chance, cfg.Accuracy,
-                Cards.Names, available, cfg.LimpRounds, cfg.ThreeWay);
+                Cards.Names, available, cfg.LimpRounds, cfg.ThreeWay, info);
             Write(indexPath, JsonSerializer.SerializeToUtf8Bytes(catalog, Json));
         }
 
         log($"{entries.Count}/{jobs.Count} verified from disk, {pending.Count} to solve");
         if (pending.Count == 0) { SaveIndex(); return; }
         var eq = new Equity();
-        var runouts = LoadRunouts(cfg, cacheDir, eq, log, cancel);
-        Projection? projection = null;
-        ThreeBoards? boards = null;
-        Run(pending.Where(j => j.Caller == null && !j.Field).ToArray());
-        var additional = pending.Where(j => j.Caller != null || j.Field).ToArray();
-        if (additional.Length == 0) return;
-        projection = LoadProjection(cfg, cacheDir, eq, log, cancel);
-        boards = new ThreeBoards(cfg.Chance.Flops, cfg.Workers, log, cancel);
-        Run(additional);
+        foreach (var batch in pending.GroupBy(j => profiles[j.Stack].Chance))
+        {
+            var profile = profiles[batch.First().Stack];
+            var runouts = LoadRunouts(profile, cacheDir, eq, log, cancel);
+            Run(batch.Where(j => j.Caller == null && !j.Field).ToArray(), runouts);
+            var additional = batch.Where(j => j.Caller != null || j.Field).ToArray();
+            if (additional.Length == 0) continue;
+            var projection = LoadProjection(profile, cacheDir, eq, log, cancel);
+            var boards = new ThreeBoards(profile.Chance.Flops, cfg.Workers, log, cancel);
+            Run(additional, runouts, projection, boards);
+        }
 
-        void Run(Job[] group)
+        void Run(Job[] group, Runouts runouts, Projection? projection = null, ThreeBoards? boards = null)
         {
             if (group.Length == 0) return;
             var queue = new ConcurrentQueue<Job>(group);
@@ -316,20 +366,21 @@ internal static class Batch
                 while (queue.TryDequeue(out var job))
                 {
                     cancel.ThrowIfCancellationRequested();
-                    Process(job, inside);
+                    Process(job, inside, runouts, projection, boards);
                 }
             });
         }
 
-        void Process(Job job, int inside)
+        void Process(Job job, int inside, Runouts runouts, Projection? projection, ThreeBoards? boards)
         {
+            var profile = profiles[job.Stack];
             var timer = Stopwatch.StartNew();
             var history = new List<Progress>();
             var rules = new Rules(job.Stack, cfg.Rake, cfg.Cap);
             Result result;
             if (job.Field)
             {
-                var tri = cfg.ThreeWay!;
+                var tri = profile.ThreeWay!;
                 var tree = new Squeeze.OpeningField(projection!, rules, cfg.SizesFor(job.Seat, job.Stack), job.Seat, tri.Squeeze);
                 result = tree.Solve(runouts, boards!, tri.Accuracy, inside, (p, r) =>
                 {
@@ -347,7 +398,7 @@ internal static class Batch
                     var first = JsonSerializer.Deserialize<Solution>(File.ReadAllBytes(Path.Combine(data, source.File)), Json)!;
                     range = first.Nodes[0].Actions.Single(a => a.Move == Move.Open).Mix;
                 }
-                var cfg3 = cfg.ThreeWay!;
+                var cfg3 = profile.ThreeWay!;
                 var tree = new Squeeze(projection!, rules, cfg.SizesFor(job.Seat, job.Stack), job.Seat, caller, range, cfg3.Squeeze);
                 result = SqueezeEngine.Solve(tree, runouts, boards!, cfg3.Accuracy, inside, (p, r) =>
                 {
@@ -359,7 +410,7 @@ internal static class Batch
             }
             else
             {
-                var accuracy = cfg.For(job.Seat);
+                var accuracy = profile.For(job.Seat);
                 result = Engine.Solve(eq, rules, cfg.SizesFor(job.Seat, job.Stack), job.Seat, runouts, accuracy, inside, (p, _) =>
                 {
                     history.Add(p);

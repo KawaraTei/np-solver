@@ -42,7 +42,13 @@ node tools/viewer.mjs check library
 node tools/viewer.mjs serve library 7361
 ```
 
-特定の条件を試す際は設定ファイルを別名でコピーし、出力先も分けてください。例えば `stacks` を `[100]`、`seats` を `["BTN"]` とし、`threeWay` を削除するとBTNの100bbだけを計算します。3人の分岐を使うときは `threeWay.lines` のオープナーを `seats` に含めます。同じ計算用キャッシュを共有できます。
+計算対象を絞るには最後にスタックまたは「スタック-木の名前」を指定します。下の例は100bbのBTN基本表と20bbのBTN・SB・BBを計算します。固定オープンに必要な20bbのBTN基本表も自動で計算します。深さだけなら `100` のように指定します。同じ設定で既に検証できた別の木は一覧に残ります。
+
+```powershell
+dotnet run -c Release --project src/NpSolver -- solve config/nl50.json library .local/cache 100-BTN 20-BTN.SB.BB
+```
+
+設定値そのものを変える際は設定ファイルを別名でコピーし、出力先も分けてください。3人の分岐を使うときは `threeWay.lines` のオープナーを `seats` に含めます。同じ計算用キャッシュを共有できます。
 
 ```powershell
 dotnet run -c Release --project src/NpSolver -- solve config/experiment.json .local/experiment .local/cache

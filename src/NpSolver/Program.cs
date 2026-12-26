@@ -22,13 +22,13 @@ try
         tri.Save(destination);
         Log($"Saved {new FileInfo(destination).Length / 1048576.0:F1} MiB");
     }
-    else if (args is ["solve", var config, var output, var cache])
-        Batch.Solve(Batch.ReadSettings(config), output, cache, Log, stop.Token);
+    else if (args is ["solve", var config, var output, var cache, .. var targets])
+        Batch.Solve(Batch.ReadSettings(config), output, cache, Log, stop.Token, targets);
     else if (args is ["audit", var settings, var cacheDir, var depth, var decision, .. var hands])
         Batch.Audit(Batch.ReadSettings(settings), cacheDir, int.Parse(depth), decision, hands, Log, stop.Token);
     else
     {
-        Console.Error.WriteLine("NpSolver solve <config.json> <output folder> <cache folder>");
+        Console.Error.WriteLine("NpSolver solve <config.json> <output folder> <cache folder> [stack or stack-tree] ...");
         Console.Error.WriteLine("NpSolver audit <config.json> <cache folder> <stack> <decision ID> <hand> ...");
         Console.Error.WriteLine("NpSolver prepare <cache file> <flop groups> <samples> <seed> <workers> [turn groups per flop]");
         Console.Error.WriteLine("NpSolver prepare3 <cache file> <samples per triple> <seed> <workers>");

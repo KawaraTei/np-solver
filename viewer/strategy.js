@@ -1,4 +1,11 @@
 export const seats = ["UTG", "HJ", "CO", "BTN", "SB", "BB"];
+// Read the effective settings recorded by the batch for this depth.
+export function profileFor(index, depth) {
+  const f = index.focus;
+  if (!f || f.stack !== depth) return index;
+  return { ...index, chance: f.chance, accuracy: f.accuracy,
+    threeWay: index.threeWay && { ...index.threeWay, accuracy: f.threeWayAccuracy } };
+}
 export const comparisonSpots = seats.slice(0, -1).flatMap(opener =>
   [opener, ...["BTN", "SB", "BB"].filter(d => seats.indexOf(d) > seats.indexOf(opener)).map(d => opener + "-" + d)]);
 export const steps = [

@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join, basename } from "node:path";
 import { createHash } from "node:crypto";
-import { groupKey } from "../viewer/strategy.js";
+import { groupKey, profileFor } from "../viewer/strategy.js";
 import { defense, benchmark } from "../viewer/defense.js";
 import { responseToThreeBet } from "./fold-response.mjs";
 
 const [folder = "library", depth = "100", id = "BTN-BB", ...selection] = process.argv.slice(2);
 const data = join(folder, "data");
-const cfg = JSON.parse(await readFile(join(data, "index.json")));
+const cfg = profileFor(JSON.parse(await readFile(join(data, "index.json"))), Number(depth));
 const entry = cfg.entries.find(e => e.stack === Number(depth) && groupKey(e) === id.split("-")[0]);
 assert(entry && basename(entry.file) === entry.file, "Missing solution");
 const bytes = await readFile(join(data, entry.file));
@@ -25,7 +25,8 @@ const bb = x => x == null ? "—" : x.toFixed(3);
 const pct = x => fmt(x, 1).padStart(6);
 const four = response.reply.actions.find(a => a.move === "FourBet");
 console.log(tree.stack + "bb", id, "open", n.facing, "3bet", report.raise.to, "4bet", four?.to ?? "—",
-  "rake", fmt(cfg.rake), "cap", cfg.cap, "flop", cfg.chance.flops, "turn", cfg.chance.turns ?? "—");
+  "rake", fmt(cfg.rake), "cap", cfg.cap, "flop", cfg.chance.flops, "public", cfg.chance.publicFlops ?? 1,
+  "turn", cfg.chance.turns ?? "—");
 console.log("Action     reach   / 1,326    combos    reference   delta (pp)");
 for (const a of report.actions) {
   const refValue = ref?.shares[a.move];

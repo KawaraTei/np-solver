@@ -1,7 +1,7 @@
 import {
   Library, readJson, seats, steps, moves, pct, ev, bb, label, color, sortActions, active, comboCount,
   expected, responders, gradient, stage, previous, title, describe, jamName, actionLine, rare, actionOrder,
-  groupKey, cutoff, reaches, threshold, minOwn, directId, comparisonSpots,
+  groupKey, cutoff, reaches, threshold, minOwn, directId, comparisonSpots, profileFor,
 } from "./strategy.js";
 import { defense, benchmark } from "./defense.js";
 
@@ -59,7 +59,7 @@ function urlState() {
   const first = lib.data.entries[0];
   const stack = Number(d) || studyStack || 100;
   const ok = lib.has(stack, id.split("-")[0]);
-  return { stack: ok ? stack : first.stack, id: ok ? id : first.opener, name, mode, study: tab === "study" };
+  return { stack: ok ? stack : first.stack, id: ok ? id : groupKey(first), name, mode, study: tab === "study" };
 }
 function hash() {
   const mode = view === "ev" ? "ev" : focusAction || "";
@@ -188,7 +188,8 @@ function raiseControls(opening) {
   }));
 }
 function threeControls() {
-  const lines = lib.data.threeWay.lines.filter(l => !(tree.stack === studyStack && l.solveOpen && l.opener === "BTN"));
+  const lines = lib.data.threeWay.lines.filter(l => (!l.stack || l.stack === tree.stack) &&
+    !(tree.stack === studyStack && l.solveOpen && l.opener === "BTN"));
   const keep = node.id.slice(tree.key.length).replace(/^-o/, "");
   const pick = line => {
     if (groupKey(line) === tree.key) return;
@@ -389,6 +390,7 @@ function controls() {
     go(studyStack, id, { study: true, keepFilter: !!actor });
   };
   $("#multi").hidden = !lib.data.entries.some(e => e.caller && !(e.solveOpen && e.opener === "BTN" && e.stack === studyStack));
+  $("#basic").disabled = !lib.has(tree.stack, opening);
   selected($("#basic"), !study && !tree.caller).onclick = () => {
     if (!tree.caller && !study) return;
     const suffix = node.id.slice(tree.key.length);
@@ -835,7 +837,7 @@ $("#share").onclick = async () => {
 
 $("#model").onclick = () => {
   if (!tree) return;
-  const m = lib.data, p = tree.history.at(-1), a = m.accuracy, s = m.sizing;
+  const m = profileFor(lib.data, tree.stack), p = tree.history.at(-1), a = m.accuracy, s = m.sizing;
   const details = el("div", "explanation");
   function section(name, text) {
     details.append(el("h3", "", name), el("p", "", text));
