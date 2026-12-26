@@ -19,7 +19,7 @@ export function endings(tree) {
       const seats = order.filter(s => live.includes(s) && !out.has(s));
       if (seats.length !== 2) continue;
       const paid = new Map();
-      if (tree.caller) paid.set(tree.opener, tree.nodes[0].facing);
+      if (tree.caller && !tree.solveOpen) paid.set(tree.opener, tree.nodes[0].facing);
       for (const edge of path) paid.set(edge.node.actor, edge.action.to);
       if (seats.some(s => paid.get(s) !== node.facing)) continue;
       list.push({
@@ -53,7 +53,7 @@ export async function transfer(library, stack, id, move) {
   if (!end) throw Error("2人でフロップに進む局面を選んでください");
   const ranges = new Map(end.seats.map(seat => [seat, new Float64Array(combos.length).fill(1)]));
   const path = end.path.map(e => [key, e.node.id, e.action.move]);
-  if (tree.caller) path.unshift([tree.opener, tree.opener, "Open"]);
+  if (tree.caller && !tree.solveOpen) path.unshift([tree.opener, tree.opener, "Open"]);
   const steps = await Promise.all(path.map(async ([group, nodeId, choice]) => {
     const t = await library.get(stack, group, nodeId);
     const n = t.nodes.find(n => n.id === nodeId);

@@ -18,7 +18,7 @@ async function fromLibrary([folder, depth, id, move, board, destination]) {
     if (cache.has(key)) return cache.get(key);
     const buf = await readFile(join(dataDir, entry.file));
     if (createHash("sha256").update(buf).digest("hex") !== entry.digest) throw Error("計算ファイルが一致しません");
-    const tree = { ...JSON.parse(buf), key, caller: entry.caller };
+    const tree = { ...JSON.parse(buf), key, caller: entry.caller, solveOpen: entry.solveOpen };
     cache.set(key, tree);
     return tree;
   } };

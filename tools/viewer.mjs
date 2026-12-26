@@ -6,28 +6,29 @@ import { join, resolve, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { strict as assert } from "node:assert";
+import { groupKey as key, comboCount } from "../viewer/strategy.js";
+import { responseToThreeBet } from "./fold-response.mjs";
 
 const ui = fileURLToPath(new URL("../viewer/", import.meta.url));
-const assets = ["index.html", "mark.svg", "app.js", "strategy.js", "theme.css",
+const assets = ["index.html", "mark.svg", "app.js", "strategy.js", "defense.js", "theme.css",
   "river.html", "river.css", "river-ui.js", "river-report.js", "river-worker.js",
   "river-cards.js", "river-solver.js", "river-source.js"];
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml" };
 const [cmd, folder = "library", arg] = process.argv.slice(2);
 const data = resolve(folder, "data");
-const group = "(?:UTG|HJ|CO|BTN|SB)(?:\\.(?:HJ|CO|BTN|SB)\\.BB)?";
+const group = "(?:UTG|HJ|CO|BTN|SB)(?:\\.(?:HJ|CO|BTN|SB)\\.BB(?:\\.joint)?)?";
 const namePattern = new RegExp("^\\d+-" + group + "-[a-f0-9]{16}\\.json$");
-const packPattern = new RegExp("^(" + group + ")(?:-summary|(?:-(?:HJ|CO|BTN|SB|BB|[cfrjl]))*-hands)\\.json$");
-const key = e => e.caller ? [e.opener, e.caller, "BB"].join(".") : e.opener;
+const packPattern = new RegExp("^(" + group + ")(?:-summary|(?:-(?:HJ|CO|BTN|SB|BB|[ocfrjl]))*-hands)\\.json$");
 const encode = value => Buffer.from(JSON.stringify(value));
 
 function catalogBytes(catalog) {
-  const entries = catalog.entries.map(({stack, opener, caller, decisions}) => ({stack, opener, caller, decisions}));
+  const entries = catalog.entries.map(({stack, opener, caller, solveOpen, decisions}) => ({stack, opener, caller, solveOpen, decisions}));
   return encode({ ...catalog, entries });
 }
 
 // Transpose stack-major files into one navigation summary per line and one
 // hand table per decision. Comparing 15 depths never fetches 15 whole trees.
-function bundle(trees) {
+function bundle(trees, names) {
   const details = new Map();
   const rows = trees.map(t => {
     const nodes = t.nodes.map(({ own, actions, ...n }) => {
@@ -35,7 +36,8 @@ function bundle(trees) {
       assert(packPattern.test(file));
       if (!details.has(file)) details.set(file, []);
       const hands = actions.map(({ move, mix, ev }) => ({ move, mix, ev }));
-      details.get(file).push({ stack: t.stack, own, actions: hands });
+      const foldAfterRaise = responseToThreeBet(names, t, { ...n, actions })?.fold;
+      details.get(file).push({ stack: t.stack, own, actions: hands, foldAfterRaise });
       return { ...n, actions: actions.map(({ mix, ev, ...a }) => a) };
     });
     return { stack: t.stack, opener: t.opener, history: [t.history.at(-1)], nodes };
@@ -65,7 +67,7 @@ async function servePack(name) {
   if (!entries.length) throw new Error();
   const revision = entries.map(e => e.digest).join("-");
   if (cache.get(seat)?.revision !== revision) {
-    const files = Promise.all(entries.map(checkedTree)).then(rows => bundle(rows.map(r => r.tree)));
+    const files = Promise.all(entries.map(checkedTree)).then(rows => bundle(rows.map(r => r.tree), catalog.hands));
     cache.set(seat, { revision, files });
     files.catch(() => { if (cache.get(seat)?.files === files) cache.delete(seat); });
   }
@@ -102,9 +104,18 @@ async function inspect(writeTo) {
     assert.equal(ids.size, e.decisions);
     assert.equal(tree.nodes[0].id, key(e));
     if (e.caller) {
-      assert(groups.has(e.stack + "/" + e.opener), "Missing opening range");
-      assert.equal(tree.nodes[0].actor, e.caller);
-      const blind = tree.nodes.find(n => n.id === key(e) + "-c");
+      const response = key(e) + (e.solveOpen ? "-o" : "");
+      if (e.solveOpen) {
+        const start = tree.nodes[0];
+        assert.equal(start.actor, e.opener);
+        assert.equal(start.probability, 1);
+        assert.equal(start.actions.find(a => a.move === "Open")?.next, response);
+        const fold = tree.nodes.find(n => n.id === response + "-f");
+        assert.equal(fold.actor, "BB");
+        assert(!fold.actions.some(a => a.move === "Squeeze"));
+      } else assert(groups.has(e.stack + "/" + e.opener), "Missing opening range");
+      assert.equal(tree.nodes.find(n => n.id === response).actor, e.caller);
+      const blind = tree.nodes.find(n => n.id === response + "-c");
       assert.equal(blind.actor, "BB");
       assert(Math.abs(blind.pot - (2 * blind.facing + (e.caller === "SB" ? 1 : 1.5))) < 1e-5);
     }
@@ -120,6 +131,23 @@ async function inspect(writeTo) {
       assert(n.probability >= 0 && n.probability <= 1 && n.pot >= 1.5, msg);
       assert.equal(n.own.length, 169);
       assert(n.own.every(x => x >= 0 && x <= 1));
+      const response = responseToThreeBet(catalog.hands, tree, n);
+      if (response) {
+        const three = n.actions.find(a => a.move === "ThreeBet");
+        const fold = response.reply.actions.find(a => a.move === "Fold");
+        // Reconstruct the unconditional arrival masses independently of the
+        // C# engine. Saved per-hand frequencies are rounded to five decimals.
+        let arrives = 0, raises = 0, folded = 0;
+        for (const [i, name] of catalog.hands.entries()) {
+          const p = response.reach[i] * comboCount(name) / 1326;
+          arrives += p;
+          raises += p * three.mix[i];
+          folded += p * three.mix[i] * response.fold[i];
+        }
+        assert(Math.abs(arrives - n.probability) < .00003, msg + " blocker reach");
+        assert(Math.abs(raises - response.reply.probability) < .00003, msg + " 3-bet reach");
+        assert(Math.abs(folded - response.reply.probability * fold.frequency) < .00003, msg + " opener fold");
+      }
       assert(Math.abs(n.actions.reduce((s, a) => s + a.frequency, 0) - 1) < 1e-6, msg);
       for (const a of n.actions) {
         assert(!a.next || ids.has(a.next), msg);
@@ -148,7 +176,7 @@ async function inspect(writeTo) {
     for (const item of await readdir(join(writeTo, "data")))
       assert(allowance.has(item), "Stale data present. Export into a new directory.");
     for (const groupTrees of trees.values()) {
-      for (const [name, contents] of bundle(groupTrees)) {
+      for (const [name, contents] of bundle(groupTrees, catalog.hands)) {
         assert(packPattern.test(name) && allowance.has(name));
         await writeFile(join(writeTo, "data", name), contents);
       }

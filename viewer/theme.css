@@ -79,6 +79,20 @@ h1 {font-size:1.38rem;font-weight:650;line-height:1.22;letter-spacing:-.04em;mar
 .icon {display:inline-grid;place-items:center;width:36px;height:36px;color:var(--muted);border-radius:8px}
 #favorite[aria-pressed=true] svg {fill:#ffcd69;color:#ffcd69}
 .mode {margin-left:auto}
+#defense {display:flex;align-items:center;justify-content:center;gap:5px;min-height:34px;padding:0 9px;white-space:nowrap;color:var(--mint);border-radius:7px;background:var(--tint);font-weight:600;font-size:.88rem}
+#defense svg {width:16px;height:16px}
+.defense-panel p {line-height:1.55;margin:8px 0}
+.defense-panel p:first-child {margin:0 0 15px}
+.defense-panel a,.defense-panel h3 strong,.defense-row strong {color:var(--mint)}
+.defense-panel h3 {display:flex;align-items:center;justify-content:space-between;font-size:1rem;margin:21px 0 10px}
+.defense-panel .split tr:last-child td {border:0}
+.defense-panel .split td {padding:8px 0}
+.defense-tabs button {flex:1;white-space:nowrap}
+.defense-row {display:grid;grid-template-columns:16% 26% 28% 30%;align-items:center;text-align:right;width:100%;min-height:40px;border-bottom:1px solid var(--line);font-size:.9rem;padding:0 5px}
+.defense-head {font-size:.8rem;color:var(--muted);min-height:50px;white-space:pre-line;line-height:1.35;position:sticky;top:60px;background:#151f2e}
+.defense-row > :first-child {text-align:left}
+.defense-row[aria-pressed=true] {background:var(--tint)}
+.defense-row:hover:not(.defense-head) {background:#23334b}
 #history {display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--soft);font-size:.91rem;margin:-7px 0 13px}
 #history:has(.small-pot:only-child),.small-pot {display:none}
 .trail {display:flex;flex-wrap:wrap;gap:3px 9px}
@@ -356,6 +370,10 @@ dialog::backdrop {background:#030811af;backdrop-filter:blur(3px)}
   .line {min-height:54px;gap:1px}
   .icon {width:34px;height:36px}
   .icon svg {width:18px}
+  #defense {padding:0 7px;font-size:.8rem}
+  .defense-panel p {font-size:.8rem}
+  .defense-panel h3 {font-size:.94rem}
+  .segments.defense-tabs button {font-size:.8rem;padding-inline:3px;height:33px}
   #grid {aspect-ratio:1.04;gap:2px}
   .cell {font-size:clamp(.75rem,3.34cqw,1rem);font-family:Arial,sans-serif;letter-spacing:-.055em;border-radius:3px}
   #grid.numeric {aspect-ratio:.9}
@@ -379,6 +397,7 @@ dialog::backdrop {background:#030811af;backdrop-filter:blur(3px)}
   .baseline,.hint {font-size:.78rem;margin-top:9px}
   #dialogBody {padding:15px}
   .dialog-head {padding:10px 14px 10px 17px}
+  .defense-head {top:56px}
   .compare-row {font-size:.85rem;padding:0 3px}
   .compare-label {font-size:.75rem;top:56px}
   .depth-picker {grid-template-columns:repeat(3,1fr)}
@@ -409,6 +428,9 @@ dialog::backdrop {background:#030811af;backdrop-filter:blur(3px)}
   .compare-row {font-size:.8rem}
 }
 @media (max-width:344px) {
+  #defense svg {display:none}
+  .segments.defense-tabs button,.defense-head {font-size:.75rem}
+  .defense-row {padding-inline:0}
   #game {font-size:.75rem}
   .tools button {padding-inline:3px}
   #game span {display:none}

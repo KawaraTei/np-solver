@@ -18,7 +18,8 @@ export const moves = {
   Call: { name: "コール", color: "call" },
   Fold: { name: "フォールド", color: "fold" },
 };
-export const pct = n => n > 0 && n < .0005 ? "<0.1%" : (100 * n).toFixed(1) + "%";
+export const pct = n => n > 0 && n < .0005 ? "<0.1%" :
+  n >= .9995 && n < 1 ? ">99.9%" : (100 * n).toFixed(1) + "%";
 export const threshold = n => n.id.includes(".") ? .001 : .0001;
 export const rare = n => n.probability < threshold(n);
 export const cutoff = n => threshold(n) * 100 + "%未満";
@@ -81,7 +82,7 @@ export function jamName(n) {
 }
 export function actionLine(tree, n, comparison = false) {
   if (tree.caller) {
-    const line = [tree.opener + " " + bb(tree.nodes[0].facing)];
+    const line = tree.solveOpen ? [] : [tree.opener + " " + bb(tree.nodes[0].facing)];
     for (const {node, action} of previous(tree, n.id)) {
       const move = action.move === "Jam" && comparison ? "All-in" : action.move === "Squeeze" ?
         "SQ " + bb(action.to) : ["Call", "Fold", "Jam"].includes(action.move) ? label(action) : bb(action.to);
@@ -89,15 +90,15 @@ export function actionLine(tree, n, comparison = false) {
     }
     return line;
   }
-  return previous(tree, n.id).filter(e => e.action.move !== "Fold").map(e => {
+  return previous(tree, n.id).filter(e => e.action.move !== "Fold" || e.node.actor === "SB").map(e => {
     const a = e.action;
-    const move = a.move === "Limp" ? "リンプ" : a.move === "Jam" && comparison ? jamName(n) :
+    const move = a.move === "Fold" ? label(a) : a.move === "Limp" ? "リンプ" : a.move === "Jam" && comparison ? jamName(n) :
       a.move === "Jam" || a.move === "Iso" ? label(a) : bb(a.to);
     return e.node.actor + " " + move;
   });
 }
 
-export const groupKey = e => e.caller ? [e.opener, e.caller, "BB"].join(".") : e.opener;
+export const groupKey = e => e.caller ? [e.opener, e.caller, "BB"].join(".") + (e.solveOpen ? ".joint" : "") : e.opener;
 export class Library {
   constructor(index) {
     this.data = index;
@@ -142,7 +143,11 @@ export class Library {
             return { ...a, ...values };
           });
           nodes[index] = { ...n, own: row.own, actions };
-          group.set(t.stack, { ...t, key, caller: entry.caller, nodes });
+          if (row.foldAfterRaise) {
+            if (row.foldAfterRaise.length !== 169) throw new Error("Mismatched BB responses");
+            nodes[index].foldAfterRaise = row.foldAfterRaise;
+          }
+          group.set(t.stack, { ...t, key, caller: entry.caller, solveOpen: entry.solveOpen, nodes });
         }
         return group;
       }).catch(err => { this.cache.delete(id); throw err; });
