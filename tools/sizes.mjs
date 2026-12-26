@@ -37,6 +37,7 @@ for (const folder of folders) {
     else {
       close(defenderEv + openerEv + rake, first.pot);
       assert(rake >= -1e-7 && rake <= context.cap + 1e-7);
+      if (!context.rake) close(rake, 0, 1e-8);
     }
     close(trend.at(-1).defender, defenderEv);
     close(trend.at(-1).opener, openerEv);
@@ -71,7 +72,7 @@ for (const folder of folders) {
   }
 }
 assert(context);
-console.log(context.stack + "bb", context.source, context.open, "seed", context.chance.seed,
+console.log(context.stack + "bb", context.source, context.open, "rake", rate(context.rake), "cap", context.cap, "seed", context.chance.seed,
   "flops", context.chance.flops, "public", context.chance.publicFlops ?? 1,
   "turn", context.chance.turns ?? "-", "steps", context.accuracy.postflop ?? context.accuracy.headsUp,
   "rounds", context.accuracy.rounds);

@@ -8,7 +8,7 @@ internal static partial class Batch
     private sealed record Search(Seat[] Defenders, double[] ThreeBets, double[]? FourFactors = null,
         SizeMode Mode = SizeMode.Fixed, bool AddMinimum = false, bool AddReference = false,
         bool Flat = true, bool SwapPosition = false, double[]? FourBets = null);
-    private sealed record SizePlan(int Stack, string Opening, Search[] Searches, bool Field = false);
+    private sealed record SizePlan(int Stack, string Opening, Search[] Searches, bool Field = false, bool NoRake = false);
 
     private static IEnumerable<DirectStudy> Candidates(Search s, Settings cfg, Seat opener,
         double[] range, int stack)
@@ -93,7 +93,9 @@ internal static partial class Batch
         if (op != entry.Opener || root.Level != 1 || entry.Stack != source.Stack || root.Id != plan.Opening ||
             open.To != cfg.Sizing.Opens[(int)op] || index.Rake != cfg.Rake || index.Cap != cfg.Cap)
             throw new InvalidDataException("Use matching stack, open amount and rake.");
-        var rules = new Rules(stack, cfg.Rake, cfg.Cap);
+        // Keep validating the original source and locking its opening mix.
+        // Only the game played after the open can be made rake-free.
+        var rules = plan.NoRake ? new Rules(stack) : new Rules(stack, cfg.Rake, cfg.Cap);
         var accuracy = cfg.Accuracy;
         var eq = new Equity();
         var trials = plan.Searches.SelectMany(s => Candidates(s, cfg, op, open.Mix, stack)).ToArray();
@@ -104,10 +106,10 @@ internal static partial class Batch
         object context = plan.Field
             ? new { Algorithm = "field-sizes-1", Stack = stack, Opener = op, Open = open.To,
                 Source = plan.Opening, entry.Digest, cfg.Chance, Accuracy = cfg.ThreeWay!.Accuracy,
-                cfg.Rake, cfg.Cap, Field = true, Sizing = cfg.SizesFor(op, stack), cfg.ThreeWay.Samples,
+                rules.Rake, rules.Cap, Field = true, Sizing = cfg.SizesFor(op, stack), cfg.ThreeWay.Samples,
                 Squeeze = cfg.ThreeWay.Multiplier(stack, true) }
             : new { Algorithm = "direct-sizes-2", Stack = stack, Opener = op, Open = open.To,
-                Source = plan.Opening, entry.Digest, cfg.Chance, cfg.Accuracy, cfg.Rake, cfg.Cap };
+                Source = plan.Opening, entry.Digest, cfg.Chance, cfg.Accuracy, rules.Rake, rules.Cap };
         Directory.CreateDirectory(folder);
         using var guard = new FileStream(Path.Combine(folder, ".sizes.lock"), FileMode.OpenOrCreate, FileAccess.Write,
             FileShare.None, 1, FileOptions.DeleteOnClose);
