@@ -1,0 +1,48 @@
+{
+  "stack": 100,
+  "opening": "CO.field",
+  "searches": [
+    {
+      "defenders": [
+        "BTN",
+        "SB",
+        "BB"
+      ],
+      "threeBets": [
+        7.5,
+        9.5,
+        11.5,
+        13.5
+      ],
+      "fourFactors": [
+        2,
+        2.25,
+        2.5
+      ],
+      "addReference": true
+    },
+    {
+      "defenders": [
+        "SB"
+      ],
+      "threeBets": [
+        11.5
+      ],
+      "fourBets": [
+        23.5
+      ]
+    },
+    {
+      "defenders": [
+        "BB"
+      ],
+      "threeBets": [
+        13.5
+      ],
+      "fourBets": [
+        28
+      ]
+    }
+  ],
+  "field": true
+}

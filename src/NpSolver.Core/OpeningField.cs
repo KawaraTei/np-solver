@@ -36,6 +36,7 @@ public sealed partial class Squeeze
         private readonly Projection projection;
         private readonly FoldProjector projector;
         private readonly Seat opener;
+        private readonly DirectStudy? study;
         private readonly Response[] responses;
         private readonly Strategy first = new(2);
         private readonly double[] scratch = new double[Classes];
@@ -43,16 +44,21 @@ public sealed partial class Squeeze
         private bool finished;
         public static string Group(Seat opener) => opener + ".field";
 
-        public OpeningField(Projection projection, Rules rules, Sizing sizes, Seat opener, double? squeezeMultiple)
+        public OpeningField(Projection projection, Rules rules, Sizing sizes, Seat opener, double? squeezeMultiple,
+            DirectStudy? study = null)
         {
             if (opener < Seat.UTG || opener > Seat.BTN) throw new ArgumentOutOfRangeException(nameof(opener));
             this.projection = projection;
             this.opener = opener;
+            this.study = study;
+            study?.Check(rules.Stack, opener, sizes.Opens[(int)opener]);
+            if (study is { Flat: false } or { SwapPosition: true })
+                throw new ArgumentException("The field requires natural postflop order and flats.");
             projector = new(projection);
             var order = Enum.GetValues<Seat>();
             responses = order.Where(d => d > opener && d < Seat.BB).Select(d =>
                 new Response(order.Where(e => e > d).Select(e =>
-                    new Squeeze(projection, rules, sizes, opener, d, One, squeezeMultiple, e)).ToArray())).ToArray();
+                    new Squeeze(projection, rules, sizes, opener, d, One, squeezeMultiple, e, study)).ToArray())).ToArray();
             Prepare();
         }
 
@@ -61,12 +67,19 @@ public sealed partial class Squeeze
             projection = previous.projection;
             projector = previous.projector;
             opener = previous.opener;
+            study = previous.study;
             responses = next;
             Prepare();
         }
 
         private void Prepare()
         {
+            if (study != null)
+                for (int h = 0; h < Classes; ++h)
+                {
+                    first.Play[0][h] = 1 - study.Opening[h];
+                    first.Play[1][h] = study.Opening[h];
+                }
             foreach (var r in responses)
                 for (int i = 1; i < r.Lanes.Length; ++i) Advance(r.Lanes[i - 1], r.Lanes[i]);
         }
@@ -99,8 +112,8 @@ public sealed partial class Squeeze
                 for (int h = 0; h < Classes; h++) scratch[h] *= r.Prior[h];
             }
             for (int h = 0; h < Classes; h++)
-                scratch[h] = pass == Pass.Best ? Math.Max(0, first.Value[1][h]) : first.Value[1][h] * first.Play[1][h];
-            if (pass == Pass.Train) first.DiscountedUpdate(One, scratch, step);
+                scratch[h] = pass == Pass.Best && study == null ? Math.Max(0, first.Value[1][h]) : first.Value[1][h] * first.Play[1][h];
+            if (pass == Pass.Train && study == null) first.DiscountedUpdate(One, scratch, step);
             return Mean(scratch);
         }
 
@@ -237,11 +250,12 @@ public sealed partial class Squeeze
                 var (next, gain) = tree.Refine(data, boards, accuracy, blend, round, workers, cancel);
                 tree = next;
                 tree.Train(round == accuracy.Rounds ? accuracy.Preflop : accuracy.Warmup, cancel);
-                var previous = result.Spots[0].Mix[1];
+                var previous = result;
                 result = tree.Finish();
                 double delta = 0;
-                for (int h = 0; h < Classes; h++)
-                    delta += Combos(h) * Math.Abs(previous[h] - result.Spots[0].Mix[1][h]) / Pairs;
+                if (study != null) delta = study.Delta(result, previous);
+                else for (int h = 0; h < Classes; h++)
+                    delta += Combos(h) * Math.Abs(previous.Spots[0].Mix[1][h] - result.Spots[0].Mix[1][h]) / Pairs;
                 Report(new(round, result.OpenRate, result.Gain, gain, delta));
             }
             return result;

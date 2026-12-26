@@ -16,6 +16,7 @@ public sealed partial class Squeeze
     private readonly double? squeeze;
     private readonly Seat[] seats;
     private readonly Seat? fieldThird;
+    private readonly DirectStudy? study;
     private double[]? priorToResponse;
     private readonly List<Node> nodes = [];
     private readonly List<End> calls = [];
@@ -58,7 +59,7 @@ public sealed partial class Squeeze
         : this(projection, rules, sizes, opener, caller, openingRange, squeezeMultiple, null) { }
 
     private Squeeze(Projection projection, Rules rules, Sizing sizes, Seat opener, Seat caller,
-        double[]? openingRange, double? squeezeMultiple, Seat? fieldThird)
+        double[]? openingRange, double? squeezeMultiple, Seat? fieldThird, DirectStudy? study = null)
     {
         sizes.Check();
         rules.Check();
@@ -71,6 +72,7 @@ public sealed partial class Squeeze
         this.sizes = sizes;
         squeeze = squeezeMultiple;
         this.fieldThird = fieldThird;
+        this.study = study;
         seats = [opener, caller, fieldThird ?? Seat.BB];
         dead = rules.Dead + 1.5 - seats.Sum(s => s.Blind());
         SolveOpen = openingRange == null;
@@ -161,9 +163,20 @@ public sealed partial class Squeeze
                     ip ? sizes.FourIp : sizes.FourOop;
                 Seat? direct = level == 2 && !fixedMultiple ? seat :
                     level == 3 && actor == 0 && live != 7 ? seats[raiser] : null;
-                double size = sizes.Reraise(rules.Stack, seats[0], direct, level, facing, mult, facing + lastRaise);
-                if (squeezing && !fixedMultiple) size = (double)((decimal)size + (decimal)facing);
-                if (size < rules.Stack) Add(squeezing ? Move.Squeeze : level == 2 ? Move.ThreeBet : Move.FourBet, size, "r");
+                // A blind's squeeze after another player called, or a
+                // cold 4-bet, must not change with its direct 3-bet menu.
+                if (study != null && direct == study.Defender && !squeezing)
+                {
+                    var amounts = study.Amounts(level, facing);
+                    for (int i = 0; i < amounts.Length; ++i)
+                        Add(level == 2 ? Move.ThreeBet : Move.FourBet, amounts[i], amounts.Length == 1 ? "r" : "r" + i);
+                }
+                else
+                {
+                    double size = sizes.Reraise(rules.Stack, seats[0], direct, level, facing, mult, facing + lastRaise);
+                    if (squeezing && !fixedMultiple) size = (double)((decimal)size + (decimal)facing);
+                    if (size < rules.Stack) Add(squeezing ? Move.Squeeze : level == 2 ? Move.ThreeBet : Move.FourBet, size, "r");
+                }
             }
             Add(Move.Jam, rules.Stack, "j");
         }
@@ -287,7 +300,7 @@ public sealed partial class Squeeze
         double blend, int round, int workers, CancellationToken cancel)
     {
         if (!finalized) throw new InvalidOperationException("Finalize ranges before repricing.");
-        var next = new Squeeze(projection, rules, sizes, seats[0], seats[1], SolveOpen ? null : ranges[0].Weight, squeeze, fieldThird);
+        var next = new Squeeze(projection, rules, sizes, seats[0], seats[1], SolveOpen ? null : ranges[0].Weight, squeeze, fieldThird, study);
         Collect(root);
         var gains = new double[calls.Count];
         var opt = new ParallelOptions { MaxDegreeOfParallelism = workers, CancellationToken = cancel };

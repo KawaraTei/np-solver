@@ -46,16 +46,7 @@ public static class Engine
                 for (int i = 0; i < Classes; ++i)
                     delta += Combos(i) * Math.Abs(result.Spots[0].Mix[1][i] - previous.Spots[0].Mix[1][i]) / Pairs;
             }
-            else
-            {
-                // The opening is locked. Measure movement at the defender's
-                // decision, conditioning on reaching it with legal cards.
-                var response = result.Spots[1];
-                for (int i = 0; i < Classes; ++i)
-                for (int a = 0; a < response.Choices.Length; ++a)
-                    delta += Combos(i) * response.Reach[i] *
-                        Math.Abs(response.Mix[a][i] - previous.Spots[1].Mix[a][i]) / (2 * Pairs * result.OpenRate);
-            }
+            else delta = study.Delta(result, previous);
             Report(new(round, result.OpenRate, result.Gain, postGain, delta));
         }
         return result;

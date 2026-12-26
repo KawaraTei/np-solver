@@ -53,6 +53,26 @@ internal static class ThreeChecks
                 Near(sb.Choices.Single(c => c.Move == Move.Squeeze).To, 13.8, 1e-10, "SB squeeze after BTN call");
                 Near(nodes[group + "-SB-c-BB"].Choices.Single(c => c.Move == Move.Squeeze).To, 15.8,
                     1e-10, "SB call adds the whole open including the blind");
+                var trial = new DirectStudy(Seat.SB, result.Spots[0].Mix[1],
+                    [new(8, [16, 19]), new(12, [25])]);
+                var study = new Squeeze.OpeningField(projection, rules, sizing, opener, null, trial);
+                study.Train(15);
+                var report = study.Finish();
+                var direct = trial.Decision(report);
+                var treeById = report.Spots.ToDictionary(n => n.Id);
+                That(report.Spots[0].Mix[1].SequenceEqual(trial.Opening), "Locked CO in field study");
+                That(trial.Values(report).Rake == null, "Two players do not account for the entire pot");
+                Near(treeById[sb.Id].Choices.Single(c => c.Move == Move.Squeeze).To, 13.8, 1e-10,
+                    "SB direct size must not change its squeeze after a flat");
+                foreach (var line in trial.Lines)
+                {
+                    var cold = treeById[direct.Choices.Single(a => a.To == line.ThreeBet).Next!];
+                    That(cold.Actor == Seat.BB && cold.Choices.Any(a => a.Move == Move.FourBet),
+                        "BB must still act after SB raises");
+                    var back = treeById[cold.Choices.Single(a => a.Move == Move.Fold).Next!];
+                    That(back.Actor == opener && back.Choices.Where(a => a.Move == Move.FourBet)
+                        .Select(a => a.To).SequenceEqual(line.FourBets), "CO reply after BB folds");
+                }
             }
             That(sb.Actor == Seat.SB && sb.Choices[0].Next == bb.Id, "SB must act after BTN flat, before BB");
             Near(bb.Pot, sizing.Opens[(int)opener] * 2 + 1.5, 1e-10, "No double blind");

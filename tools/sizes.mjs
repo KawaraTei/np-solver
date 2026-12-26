@@ -30,10 +30,14 @@ for (const folder of folders) {
     assert(solution.id === name && solution.history.length === context.accuracy.rounds + 1);
     assert(seats.indexOf(defender) > seats.indexOf(context.opener));
     const { defenderEv, openerEv, rake, actions, gain } = summary;
-    const first = solution.nodes[1];
+    const first = solution.nodes.find(n => n.id === solution.nodes[0].id + "-" + defender);
     assert(first.actor === defender && first.level === 2);
-    close(defenderEv + openerEv + rake, first.pot);
-    assert(rake >= -1e-7 && rake <= context.cap + 1e-7 && gain >= -1e-7);
+    assert(gain >= -1e-7);
+    if (context.field) assert.equal(rake, null);
+    else {
+      close(defenderEv + openerEv + rake, first.pot);
+      assert(rake >= -1e-7 && rake <= context.cap + 1e-7);
+    }
     close(trend.at(-1).defender, defenderEv);
     close(trend.at(-1).opener, openerEv);
     const freq = (as,m) => as.filter(a => a.move === m).reduce((s,a) => s+a.frequency,0);
@@ -43,7 +47,7 @@ for (const folder of folders) {
     };
     const initial = dist(actions);
     const paths = actions.filter(a => a.move === "ThreeBet").map(a => ({
-      to: a.to, frequency: a.frequency, reply: dist(a.next),
+      to: a.to, frequency: a.frequency, passed: context.field ? a.passed : 1, reply: dist(a.next),
       fours: a.next.filter(b => b.move === "FourBet").map(b => ({
         to: b.to, frequency: b.frequency, reply: dist(b.next)
       }))
@@ -58,23 +62,25 @@ for (const folder of folders) {
       menus.push({ defender, flat, swapPosition, paths, ...row });
       continue;
     }
-    const [{ to: three, reply, fours: [{ to: four, reply: afterFour }] }] = paths;
+    assert(paths.every(p => Number.isFinite(p.passed) && p.passed >= 0 && p.passed <= 1 + 1e-7));
+    const [{ to: three, passed, reply, fours: [{ to: four, reply: afterFour }] }] = paths;
     if (!groups.has(key)) groups.set(key, { defender, flat, swapPosition, fixed: [] });
     const list = groups.get(key).fixed;
     assert(!list.some(v => v.three === three && v.four === four), "Duplicate pair in " + key);
-    list.push({ three, four, reply, afterFour, ...row });
+    list.push({ three, four, passed, reply, afterFour, ...row });
   }
 }
 assert(context);
 console.log(context.stack + "bb", context.source, context.open, "seed", context.chance.seed,
   "flops", context.chance.flops, "public", context.chance.publicFlops ?? 1,
-  "turn", context.chance.turns ?? "-", "steps", context.accuracy.postflop, "rounds", context.accuracy.rounds);
+  "turn", context.chance.turns ?? "-", "steps", context.accuracy.postflop ?? context.accuracy.headsUp,
+  "rounds", context.accuracy.rounds);
 const results = [];
 for (const [id, group] of [...groups].sort()) {
   const { fixed } = group;
   fixed.sort((a,b) => a.three-b.three || a.four-b.four);
   const byThree = Map.groupBy(fixed, v => v.three);
-  // CO chooses one four-bet size in each restricted game. Compare ex-ante
+  // Opener chooses one four-bet size in each restricted game. Compare ex-ante
   // values at the SAME initial action, not conditional on choosing a 3-bet.
   const picks = [...byThree.values()].map(list => best(list, v => v.openerEv));
   const selected = best(picks, v => v.defenderEv);

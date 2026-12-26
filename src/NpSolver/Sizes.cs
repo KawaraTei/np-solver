@@ -5,16 +5,17 @@ using NpSolver;
 internal static partial class Batch
 {
     private enum SizeMode { Fixed, ChooseFour, Menu }
-    private sealed record Search(Seat[] Defenders, double[] ThreeBets, double[] FourFactors,
+    private sealed record Search(Seat[] Defenders, double[] ThreeBets, double[]? FourFactors = null,
         SizeMode Mode = SizeMode.Fixed, bool AddMinimum = false, bool AddReference = false,
-        bool Flat = true, bool SwapPosition = false);
-    private sealed record SizePlan(int Stack, string Opening, Search[] Searches);
+        bool Flat = true, bool SwapPosition = false, double[]? FourBets = null);
+    private sealed record SizePlan(int Stack, string Opening, Search[] Searches, bool Field = false);
 
     private static IEnumerable<DirectStudy> Candidates(Search s, Settings cfg, Seat opener,
         double[] range, int stack)
     {
-        if (s.Defenders.Length == 0 || s.ThreeBets.Length > 12 || s.FourFactors.Length > 10 ||
-            s.FourFactors.Any(x => !(x > 1)) || s.ThreeBets.Distinct().Count() != s.ThreeBets.Length)
+        var factors = s.FourFactors ?? [];
+        if (s.Defenders.Length == 0 || s.ThreeBets.Length > 12 || factors.Length > 10 || s.FourBets?.Length > 10 ||
+            factors.Any(x => !(x > 1)) || s.ThreeBets.Distinct().Count() != s.ThreeBets.Length)
             throw new ArgumentException("Invalid sizing grid.");
         double open = cfg.Sizing.Opens[(int)opener];
         foreach (var d in s.Defenders)
@@ -24,8 +25,9 @@ internal static partial class Batch
             var lines = new List<RaiseLine>();
             foreach (var t in s.ThreeBets.Concat(s.AddReference ? [three] : Array.Empty<double>()).Distinct().Order())
             {
-                var bets = s.FourFactors.Select(k => (double)Math.Round((decimal)t * (decimal)k, 1,
+                var bets = factors.Select(k => (double)Math.Round((decimal)t * (decimal)k, 1,
                     MidpointRounding.AwayFromZero)).ToList();
+                if (s.FourBets != null) bets.AddRange(s.FourBets);
                 if (s.AddMinimum) bets.Add((double)(2 * (decimal)t - (decimal)open));
                 if (s.AddReference && t == three) bets.Add(four);
                 lines.Add(new(t, bets.Distinct().Order().ToArray()));
@@ -42,15 +44,27 @@ internal static partial class Batch
         }
     }
 
-    private static object Summarize(Result result)
+    private static object Summarize(Result result, DirectStudy trial)
     {
-        var (defender, opener, rake) = DirectStudy.Values(result);
-        var root = result.Spots[1];
+        var (defender, opener, rake) = trial.Values(result);
+        var root = trial.Decision(result);
         var nodes = result.Spots.ToDictionary(n => n.Id);
         object[] Responses(Spot n, int level) => n.Choices.Select((a,i) =>
         {
             var next = a.Next == null ? null : nodes[a.Next];
-            return (object)new { a.Move, a.To, Frequency = Engine.Frequency(n, i),
+            double? passed = null;
+            if (a.Move == Move.ThreeBet && next != null)
+            {
+                passed = 1;
+                while (next.Actor != result.Opener)
+                {
+                    int fold = Array.FindIndex(next.Choices, c => c.Move == Move.Fold);
+                    passed *= Engine.Frequency(next, fold);
+                    next = nodes[next.Choices[fold].Next!];
+                }
+            }
+            else if (a.Move != Move.FourBet) next = null;
+            return (object)new { a.Move, a.To, Frequency = Engine.Frequency(n, i), Passed = passed,
                 Next = next != null && level > 0 ? Responses(next, level - 1) : null };
         }).ToArray();
         return new { DefenderEv = defender, OpenerEv = opener, Rake = rake,
@@ -84,8 +98,16 @@ internal static partial class Batch
         var eq = new Equity();
         var trials = plan.Searches.SelectMany(s => Candidates(s, cfg, op, open.Mix, stack)).ToArray();
         if (trials.Length == 0) throw new ArgumentException("Empty sizing study.");
-        var context = new { Algorithm = "direct-sizes-2", Stack = stack, Opener = op, Open = open.To,
-            Source = plan.Opening, entry.Digest, cfg.Chance, cfg.Accuracy, cfg.Rake, cfg.Cap };
+        if (plan.Field && (cfg.ThreeWay == null || op >= Seat.SB ||
+            trials.Any(t => !t.Flat || t.SwapPosition)))
+            throw new ArgumentException("Field studies require a multi-seat model through BTN, natural position and flats.");
+        object context = plan.Field
+            ? new { Algorithm = "field-sizes-1", Stack = stack, Opener = op, Open = open.To,
+                Source = plan.Opening, entry.Digest, cfg.Chance, Accuracy = cfg.ThreeWay!.Accuracy,
+                cfg.Rake, cfg.Cap, Field = true, Sizing = cfg.SizesFor(op, stack), cfg.ThreeWay.Samples,
+                Squeeze = cfg.ThreeWay.Multiplier(stack, true) }
+            : new { Algorithm = "direct-sizes-2", Stack = stack, Opener = op, Open = open.To,
+                Source = plan.Opening, entry.Digest, cfg.Chance, cfg.Accuracy, cfg.Rake, cfg.Cap };
         Directory.CreateDirectory(folder);
         using var guard = new FileStream(Path.Combine(folder, ".sizes.lock"), FileMode.OpenOrCreate, FileAccess.Write,
             FileShare.None, 1, FileOptions.DeleteOnClose);
@@ -111,6 +133,8 @@ internal static partial class Batch
             return;
         }
         var runouts = LoadRunouts(cfg, cache, eq, log, cancel);
+        var projection = plan.Field ? LoadProjection(cfg, cache, eq, log, cancel) : null;
+        var boards = plan.Field ? new ThreeBoards(cfg.Chance.Flops, cfg.Workers, log, cancel) : null;
         int outer = Math.Min(cfg.Workers, todo.Count);
         var sync = new object();
         Parallel.ForEach(todo, new ParallelOptions { MaxDegreeOfParallelism = outer, CancellationToken = cancel }, job =>
@@ -120,13 +144,18 @@ internal static partial class Batch
             var checkpoint = new RoundCheckpoint(Path.Combine(folder, ".rounds", job.Key + ".bin"),
                 job.Key, null, TimeSpan.FromSeconds(30));
             var trend = new List<object>();
-            var result = Engine.Solve(eq, rules, cfg.Sizing, op, runouts, accuracy, cfg.Workers / outer,
-                (step, game) =>
-                {
-                    var prices = DirectStudy.Values(game);
-                    trend.Add(new { step.Round, prices.Defender, prices.Opener, prices.Rake });
-                }, cancel, checkpoint, trial);
-            var summary = Summarize(result);
+            void Track(Progress step, Result game)
+            {
+                var prices = trial.Values(game);
+                trend.Add(new { step.Round, prices.Defender, prices.Opener, prices.Rake });
+            }
+            int inside = cfg.Workers / outer;
+            var result = plan.Field
+                ? new Squeeze.OpeningField(projection!, rules, cfg.SizesFor(op, stack), op,
+                    cfg.ThreeWay!.Multiplier(stack, true), trial)
+                    .Solve(runouts, boards!, cfg.ThreeWay.Accuracy, inside, Track, cancel, checkpoint)
+                : Engine.Solve(eq, rules, cfg.Sizing, op, runouts, accuracy, inside, Track, cancel, checkpoint, trial);
+            var summary = Summarize(result, trial);
             var report = new { context, trial.Defender, trial.Flat, trial.SwapPosition, trial.Lines, summary, trend,
                 Solution = Solution.Pack(job.Key, stack, result, checkpoint.History.ToList()) };
             var bytes = JsonSerializer.SerializeToUtf8Bytes(report, Json);
@@ -136,7 +165,7 @@ internal static partial class Batch
                 verified.Add(job.Key, Hash(bytes));
                 Write(path, JsonSerializer.SerializeToUtf8Bytes(verified.OrderBy(k => k.Key).ToDictionary(), Json));
                 checkpoint.Complete();
-                var (hero, opponent, _) = DirectStudy.Values(result);
+                var (hero, opponent, _) = trial.Values(result);
                 string amounts = string.Join(" ", trial.Lines.Select(l => $"{l.ThreeBet}/{string.Join(',', l.FourBets)}"));
                 log($"[{verified.Count}/{total}] {op} vs {trial.Defender} {amounts} EV {hero:F6} / {opponent:F6}bb gain {result.Gain / result.OpenRate:F6}bb {timer.Elapsed.TotalSeconds:F1}s");
             }

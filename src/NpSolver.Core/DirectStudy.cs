@@ -3,8 +3,8 @@ using static Cards;
 
 public sealed record RaiseLine(double ThreeBet, double[] FourBets);
 
-// A two-player subgame, starting just after a fixed opening. The usual
-// blind contributions remain in the pot. Other seats take no decisions.
+// A menu for one seat's direct response to a fixed opening. The caller
+// chooses whether later seats participate or leave their blinds behind.
 // Swapping postflop position is a counterfactual, not a legal seat change.
 public sealed record DirectStudy(Seat Defender, double[] Opening, RaiseLine[] Lines,
     bool Flat = true, bool SwapPosition = false)
@@ -52,17 +52,40 @@ public sealed record DirectStudy(Seat Defender, double[] Opening, RaiseLine[] Li
         return weight > 0 ? value / weight : 0;
     }
 
-    public static (double Defender, double Opener, double Rake) Values(Result result)
+    public Spot Decision(Result result)
     {
         var root = result.Spots[0];
-        var n = result.Spots[1];
-        if (root.Level != 1 || n.Level != 2 || n.Choices[0].Move != Move.Fold ||
-            root.Choices[1].Next != n.Id || !(result.OpenRate > 0))
+        return result.Spots.Single(n => n.Id == root.Id + "-" + Defender && n.Actor == Defender && n.Level == 2);
+    }
+
+    internal double Delta(Result result, Result previous)
+    {
+        var response = Decision(result);
+        var old = Decision(previous);
+        double total = 0, diff = 0;
+        for (int h = 0; h < Classes; ++h)
+        {
+            double w = Combos(h) * response.Reach[h];
+            total += w;
+            for (int a = 0; a < response.Choices.Length; ++a)
+                diff += w * Math.Abs(response.Mix[a][h] - old.Mix[a][h]);
+        }
+        return total > 0 ? diff / (2 * total) : 0;
+    }
+
+    public (double Defender, double Opener, double? Rake) Values(Result result)
+    {
+        var root = result.Spots[0];
+        var n = Decision(result);
+        bool field = root.Id == Squeeze.OpeningField.Group(result.Opener);
+        if (root.Level != 1 || n.Choices[0].Move != Move.Fold ||
+            (!field && root.Choices[1].Next != n.Id) || !(result.OpenRate > 0))
             throw new ArgumentException("Expected a direct game.");
-        // Both values start at the same decision, *after* the open has
-        // gone in. Include folds. The sum is the pot less expected rake.
+        // In HU both values start *after* the open and include folds.
+        // In the field only the defender conditions on intervening folds;
+        // other seats can win the pot. Do not infer rake from two payoffs.
         double defender = Value(n);
         double opener = Value(root) / result.OpenRate + n.Facing - root.Paid;
-        return (defender, opener, n.Pot - defender - opener);
+        return (defender, opener, field ? null : n.Pot - defender - opener);
     }
 }

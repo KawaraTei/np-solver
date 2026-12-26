@@ -37,8 +37,8 @@ static class SizeChecks
                     .SequenceEqual(line.FourBets), "4-bet totals");
                 That(next.Choices.Count(c => c.Move == Move.Jam) == 1, "one all-in");
             }
-            var (defender, opener, rake) = DirectStudy.Values(result);
-            Near(rake, 0, 1e-9, "joint profit before rake");
+            var (defender, opener, rake) = game.Values(result);
+            Near(rake ?? double.NaN, 0, 1e-9, "joint profit before rake");
             Near(defender + opener, 3.8, 1e-9, "dead chips and blinds");
             Near(Maths.Mean(n.Reach), Maths.Mean(range), 1e-9, "conditioning on open");
             That(result.Gain >= -1e-9 && result.Gain < .1, "local gain");
