@@ -156,6 +156,13 @@ public sealed class Preflop
         return n;
     }
 
+    internal IEnumerable<RoundCheckpoint.Prices> Prices()
+    {
+        foreach (var n in nodes)
+            if (n.Facing < rules.Stack && n.Call is { } leaf)
+                yield return new([leaf.Matrix(true), leaf.Matrix(false)], Classes * Classes);
+    }
+
     public void Train(int count, CancellationToken cancellation = default)
     {
         if (finalized) throw new InvalidOperationException("Already finalized.");

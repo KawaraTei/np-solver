@@ -214,15 +214,24 @@ public sealed partial class Squeeze
             return (new(this, groups), gains.Max());
         }
 
+        private IEnumerable<RoundCheckpoint.Prices> Prices() =>
+            responses.SelectMany(r => r.Lanes).SelectMany(lane => lane.Prices());
+
         public Result Solve(Runouts data, ThreeBoards boards, MultiAccuracy accuracy, int workers,
-            Action<Progress, Result>? onRound = null, CancellationToken cancel = default)
+            Action<Progress, Result>? onRound = null, CancellationToken cancel = default, RoundCheckpoint? checkpoint = null)
         {
             accuracy.Check();
             var tree = this;
+            int start = checkpoint?.Restore(tree.Prices(), accuracy.Rounds) ?? 0;
             tree.Train(accuracy.Warmup, cancel);
             var result = tree.Finish();
-            onRound?.Invoke(new(0, result.OpenRate, result.Gain, 0, 0), result);
-            for (int round = 1; round <= accuracy.Rounds; round++)
+            void Report(Progress progress)
+            {
+                checkpoint?.Record(progress, accuracy.Rounds, tree.Prices());
+                onRound?.Invoke(progress, result);
+            }
+            if (start == 0) Report(new(0, result.OpenRate, result.Gain, 0, 0));
+            for (int round = start + 1; round <= accuracy.Rounds; round++)
             {
                 var blend = round == 1 ? 1 : Math.Min(.6, 2.0 / (round + 1));
                 var (next, gain) = tree.Refine(data, boards, accuracy, blend, round, workers, cancel);
@@ -233,7 +242,7 @@ public sealed partial class Squeeze
                 double delta = 0;
                 for (int h = 0; h < Classes; h++)
                     delta += Combos(h) * Math.Abs(previous[h] - result.Spots[0].Mix[1][h]) / Pairs;
-                onRound?.Invoke(new(round, result.OpenRate, result.Gain, gain, delta), result);
+                Report(new(round, result.OpenRate, result.Gain, gain, delta));
             }
             return result;
         }

@@ -277,6 +277,9 @@ public sealed partial class Squeeze
         return new(seats[0], iterations, gain, SolveOpen ? Mean(root.Policy.Play[1]) : initialMass, spots);
     }
 
+    internal IEnumerable<RoundCheckpoint.Prices> Prices() =>
+        calls.Select(c => new RoundCheckpoint.Prices(c.Adjustment, c.Live == 7 ? Classes : Classes * Classes));
+
     // The previous average preflop policy induces the ranges for every call.
     // Reprice those calls, then restart regret matching on the resulting fixed
     // payoff game. A folded range still affects the chance of each live matchup.
@@ -372,13 +375,19 @@ public sealed record MultiAccuracy(int Rounds, int Warmup, int Preflop, int Head
 public static class SqueezeEngine
 {
     public static Result Solve(Squeeze tree, Runouts data, ThreeBoards boards, MultiAccuracy accuracy, int workers,
-        Action<Progress, Result>? onRound = null, CancellationToken cancel = default)
+        Action<Progress, Result>? onRound = null, CancellationToken cancel = default, RoundCheckpoint? checkpoint = null)
     {
         accuracy.Check();
+        int start = checkpoint?.Restore(tree.Prices(), accuracy.Rounds) ?? 0;
         tree.Train(accuracy.Warmup, cancel);
         var result = tree.Finish();
-        onRound?.Invoke(new(0, result.OpenRate, result.Gain, 0, 0), result);
-        for (int round = 1; round <= accuracy.Rounds; round++)
+        void Report(Progress progress)
+        {
+            checkpoint?.Record(progress, accuracy.Rounds, tree.Prices());
+            onRound?.Invoke(progress, result);
+        }
+        if (start == 0) Report(new(0, result.OpenRate, result.Gain, 0, 0));
+        for (int round = start + 1; round <= accuracy.Rounds; round++)
         {
             var blend = round == 1 ? 1 : Math.Min(.6, 2.0 / (round + 1));
             var (next, gain) = tree.Refine(data, boards, accuracy, blend, round, workers, cancel);
@@ -394,7 +403,7 @@ public static class SqueezeEngine
             for (int a = 0; a < root.Choices.Length; ++a)
                 delta += Combos(h) * root.Reach[h] * Math.Abs(root.Mix[a][h] - previous.Spots[0].Mix[a][h])
                     / (2 * Pairs * (tree.SolveOpen ? 1 : result.OpenRate));
-            onRound?.Invoke(new(round, result.OpenRate, result.Gain, gain, delta), result);
+            Report(new(round, result.OpenRate, result.Gain, gain, delta));
         }
         return result;
     }

@@ -1,6 +1,11 @@
 using NpSolver;
 
 var equity = new Equity();
+if (args is ["--resume", var hu, var tri])
+{
+    RoundChecks.Run(equity, hu, tri);
+    return;
+}
 if (args is ["--flop-signal", var high, var distribution])
 {
     TurnChecks.Flop(equity, high, distribution);

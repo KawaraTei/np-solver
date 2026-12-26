@@ -417,7 +417,9 @@ internal static partial class Batch
         {
             var profile = profiles[job.Stack];
             var timer = Stopwatch.StartNew();
-            var history = new List<Progress>();
+            // Avoid repeated multi-megabyte writes for fast, shallow trees.
+            var checkpoint = new RoundCheckpoint(Path.Combine(output, ".rounds", Path.ChangeExtension(job.File, ".bin")),
+                job.File, log, TimeSpan.FromSeconds(30));
             var rules = new Rules(job.Stack, cfg.Rake, cfg.Cap);
             Result result;
             if (job.Field)
@@ -427,10 +429,9 @@ internal static partial class Batch
                     tri.Multiplier(job.Stack, true));
                 result = tree.Solve(runouts, boards!, tri.Accuracy, inside, (p, r) =>
                 {
-                    history.Add(p);
                     var bb = r.Spots.First(n => n.Id == job.Label + "-BB");
                     log($"{job.Stack}bb {job.Label}  {p.Round}/{tri.Accuracy.Rounds}  open {r.OpenRate:P2}  BB call {Engine.Frequency(bb, 1):P2}  gain {p.Gain:F6}bb");
-                }, cancel);
+                }, cancel, checkpoint);
             }
             else if (job.Caller is { } caller)
             {
@@ -446,22 +447,21 @@ internal static partial class Batch
                     cfg3.Multiplier(job.Stack, job.SolveOpen));
                 result = SqueezeEngine.Solve(tree, runouts, boards!, cfg3.Accuracy, inside, (p, r) =>
                 {
-                    history.Add(p);
                     var response = r.Spots.First(n => n.Id == tree.ResponseId);
                     var bb = r.Spots.First(n => n.Id == tree.ResponseId + "-c");
                     log($"{job.Stack}bb {job.Label}  {p.Round}/{cfg3.Accuracy.Rounds}  open {r.OpenRate:P2}  {caller} call {Engine.Frequency(response, 1):P2}  BB call {Engine.Frequency(bb, 1):P2}  gain {p.Gain:F6}bb");
-                }, cancel);
+                }, cancel, checkpoint);
             }
             else
             {
                 var accuracy = profile.For(job.Seat);
                 result = Engine.Solve(eq, rules, cfg.SizesFor(job.Seat, job.Stack), job.Seat, runouts, accuracy, inside, (p, _) =>
                 {
-                    history.Add(p);
                     if (p.Round == 1 || p.Round % 5 == 0)
                         log($"{job.Stack}bb {job.Label}  {p.Round}/{accuracy.Rounds}  open {p.Open:P2}");
-                }, cancel);
+                }, cancel, checkpoint);
             }
+            var history = checkpoint.History.ToList();
             var sol = Solution.Pack(job.Key, job.Stack, result, history);
             byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(sol, Json);
             Write(Path.Combine(data, job.File), bytes);
@@ -469,6 +469,7 @@ internal static partial class Batch
             {
                 entries[job.File] = new(job.Stack, job.Seat, job.File, sol.Nodes.Length, Hash(bytes), job.Caller, job.SolveOpen, job.Field);
                 SaveIndex();
+                checkpoint.Complete();
                 log($"[{entries.Count}/{jobs.Count}] {job.Stack}bb {job.Label}  open {result.OpenRate:P2}  gain {result.Gain:F6}bb  delta {history[^1].RangeDelta:P2}  {bytes.Length / 1024.0:F0} KiB  {timer.Elapsed.TotalSeconds:F1}s");
             }
         }

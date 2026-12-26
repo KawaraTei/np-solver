@@ -16,14 +16,21 @@ public sealed record Progress(int Round, double Open, double Gain, double MaxPos
 public static class Engine
 {
     public static Result Solve(Equity eq, Rules rules, Sizing sizes, Seat opener, Runouts runouts,
-        Accuracy accuracy, int threads, Action<Progress, Result>? onRound = null, CancellationToken cancel = default)
+        Accuracy accuracy, int threads, Action<Progress, Result>? onRound = null, CancellationToken cancel = default,
+        RoundCheckpoint? checkpoint = null)
     {
         accuracy.Check();
         var tree = new Preflop(eq, rules, sizes, opener);
+        int start = checkpoint?.Restore(tree.Prices(), accuracy.Rounds) ?? 0;
         tree.Train(accuracy.Preflop, cancel);
         var result = tree.Finish();
-        onRound?.Invoke(new(0, result.OpenRate, result.Gain, 0, 0), result);
-        for (int round = 1; round <= accuracy.Rounds; ++round)
+        void Report(Progress progress)
+        {
+            checkpoint?.Record(progress, accuracy.Rounds, tree.Prices());
+            onRound?.Invoke(progress, result);
+        }
+        if (start == 0) Report(new(0, result.OpenRate, result.Gain, 0, 0));
+        for (int round = start + 1; round <= accuracy.Rounds; ++round)
         {
             // Smooth the outer iteration: later best replies should not replace an
             // entire continuation table when only a few boundary hands have moved.
@@ -36,7 +43,7 @@ public static class Engine
             double delta = 0;
             for (int i = 0; i < Classes; ++i)
                 delta += Combos(i) * Math.Abs(result.Spots[0].Mix[1][i] - previous.Spots[0].Mix[1][i]) / Pairs;
-            onRound?.Invoke(new(round, result.OpenRate, result.Gain, postGain, delta), result);
+            Report(new(round, result.OpenRate, result.Gain, postGain, delta));
         }
         return result;
     }
