@@ -33,21 +33,21 @@ export function responseToThreeBet(names, tree, bb, detail = false) {
   return directResponse(names, tree, bb, detail);
 }
 
-// In the basic game, every intervening pass conditions only on the
-// opening hand, and a direct raise always takes us back to the opener.
-export function basicReach(names, tree, node) {
-  if (tree.nodes[0].id !== tree.opener || node.id !== tree.opener + "-" + node.actor)
-    throw Error("Expected a basic response to the open");
-  return directResponse(names, tree, node, false).reach;
+// The defender can have players left to act. Only use actions up to
+// this node, before anyone has responded to a potential 3-bet.
+export function directReach(names, tree, node) {
+  if (node.level !== 2 || node.id !== tree.nodes[0].id + "-" + node.actor)
+    throw Error("Expected a direct response to the open");
+  return directResponse(names, tree, node, false, true).reach;
 }
 
-function directResponse(names, tree, bb, detail) {
+function directResponse(names, tree, bb, detail, reachOnly = false) {
   const raise = bb.actions.find(a => a.move === "ThreeBet");
   if (!raise) return;
   const [open, ...folds] = previous(tree, bb.id);
   if (open?.action.move !== "Open" || folds.some(e => e.action.move !== "Fold")) return;
-  const reply = tree.nodes.find(n => n.id === raise.next);
-  const givesUp = reply.actions.find(a => a.move === "Fold").mix;
+  const reply = reachOnly ? null : tree.nodes.find(n => n.id === raise.next);
+  const givesUp = reachOnly ? null : reply.actions.find(a => a.move === "Fold").mix;
   const field = bb.id.includes(".field-");
   const joint = bb.id.includes(".") && !field;
   const indices = combos.map(c => names.indexOf(c.hand));
@@ -72,7 +72,7 @@ function directResponse(names, tree, bb, detail) {
       let w = weights[v.id];
       for (const p of prior) if (p.conditional) w *= p.weight(v, h);
       total += w;
-      folded += w * givesUp[indices[v.id]];
+      if (givesUp) folded += w * givesUp[indices[v.id]];
       if (detail) range[indices[v.id]] += w;
     }
     if (detail) for (const branch of branches) {

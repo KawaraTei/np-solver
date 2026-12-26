@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { basename, join } from "node:path";
 import { comboCount, groupKey, comparisonSpots, directId, firstMix, firstAction as bin, Library } from "../viewer/strategy.js";
 import { continuationReader } from "./continuation.mjs";
+import { handGroups } from "./hand-groups.mjs";
 
 const [folder, file, ...args] = process.argv.slice(2);
 if (!file) throw new Error("node tools/ranges.mjs library observations.json [--basic] [--actions] [--groups] [--ev] [--out=report.json] [--detail=BTN-BB]");
@@ -42,25 +43,8 @@ const rates = v => v.map(pct).join(" ");
 const report = [];
 const revisions = {};
 
-// Fixed, disjoint groups for examining the composition of a range. Do
-// not use the solver's action or the reference to decide group membership.
 function groupTable(rows) {
-  const groups = {
-    "22–66": /^(22|33|44|55|66)$/,
-    "77–JJ": /^(77|88|99|TT|JJ)$/,
-    "QQ+ / AK": /^(AA|KK|QQ|AK[so])$/,
-    "A2s–A5s": /^A[2-5]s$/,
-    "A2o–A8o": /^A[2-8]o$/,
-    "54s–T9s": /^(54|65|76|87|98|T9)s$/,
-    "54o–T9o": /^(54|65|76|87|98|T9)o$/,
-    "KQ,KJ,KT,QJ,QT,JT (o)": /^(K[QJT]|Q[JT]|JT)o$/
-  };
-  const byName = new Map([...Object.keys(groups), "other"].map(name => [name, []]));
-  for (const row of rows) {
-    const matches = Object.keys(groups).filter(name => groups[name].test(row.h));
-    assert(matches.length <= 1, "Overlapping groups");
-    byName.get(matches[0] ?? "other").push(row);
-  }
+  const byName = handGroups(rows);
   console.log("  group                 | combos | observed F / C / R | solver F / C / R  | overlap | missing C / R combos");
   let count = 0;
   for (const [label, members] of byName) {

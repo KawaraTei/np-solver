@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { comboCount, expected, firstMix, profileFor, seats } from "../viewer/strategy.js";
-import { basicReach } from "./fold-response.mjs";
+import { directReach } from "./fold-response.mjs";
 
 const [mode, config, root, base, out] = process.argv.slice(2);
 if (!root || !["prepare","report"].includes(mode))
@@ -84,7 +84,7 @@ for (const amount of amounts) {
       const raise = n.actions.find(a => ["Open","ThreeBet"].includes(a.move));
       const four = n === open ? null : tree.nodes.find(x => x.id === raise.next).actions.find(a => a.move === "FourBet");
       const all = index.hands.map((_,i) => firstMix(n,i));
-      const reach = n === open ? weights.map(() => 1) : basicReach(index.hands, tree, n);
+      const reach = n === open ? weights.map(() => 1) : directReach(index.hands, tree, n);
       const mass = avg(reach);
       assert(mass > 0 && Math.abs(mass - n.probability) < .00002);
       const reached = vs => avg(vs.map((v,i) => v * reach[i])) / mass;
