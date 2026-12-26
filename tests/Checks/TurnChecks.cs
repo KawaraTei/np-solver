@@ -4,6 +4,66 @@ using static Check;
 
 internal static class TurnChecks
 {
+    public static void Signal(Equity eq, string before, string after)
+    {
+        static ulong Board(params int[] cards) => cards.Aggregate(0UL, (m, c) => m | 1UL << c);
+        That(Runouts.RiverBlock(Board(12, 13, 27, 3, 20), RiverSignal.FourStraight) == 1, "Wheel with a gap");
+        That(Runouts.RiverBlock(Board(12, 22, 34, 10, 16), RiverSignal.FourStraight) == 1, "Broadway with a gap");
+        That(Runouts.RiverBlock(Board(12, 25, 0, 1, 20), RiverSignal.FourStraight) == 0, "Count distinct ranks");
+        That(Runouts.RiverBlock(Board(0, 12, 5, 23, 40), RiverSignal.Flush) == 1 &&
+            Runouts.RiverBlock(Board(0, 12, 18, 23, 40), RiverSignal.Flush) == 0, "Three cards of one suit");
+
+        using var a = new BinaryReader(File.OpenRead(before));
+        using var b = new BinaryReader(File.OpenRead(after));
+        var original = new Runouts.Indexed(a, eq);
+        var observed = new Runouts.Indexed(b, eq);
+        var x = original.Layout;
+        var y = observed.Layout;
+        That(x.RiverBlocks == 1 && y.RiverBlocks == 2 && x.PublicFlops == y.PublicFlops &&
+            x.Flops == y.Flops && x.Turns == y.Turns && x.StrengthDraws == y.StrengthDraws &&
+            x.Seed == y.Seed && x.Samples == y.Samples, "Change only the shared river observation");
+        var oop = new double[Classes];
+        var ip = new double[Classes];
+        oop[Array.IndexOf(Names, "A7o")] = 1;
+        oop[Array.IndexOf(Names, "65s")] = .4;
+        ip[Array.IndexOf(Names, "KK")] = .5;
+        ip[Array.IndexOf(Names, "65s")] = 1;
+        var old = new Joint(x, eq, oop, ip, indexed: original);
+        var next = new Joint(y, eq, oop, ip, indexed: observed);
+        double worst = 0;
+        for (int k = 0; k < old.Streets.Length; ++k)
+        {
+            var s = old.Streets[k];
+            var t = next.Streets[k];
+            That(t.Splits == (t == next.River ? 2 : 1), "No future observation before the river");
+            int size = s.Width * s.Width;
+            foreach (int seat in new[] { 0, 1 })
+            foreach (bool wins in new[] { false, true })
+            {
+                var source = (wins ? s.Win : s.Mass)[seat];
+                var split = (wins ? t.Win : t.Mass)[seat];
+                double error = 0;
+                for (int i = 0; i < source.Length; ++i)
+                {
+                    int j = i / size * size * t.Splits + i % size;
+                    double diff = source[i] - split[j];
+                    if (t.Splits == 2) diff -= split[j + size];
+                    error += Math.Abs(diff);
+                }
+                worst = Math.Max(worst, error);
+            }
+        }
+        That(worst < 1e-6, "Changing public river observations changed the distribution");
+        var reach = new double[next.River.Count];
+        var mass = new double[reach.Length];
+        Array.Fill(reach, 1, y.States, y.States);
+        next.River.Multiply(0, false, reach, mass, y.PublicFlops - 1);
+        That(mass.Take(y.States).Sum() == 0 && mass.Sum() > 0, "Never combine different public observations");
+        var (_, gain) = new Postflop(next, new Rules(100, .05, 4), 5.5, 97.5).Solve(8);
+        That(double.IsFinite(gain) && gain >= 0, "Public river traversal and payoff export");
+        Console.WriteLine($"{y.Signal} marginal L1 at most {worst:E3}. Joint, traversal and export OK.");
+    }
+
     public static void Recall(Equity eq, string path)
     {
         int a = Array.IndexOf(Names, "A7o"), b = Array.IndexOf(Names, "J9s");
@@ -70,7 +130,8 @@ internal static class TurnChecks
         var basic = Runouts.Load(basicCache, eq);
         var turns = Runouts.Load(turnCache, eq);
         That(basic.Turns == 1 && basic.PublicFlops == 1 && turns.Turns > 1 && basic.Flops == turns.Flops &&
-            basic.Samples == turns.Samples && turns.Samples % 2 == 0 && basic.Seed == turns.Seed,
+            basic.Samples == turns.Samples && turns.Samples % 2 == 0 && basic.Seed == turns.Seed &&
+            basic.Signal == RiverSignal.None && turns.Signal == RiverSignal.None,
             "Use matching caches with an even number of draws");
         // For even sample counts the player cards, flops and river boards are
         // identical. Forgetting the turn should undo the split in both directions.

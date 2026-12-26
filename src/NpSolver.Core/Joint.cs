@@ -9,19 +9,21 @@ using static Runouts;
 // Preflop hands are forgotten after the call. Street observations are retained.
 internal sealed class Joint
 {
-    public sealed class Street(int n, int groups)
+    // Width is one square chance block. A river information set may also
+    // distinguish a new public observation within the current flop group.
+    public sealed class Street(int n, int groups, int splits = 1)
     {
-        public readonly int Size = n * groups, Width = n;
-        public readonly double[][] Mass = [new double[n * n * groups], new double[n * n * groups]];
-        public readonly double[][] Win = [new double[n * n * groups], new double[n * n * groups]];
+        public readonly int Size = n * groups * splits, Width = n, Count = n * splits, Splits = splits;
+        public readonly double[][] Mass = [new double[n * n * groups * splits], new double[n * n * groups * splits]];
+        public readonly double[][] Win = [new double[n * n * groups * splits], new double[n * n * groups * splits]];
         public readonly double[][]? WinT = Maths.UsesColumns(n) ?
-            [new double[n * n * groups], new double[n * n * groups]] : null;
+            [new double[n * n * groups * splits], new double[n * n * groups * splits]] : null;
 
         public void Multiply(int hero, bool showdown, double[] reach, double[] result, int group = 0)
         {
             var matrix = showdown ? Win[hero] : Mass[hero];
-            if (WinT == null) Maths.Product(matrix, reach, result, Width, group * Width);
-            else Maths.ChanceProduct(matrix, showdown ? WinT[hero] : Mass[1 - hero], reach, result, Width, group * Width);
+            if (WinT == null) Maths.Product(matrix, reach, result, Width, group * Count);
+            else Maths.ChanceProduct(matrix, showdown ? WinT[hero] : Mass[1 - hero], reach, result, Width, group * Count);
         }
     }
 
@@ -38,9 +40,9 @@ internal sealed class Joint
         this.indexed = indexed;
         int groups = runouts.PublicFlops, width = runouts.States;
         Flops = runouts.Flops * groups;
-        States = width * groups;
+        States = width * groups * runouts.RiverBlocks;
         var flop = new Street(runouts.Flops, groups);
-        var river = new Street(width, groups);
+        var river = new Street(width, groups, runouts.RiverBlocks);
         Streets = runouts.Turns == 1 ? [flop, river] :
             [flop, new(runouts.Flops * runouts.Turns, groups), river];
         Condition(runouts, eq, oop, ip, thirdFold);
@@ -90,11 +92,11 @@ internal sealed class Joint
         }
         if (!(total > 0)) throw new InvalidOperationException("Empty postflop ranges.");
         Deals = total;
-        for (int group = 0; group < groups; ++group)
+        for (int block = 0; block < groups * River.Splits; ++block)
         for (int x = 0; x < width; ++x)
         for (int y = 0; y < width; ++y)
         {
-            int i = (group * width + x) * width + y, j = runouts.Transpose[i];
+            int i = (block * width + x) * width + y, j = runouts.Transpose[i];
             mass[i] /= total;
             win[i] /= total;
             River.Mass[1][j] = mass[i];
@@ -104,6 +106,8 @@ internal sealed class Joint
                 River.WinT[0][j] = win[i];
                 River.WinT[1][i] = River.Win[1][j];
             }
+            // Sum over all possible river observations before the river.
+            int group = block / River.Splits;
             for (int s = 0; s < Streets.Length - 1; ++s)
             {
                 var street = Streets[s];

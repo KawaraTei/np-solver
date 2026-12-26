@@ -26,15 +26,15 @@ public sealed class HandRecall
     {
         rows = new(reader, eq);
         var r = rows.Layout;
-        CacheName = Runouts.CacheName(r.Flops, r.Samples, r.Seed, r.Turns, r.PublicFlops, r.StrengthDraws);
+        CacheName = Runouts.CacheName(r.Flops, r.Samples, r.Seed, r.Turns, r.PublicFlops, r.StrengthDraws, r.Signal);
         if (evaluation != null)
         {
             holdout = new(evaluation, eq);
             var s = holdout.Layout;
             if (s.Flops != r.Flops || s.Turns != r.Turns || s.PublicFlops != r.PublicFlops ||
-                s.StrengthDraws != r.StrengthDraws)
+                s.StrengthDraws != r.StrengthDraws || s.Signal != r.Signal)
                 throw new ArgumentException("Replay requires identical private and public hand classifications.");
-            HoldoutName = Runouts.CacheName(s.Flops, s.Samples, s.Seed, s.Turns, s.PublicFlops, s.StrengthDraws);
+            HoldoutName = Runouts.CacheName(s.Flops, s.Samples, s.Seed, s.Turns, s.PublicFlops, s.StrengthDraws, s.Signal);
         }
         this.eq = eq;
         if ((projection == null) != (folded == null)) throw new ArgumentException("Missing folded player.");

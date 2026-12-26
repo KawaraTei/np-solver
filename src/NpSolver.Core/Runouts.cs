@@ -8,6 +8,8 @@ namespace NpSolver;
 
 using static Cards;
 
+public enum RiverSignal { None, Flush, FourStraight }
+
 // Sparse joint distribution for a pair of starting classes. Entries for i <= j only.
 // X is the lower indexed hand, Y the other. Ties split their mass between the two.
 public sealed class Runouts
@@ -16,9 +18,12 @@ public sealed class Runouts
     private const string Format = "NP-RUNOUT-1";
     private const string TurnFormat = "NP-TURN-1";
     private const string PublicFormat = "NP-FLOP-HIGH-1";
+    private const string SignalFormat = "NP-RIVER-1";
     public const int MaxDraws = 16;
     private static string WeightedFormat(int draws) => $"NP-BEST{draws}-1";
-    public static string CacheName(int flops, int samples, int seed, int turns = 1, int publicFlops = 1, int strengthDraws = 1) =>
+    public static string CacheName(int flops, int samples, int seed, int turns = 1, int publicFlops = 1,
+        int strengthDraws = 1, RiverSignal signal = RiverSignal.None) =>
+        signal != RiverSignal.None ? $"{SignalFormat}-{signal}-{strengthDraws}-{publicFlops}-{flops}-{turns}-{samples}-{seed}.bin" :
         strengthDraws > 1 ? $"{WeightedFormat(strengthDraws)}-{publicFlops}-{flops}-{turns}-{samples}-{seed}.bin" :
         publicFlops > 1 ? $"{PublicFormat}-{publicFlops}-{flops}-{turns}-{samples}-{seed}.bin" :
         turns == 1 ? $"{Format}-{flops}-{samples}-{seed}.bin" : $"{TurnFormat}-{flops}-{turns}-{samples}-{seed}.bin";
@@ -26,10 +31,12 @@ public sealed class Runouts
     public int PublicFlops { get; }
     public int Turns { get; }
     public int StrengthDraws { get; }
+    public RiverSignal Signal { get; }
+    public int RiverBlocks => Signal == RiverSignal.None ? 1 : 2;
     // Players observe the same public class. Distributions store only the
     // diagonal blocks of the hypothetical (public x private)^2 matrix.
     public int States => Flops * Turns * Rivers;
-    internal int Cells => PublicFlops * States * States;
+    internal int Cells => PublicFlops * RiverBlocks * States * States;
     public int Samples { get; }
     public int Seed { get; }
     internal readonly record struct Point(int Index, float Win, float Loss);
@@ -39,10 +46,11 @@ public sealed class Runouts
     // the shape and lifetime of the arrays, including the public groups.
     internal readonly ConcurrentStack<(Joint Chance, ReturnTable Values)> Buffers = new();
 
-    private Runouts(int flops, int samples, int seed, int turns, int publicFlops, int strengthDraws)
+    private Runouts(int flops, int samples, int seed, int turns, int publicFlops, int strengthDraws, RiverSignal signal)
     {
         if (flops is < 4 or > 24 || samples is < 1 or > 64 || turns is < 1 or > 8 ||
-            flops * turns > 64 || publicFlops is not (1 or 2 or 4) || strengthDraws is < 1 or > MaxDraws)
+            flops * turns > 64 || publicFlops is not (1 or 2 or 4) || strengthDraws is < 1 or > MaxDraws ||
+            !Enum.IsDefined(signal))
             throw new ArgumentException("Invalid runout settings.");
         Flops = flops;
         Samples = samples;
@@ -50,6 +58,7 @@ public sealed class Runouts
         Turns = turns;
         PublicFlops = publicFlops;
         StrengthDraws = strengthDraws;
+        Signal = signal;
         Transpose = new int[Cells];
         for (int block = 0; block < Cells; block += States * States)
         for (int i = 0; i < States; i++)
@@ -57,10 +66,11 @@ public sealed class Runouts
     }
 
     public static void Prepare(string path, Equity eq, int flops, int samples, int seed, int threads, Action<string> log,
-        CancellationToken cancel = default, int turns = 1, int publicFlops = 1, int strengthDraws = 1)
+        CancellationToken cancel = default, int turns = 1, int publicFlops = 1, int strengthDraws = 1,
+        RiverSignal signal = RiverSignal.None)
     {
         if (threads is < 1 or > 32) throw new ArgumentOutOfRangeException(nameof(threads));
-        var result = new Runouts(flops, samples, seed, turns, publicFlops, strengthDraws);
+        var result = new Runouts(flops, samples, seed, turns, publicFlops, strengthDraws, signal);
         var blocks = result.FlopOffsets();
         var reference = strengthDraws > 1 ? Strength.BestOf(eq, strengthDraws) : null;
         var data = Strength.Build(flops, threads, log, cancel, reference);
@@ -118,9 +128,28 @@ public sealed class Runouts
             int high = Math.Max(a % 13, Math.Max(b % 13, c % 13));
             int group = PublicFlops == 2 ? (high >= 11 ? 1 : 0) :
                 high switch { 12 => 3, >= 10 => 2, >= 8 => 1, _ => 0 };
-            offsets[BoardOrbits.FlopRow(a, b, c) / Pairs] = group * States * States;
+            offsets[BoardOrbits.FlopRow(a, b, c) / Pairs] = group * RiverBlocks * States * States;
         }
         return offsets;
+    }
+
+    // This bit is public only at the last street. Both players see the
+    // same value, determined from the five board cards alone.
+    internal static int RiverBlock(ulong board, RiverSignal signal)
+    {
+        if (signal == RiverSignal.None) return 0;
+        if (signal == RiverSignal.Flush)
+        {
+            for (int s = 0; s < 4; ++s)
+                if (System.Numerics.BitOperations.PopCount((board >> (13 * s)) & 8191) >= 3) return 1;
+            return 0;
+        }
+        ulong ranks = (board | board >> 13 | board >> 26 | board >> 39) & 8191;
+        // Add a second ace bit below the deuce for the A2345 window.
+        ranks = ranks << 1 | ranks >> 12;
+        for (int i = 0; i < 10; ++i)
+            if (System.Numerics.BitOperations.PopCount((ranks >> i) & 31) >= 4) return 1;
+        return 0;
     }
 
     // Each worker owns a full row. Rejecting incompatible deals instead of retrying
@@ -135,6 +164,7 @@ public sealed class Runouts
         foreach (var board in data.Boards)
         {
             if (++boardNumber % 2048 == 0) cancel.ThrowIfCancellationRequested();
+            int riverOffset = RiverBlock(board.Mask, Signal) * States * States;
             foreach (int i in hands)
             {
                 int x = board.Scores[i];
@@ -143,7 +173,7 @@ public sealed class Runouts
                 for (int f = 0; f < board.Flops.Length; ++f)
                 {
                     int flop = board.Flops[f], fx = data.FlopClass[flop + i];
-                    int block = blocks[flop / Pairs];
+                    int block = blocks[flop / Pairs] + riverOffset;
                     int bx = fx * Rivers + (x & 7);
                     int turn0 = 0, turn1 = 0, second = bx;
                     if (turns != null)
@@ -224,9 +254,16 @@ public sealed class Runouts
         {
             using (var writer = new BinaryWriter(File.Create(tmp)))
             {
-                writer.Write(StrengthDraws > 1 ? WeightedFormat(StrengthDraws) : PublicFlops > 1 ? PublicFormat : Turns == 1 ? Format : TurnFormat);
-                if (StrengthDraws > 1 || PublicFlops > 1) writer.Write(PublicFlops);
-                if (StrengthDraws > 1 || Turns != 1 || PublicFlops > 1) writer.Write(Turns);
+                if (Signal != RiverSignal.None)
+                {
+                    writer.Write(SignalFormat);
+                    writer.Write((int)Signal);
+                    writer.Write(StrengthDraws);
+                }
+                else writer.Write(StrengthDraws > 1 ? WeightedFormat(StrengthDraws) : PublicFlops > 1 ? PublicFormat : Turns == 1 ? Format : TurnFormat);
+                bool extra = Signal != RiverSignal.None || StrengthDraws > 1 || PublicFlops > 1;
+                if (extra) writer.Write(PublicFlops);
+                if (extra || Turns != 1) writer.Write(Turns);
                 writer.Write(Flops);
                 writer.Write(Samples);
                 writer.Write(Seed);
@@ -273,14 +310,17 @@ public sealed class Runouts
     private static Runouts Read(BinaryReader reader, Equity eq, (long, int)[]? index)
     {
         var format = reader.ReadString();
-        int draws = Enumerable.Range(2, MaxDraws - 1).FirstOrDefault(n => format == WeightedFormat(n), 1);
+        var signal = format == SignalFormat ? (RiverSignal)reader.ReadInt32() : RiverSignal.None;
+        if (format == SignalFormat && signal == RiverSignal.None) throw new InvalidDataException("Missing river observation.");
+        int draws = format == SignalFormat ? reader.ReadInt32() :
+            Enumerable.Range(2, MaxDraws - 1).FirstOrDefault(n => format == WeightedFormat(n), 1);
         var (groups, turns) = format switch {
             Format => (1, 1), TurnFormat => (1, reader.ReadInt32()),
-            PublicFormat => (reader.ReadInt32(), reader.ReadInt32()),
+            PublicFormat or SignalFormat => (reader.ReadInt32(), reader.ReadInt32()),
             _ when draws > 1 => (reader.ReadInt32(), reader.ReadInt32()),
             _ => throw new InvalidDataException("Incompatible runout cache.")
         };
-        var result = new Runouts(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(), turns, groups, draws);
+        var result = new Runouts(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(), turns, groups, draws, signal);
         var scratch = index == null ? null : new Point[result.Cells];
         for (int h = 0; h < Classes; ++h)
         for (int v = h; v < Classes; ++v)

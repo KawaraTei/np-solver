@@ -23,7 +23,7 @@ internal static partial class Batch
         int steps = coupled ? (focus?.ThreeWayAccuracy ?? index.ThreeWay!.Accuracy).HeadsUp :
             (focus?.Accuracy ?? index.Accuracy).Postflop;
         string normal = Runouts.CacheName(chance.Flops, chance.Samples, chance.Seed,
-            chance.Turns ?? 1, chance.PublicFlops ?? 1, chance.StrengthDraws ?? 1);
+            chance.Turns ?? 1, chance.PublicFlops ?? 1, chance.StrengthDraws ?? 1, chance.RiverSignal ?? RiverSignal.None);
         string file = normal;
         string? holdout = null;
         var hands = new List<int>();

@@ -52,8 +52,8 @@ internal sealed partial class Postflop
             double to = Math.Min(stack, facing + more);
             edges.Add(new(Build(street, 1 - actor, facing, to, raises + 1)));
         }
-        var node = new Node(actor, street, chance.Streets[street].Width,
-            river ? 0 : chance.Streets[street + 1].Width, edges.ToArray());
+        var node = new Node(actor, street, chance.Streets[street].Count,
+            river ? 0 : chance.Streets[street + 1].Count, edges.ToArray());
         nodes.Add(node);
         return node;
     }
@@ -134,10 +134,13 @@ internal sealed partial class Postflop
         return (values, gain);
     }
 
-    private static void Expand(double[] src, double[] dest)
+    private static void Expand(double[] src, double[] dest, int blockSize)
     {
-        int width = dest.Length / src.Length;
+        int width = blockSize / src.Length;
         for (int i = 0; i < src.Length; ++i) Array.Fill(dest, src[i], i * width, width);
+        // Identical reach before the new public card in every possible block.
+        for (int i = blockSize; i < dest.Length; i += blockSize)
+            Array.Copy(dest, 0, dest, i, blockSize);
     }
 
     private void Visit(Node n, int hero, double[] own, double[] opp, double[] output, bool best)
@@ -178,13 +181,15 @@ internal sealed partial class Postflop
             else if (edge.Child.Street == n.Street) Visit(edge.Child, hero, x, y, v, best);
             else
             {
-                Expand(x, n.LongHero);
-                Expand(y, n.LongOpp);
+                int blockSize = chance.Streets[edge.Child.Street].Width;
+                Expand(x, n.LongHero, blockSize);
+                Expand(y, n.LongOpp, blockSize);
                 Visit(edge.Child, hero, n.LongHero, n.LongOpp, n.LongValue, best);
                 Array.Clear(v);
-                int width = n.LongValue.Length / v.Length;
+                int width = blockSize / v.Length;
+                for (int start = 0; start < n.LongValue.Length; start += blockSize)
                 for (int i = 0; i < v.Length; i++)
-                for (int j = 0; j < width; j++) v[i] += n.LongValue[i * width + j];
+                for (int j = 0; j < width; j++) v[i] += n.LongValue[start + i * width + j];
             }
             if (!acting)
                 for (int i = 0; i < output.Length; i++) output[i] += v[i];
@@ -214,8 +219,9 @@ internal sealed partial class Postflop
                 if (edge.Child.Street == n.Street) Export(edge.Child, x, y, output);
                 else
                 {
-                    Expand(x, n.LongHero);
-                    Expand(y, n.LongOpp);
+                    int blockSize = chance.Streets[edge.Child.Street].Width;
+                    Expand(x, n.LongHero, blockSize);
+                    Expand(y, n.LongOpp, blockSize);
                     Export(edge.Child, n.LongHero, n.LongOpp, output);
                 }
                 continue;
@@ -224,13 +230,18 @@ internal sealed partial class Postflop
             double won = total - rules.Fee(total);
             double aNet = (edge.Folded == 1 ? won : 0) - edge.Matched;
             double bNet = (edge.Folded == 0 ? won : 0) - edge.Matched;
-            int stride = chance.River.Width / x.Length;
             int width = chance.River.Width;
+            bool onRiver = n.Street == chance.Streets.Length - 1;
+            int stride = onRiver ? 1 : width / x.Length;
+            // Before the last card, a fold or all-in has the same action
+            // probabilities for every possible public river observation.
+            for (int r = 0; r < chance.River.Splits; ++r)
             for (int i = 0; i < width; ++i)
             {
-                double xi = x[i / stride];
-                int k = (group * width + i) * width;
-                for (int j = 0; j < y.Length; ++j)
+                int start = onRiver ? r * width : 0;
+                double xi = x[start + i / stride];
+                int k = ((group * chance.River.Splits + r) * width + i) * width;
+                for (int j = start; j < start + width / stride; ++j)
                 {
                     double pxy = xi * y[j];
                     if (pxy == 0) { k += stride; continue; }

@@ -1,6 +1,11 @@
 using NpSolver;
 
 var equity = new Equity();
+if (args is ["--river-signal", var before, var after])
+{
+    TurnChecks.Signal(equity, before, after);
+    return;
+}
 if (args is ["--recall", var cache])
 {
     TurnChecks.Recall(equity, cache);
