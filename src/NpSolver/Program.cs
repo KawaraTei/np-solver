@@ -25,6 +25,8 @@ try
         Batch.Solve(Batch.ReadSettings(config), output, cache, Log, stop.Token, targets);
     else if (args is ["cache", var spec, var directory, var stack])
         Batch.Prepare(Batch.ReadSettings(spec), directory, int.Parse(stack), Log, stop.Token);
+    else if (args is ["sizes", var cfg, var source, var tab, var plan, var dest])
+        Batch.Sizes(Batch.ReadSettings(cfg), source, tab, plan, dest, Log, stop.Token);
     else if (args is ["audit", var settings, var cacheDir, var depth, var decision, .. var hands])
         Batch.Audit(Batch.ReadSettings(settings), cacheDir, int.Parse(depth), decision, hands, Log, stop.Token);
     else if (args is ["recall", var library, var caches, var chips, var bb, .. var options])
@@ -33,6 +35,7 @@ try
     {
         Console.Error.WriteLine("NpSolver solve <config.json> <output folder> <cache folder> [stack or stack-tree] ...");
         Console.Error.WriteLine("NpSolver cache <config.json> <cache folder> <stack>");
+        Console.Error.WriteLine("NpSolver sizes <config.json> <library> <cache folder> <scan.json> <results folder>");
         Console.Error.WriteLine("NpSolver audit <config.json> <cache folder> <stack> <decision ID> <hand> ...");
         Console.Error.WriteLine("NpSolver recall <library> <cache folder> <stack> <BB decision> [--table=name.bin] [--replay=name.bin] [--range-table|--range-river|--range-all] [--flop-bets=33,75] [--steps=n] [hands...]");
         Console.Error.WriteLine("NpSolver prepare <cache file> <flop groups> <samples> <seed> <workers> [turn groups per flop]");
@@ -44,7 +47,7 @@ try
 }
 catch (OperationCanceledException)
 {
-    Log("Stopped. Run the same command to resume from completed trees.");
+    Log("Stopped. Run the same command to resume from saved rounds and completed trees.");
     return 130;
 }
 catch (Exception e)

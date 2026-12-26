@@ -1,6 +1,11 @@
 using NpSolver;
 
 var equity = new Equity();
+if (args is ["--sizes", var sizingFile])
+{
+    SizeChecks.Run(equity, sizingFile);
+    return;
+}
 if (args is ["--resume", var hu, var tri])
 {
     RoundChecks.Run(equity, hu, tri);

@@ -17,10 +17,10 @@ public static class Engine
 {
     public static Result Solve(Equity eq, Rules rules, Sizing sizes, Seat opener, Runouts runouts,
         Accuracy accuracy, int threads, Action<Progress, Result>? onRound = null, CancellationToken cancel = default,
-        RoundCheckpoint? checkpoint = null)
+        RoundCheckpoint? checkpoint = null, DirectStudy? study = null)
     {
         accuracy.Check();
-        var tree = new Preflop(eq, rules, sizes, opener);
+        var tree = new Preflop(eq, rules, sizes, opener, study);
         int start = checkpoint?.Restore(tree.Prices(), accuracy.Rounds) ?? 0;
         tree.Train(accuracy.Preflop, cancel);
         var result = tree.Finish();
@@ -41,8 +41,21 @@ public static class Engine
             var previous = result;
             result = tree.Finish();
             double delta = 0;
-            for (int i = 0; i < Classes; ++i)
-                delta += Combos(i) * Math.Abs(result.Spots[0].Mix[1][i] - previous.Spots[0].Mix[1][i]) / Pairs;
+            if (study == null)
+            {
+                for (int i = 0; i < Classes; ++i)
+                    delta += Combos(i) * Math.Abs(result.Spots[0].Mix[1][i] - previous.Spots[0].Mix[1][i]) / Pairs;
+            }
+            else
+            {
+                // The opening is locked. Measure movement at the defender's
+                // decision, conditioning on reaching it with legal cards.
+                var response = result.Spots[1];
+                for (int i = 0; i < Classes; ++i)
+                for (int a = 0; a < response.Choices.Length; ++a)
+                    delta += Combos(i) * response.Reach[i] *
+                        Math.Abs(response.Mix[a][i] - previous.Spots[1].Mix[a][i]) / (2 * Pairs * result.OpenRate);
+            }
             Report(new(round, result.OpenRate, result.Gain, postGain, delta));
         }
         return result;

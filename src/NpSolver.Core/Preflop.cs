@@ -71,6 +71,7 @@ public sealed class Preflop
     private readonly Equity equity;
     private readonly Rules rules;
     private readonly Sizing sizes;
+    private readonly DirectStudy? study;
     private readonly Seat opener;
     private readonly double open;
     private readonly Strategy first;
@@ -82,7 +83,7 @@ public sealed class Preflop
     private int iterations;
     private bool finalized;
 
-    public Preflop(Equity equity, Rules rules, Sizing sizes, Seat opener)
+    public Preflop(Equity equity, Rules rules, Sizing sizes, Seat opener, DirectStudy? study = null)
     {
         sizes.Check();
         rules.Check();
@@ -91,12 +92,20 @@ public sealed class Preflop
         this.rules = rules;
         this.sizes = sizes;
         this.opener = opener;
+        this.study = study;
         open = Math.Min(sizes.Opens[(int)opener], rules.Stack);
-        responses = Enum.GetValues<Seat>().Where(d => d > opener)
+        study?.Check(rules.Stack, opener, open);
+        responses = Enum.GetValues<Seat>().Where(d => d > opener && (study == null || d == study.Defender))
             .Select(d => Build(d, false, 2, d.Blind(), open, $"{opener}-{d}")).ToArray();
-        if (opener == Seat.SB && sizes.SbIsolation.HasValue)
+        if (study == null && opener == Seat.SB && sizes.SbIsolation.HasValue)
             limped = Build(Seat.BB, false, 1, 1, 1, "SB-BB-l", true);
         first = new(limped == null ? 2 : 3);
+        if (study != null)
+            for (int i = 0; i < Classes; ++i)
+            {
+                first.Play[0][i] = 1 - study.Opening[i];
+                first.Play[1][i] = study.Opening[i];
+            }
     }
 
     private sealed record Edge(Choice Choice, Node? Child);
@@ -125,8 +134,9 @@ public sealed class Preflop
         bool canCheck = paid == facing;
         List<Edge> edges = [];
         if (!canCheck) edges.Add(new(new(Move.Fold, paid, null), null));
-        // Only BB may flat an open. Never force a player to fold to an all-in.
-        bool call = level > 2 || d == Seat.BB || facing == rules.Stack;
+        // In the basic model only BB may flat. The sizing study can close
+        // the action at any seat. Never force a player to fold to an all-in.
+        bool call = level > 2 || (study?.Flat ?? (d == Seat.BB)) || facing == rules.Stack;
         if (call) edges.Add(new(new(canCheck ? Move.Check : Move.Call, facing, null), null));
         if (facing < rules.Stack)
         {
@@ -138,11 +148,13 @@ public sealed class Preflop
                     2 => (Move.ThreeBet, ip ? sizes.ThreeIp : actor == Seat.SB ? sizes.ThreeSb : sizes.ThreeBb),
                     _ => (Move.FourBet, ip ? sizes.FourIp : sizes.FourOop)
                 };
-                double to = sizes.Reraise(rules.Stack, opener, limp ? null : d,
-                    level, facing, mult, 2 * facing - paid);
-                if (to < rules.Stack)
+                double[] amounts = study?.Amounts(level, facing) ??
+                    [sizes.Reraise(rules.Stack, opener, limp ? null : d, level, facing, mult, 2 * facing - paid)];
+                for (int index = 0; index < amounts.Length; ++index)
                 {
-                    string next = id + "-r";
+                    double to = amounts[index];
+                    if (to >= rules.Stack) continue;
+                    string next = id + "-r" + (amounts.Length == 1 ? "" : index.ToString());
                     edges.Add(new(new(move, to, next),
                         Build(d, !isOpener, level + 1, facing, to, next, limp)));
                 }
@@ -151,7 +163,7 @@ public sealed class Preflop
                 Build(d, !isOpener, level + 1, facing, rules.Stack, id + "-j", limp)));
         }
         var n = new Node(id, d, isOpener, level, paid, facing, dead, edges.ToArray());
-        if (call) n.Call = new(equity, rules, opener, d, dead, facing);
+        if (call) n.Call = new(equity, rules, opener, d, dead, facing, study?.SwapPosition == true);
         nodes.Add(n);
         return n;
     }
@@ -213,9 +225,9 @@ public sealed class Preflop
         Array.Clear(average);
         for (int a = 1; a < first.Count; ++a)
         for (int h = 0; h < Classes; h++)
-            average[h] = pass == Pass.Best ? Math.Max(average[h], first.Value[a][h])
+            average[h] = pass == Pass.Best && study == null ? Math.Max(average[h], first.Value[a][h])
                 : average[h] + first.Value[a][h] * first.Play[a][h];
-        if (pass == Pass.Train) first.Update(One, average, iterations);
+        if (pass == Pass.Train && study == null) first.Update(One, average, iterations);
         return Mean(average);
     }
 
@@ -293,7 +305,7 @@ public sealed class Preflop
         foreach (var n in nodes.OrderBy(n => n.Defender).ThenBy(n => n.Level).ThenBy(n => n.Id, StringComparer.Ordinal))
         {
             var actions = n.Edges.Select(e => e.Choice).ToArray();
-            if (n.Level == 2 && n.Defender < Seat.BB)
+            if (study == null && n.Level == 2 && n.Defender < Seat.BB)
                 actions[0] = actions[0] with { Next = $"{opener}-{n.Defender + 1}" };
             spots.Add(new(n.Id, n.IsOpener ? opener : n.Defender, n.Defender, n.Level,
                 n.Paid, n.Facing, n.Dead + n.Paid + n.Facing, actions,
@@ -310,7 +322,7 @@ public sealed class Preflop
     {
         if (!finalized) throw new InvalidOperationException("Use a finalized strategy.");
         if (!(blend is > 0 and <= 1) || steps <= 0) throw new ArgumentException("Invalid postflop settings.");
-        var next = new Preflop(equity, rules, sizes, opener);
+        var next = new Preflop(equity, rules, sizes, opener, study);
         var targets = next.nodes.ToDictionary(n => n.Id);
         List<(Node Node, double[] A, double[] B)> calls = [];
         foreach (var response in responses)
@@ -321,7 +333,7 @@ public sealed class Preflop
         Parallel.For(0, calls.Count, options, i =>
         {
             var (n, a, b) = calls[i];
-            bool ip = opener.IsIpTo(n.Defender);
+            bool ip = opener.IsIpTo(n.Defender) ^ (study?.SwapPosition == true);
             double pot = n.Dead + 2 * n.Facing;
             var leaf = targets[n.Id].Call!;
             if (blend < 1) leaf.CopyFrom(n.Call!);
@@ -360,9 +372,10 @@ internal sealed class CallPayoff
     private readonly double costA, costB;
     public double[] Matrix(bool opener) => opener ? a : b;
 
-    public CallPayoff(Equity equity, Rules rules, Seat opener, Seat defender, double dead, double facing)
+    public CallPayoff(Equity equity, Rules rules, Seat opener, Seat defender, double dead, double facing,
+        bool swapPosition = false)
     {
-        openerIp = opener.IsIpTo(defender);
+        openerIp = opener.IsIpTo(defender) ^ swapPosition;
         costA = facing - opener.Blind();
         costB = facing - defender.Blind();
         double pot = dead + 2 * facing;
