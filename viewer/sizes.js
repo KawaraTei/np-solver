@@ -3,7 +3,7 @@ import { bb, ev, pct, readJson, responders, seats } from "./strategy.js";
 const cache = new Map();
 // Compare only replies to this exact 3-bet, using opener EV throughout.
 // Never substitute the response to a nearby amount not in the grid.
-export function fourBetAt(group, three) {
+export function fourBetAt(group, three, reference) {
   const best = g => g.picks.map(i => g.fixed[i]).find(p => p.three === three);
   const primary = best(group);
   if (!primary) return;
@@ -12,7 +12,9 @@ export function fourBetAt(group, three) {
   const samples = (paired ? [group,group.second] : [group]).map(g => {
     const top = best(g);
     const chosen = g.fixed.find(p => p.three === three && p.four === four);
-    const base = g.fixed[g.baseline];
+    const base = reference ? g.fixed.find(p => p.three === reference[0] && p.four === reference[1])
+      : g.fixed[g.baseline];
+    if (!base) throw Error("Missing reference amount");
     return { best:top.four, loss:top.openerEv-chosen.openerEv,
       delta:base.three === three ? chosen.openerEv-base.openerEv : null };
   });

@@ -27,5 +27,7 @@ assert.deepEqual(fourBetAt(group,9.5),{three:9.5,four:19,maxLoss:2,
   samples:[{best:19,loss:0,delta:3},{best:21,loss:2,delta:-2}]});
 assert.equal(fourBetAt(group,11.5).four,23);
 assert.equal(fourBetAt(single,11.5).samples[0].delta,null);
+assert.equal(fourBetAt(single,11.5,[11.5,25]).samples[0].delta,4);
+assert.throws(()=>fourBetAt(single,11.5,[11.5,27]),/Missing reference/);
 assert.equal(fourBetAt(group,10),undefined);
 console.log("Sizing sensitivity checks passed.");

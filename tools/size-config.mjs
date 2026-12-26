@@ -6,6 +6,23 @@ export const alternateSeed = 2701;
 // Hold CO's reply at twice the raise when comparing position or precision.
 export const contrastBets = [7.5,11.5];
 
+// Published cash 100bb sizes, not training targets. The first seat in
+// the six-handed game is labeled LJ in the sizing illustration.
+// https://blog.gtowizard.com/ip-4-betting-in-deep-stacked-cash-games/
+export async function blindExamples(co) {
+  co ??= JSON.parse(await readFile(new URL("../config/size-field-co.json",import.meta.url)));
+  const coBets = co.searches.slice(1).map(s => {
+    assert(s.defenders.length === 1 && s.threeBets.length === 1 && s.fourBets.length === 1);
+    return [s.defenders[0],s.threeBets[0],s.fourBets[0]];
+  });
+  return {
+    UTG:{open:2,bets:[["SB",10,19],["BB",12,24]]},
+    HJ:{open:2,bets:[["SB",11,21],["BB",12,24]]},
+    CO:{open:2.3,bets:coBets},
+    BTN:{open:2.5,bets:[["SB",12,24],["BB",13,27]]}
+  };
+}
+
 export async function sizingConfig(workers=3, fine=false) {
   assert(Number.isInteger(workers) && workers >= 1 && workers <= 16);
   const cfg = JSON.parse(await readFile(new URL("../config/nl50.json", import.meta.url)));

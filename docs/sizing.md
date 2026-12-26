@@ -19,6 +19,8 @@ NL50・100bbで、同じCOの2.3bbオープンに対するBTN・SB・BBを比較
 node tools/fours.mjs library --models --all
 ```
 
+GTO Wizardの[100bbのプリフロップ額の例](https://blog.gtowizard.com/ip-4-betting-in-deep-stacked-cash-games/)と照合するには `node tools/fours.mjs library --published --models` を使う。記事のLJを6人卓の先頭のUTGに対応させ、SBまたはBBから記事と同じ額で3ベットされたとき、記事の4ベットと自前の候補を比較する。例えばHJオープンに対するBBの額は、通常の表では12.3bb、この記事では12bbである。隣のフロップ図にはNL500の記載があり、サイズ表のレーキがNL50と一致するかは確認できない。ここでは金額だけを対照にしており、公開された戦略のEVを表すものではない。
+
 ## 選び方
 
 まず各席について、通常の3ベット額と4ベット額を1つずつに制限してプリフロップとコール後の戦略を解き直す。どちらもフォールド、コール、オールインを選べる。4ベットに対する再レイズはオールインのみ。候補を比べる起点はCOがオープンを出した直後。両者が実際に3ベットや4ベットを選ぶ前の同じ分布で比較する。
@@ -179,6 +181,20 @@ COの4ベットを2倍に固定し、3ベットを7.5から11.5bbに上げた場
 foreach ($sample in "fine","fine-alt") {
     $name = "$dir/CO-$sample"
     dotnet $solver sizes "$dir/$sample.json" library .local/cache "$dir/CO-extended.json" $name
+    if ($LASTEXITCODE -ne 0) { throw $name }
+    node tools/sizes.mjs $name "--out=$name-results.json"
+    if ($LASTEXITCODE -ne 0) { throw $name }
+    $reports += "--fine=$name-results.json"
+}
+node tools/raises.mjs library library/raises.json @reports
+```
+
+BTN 2.5bbに対するSB・BBも同じ精度で計算できる。上記と同じ `$reports` に2標本を加える。こちらは簡易・精細とも同じ49組を解く。
+
+```powershell
+foreach ($sample in "fine","fine-alt") {
+    $name = "$dir/BTN-$sample"
+    dotnet $solver sizes "$dir/$sample.json" library .local/cache "$dir/BTN-direct.json" $name
     if ($LASTEXITCODE -ne 0) { throw $name }
     node tools/sizes.mjs $name "--out=$name-results.json"
     if ($LASTEXITCODE -ne 0) { throw $name }

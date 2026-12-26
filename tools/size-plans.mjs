@@ -2,7 +2,7 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 import { seats } from "../viewer/strategy.js";
-import { sizingConfig, alternateSeed, contrastBets } from "./size-config.mjs";
+import { sizingConfig, alternateSeed, contrastBets, blindExamples } from "./size-config.mjs";
 
 const [folder, concurrency="3"] = process.argv.slice(2);
 if (!folder) throw Error("node tools/size-plans.mjs <folder> [workers]");
@@ -11,13 +11,7 @@ const stack = base.focus.stack;
 const co = JSON.parse(await readFile(new URL("../config/size-field-co.json",import.meta.url)));
 assert.equal(co.stack,stack);
 const [grid, ...coExamples] = co.searches;
-// The numbers in the published sizing examples are experimental cases.
-// They do not change the standard ranges or the target used for ranking.
-const examples = {
-  UTG: [["SB",10,19],["BB",12,24]],
-  HJ: [["SB",11,21],["BB",12,24]],
-  BTN: [["SB",12,24],["BB",13,27]]
-};
+const examples = await blindExamples(co);
 await mkdir(folder,{recursive:true});
 const save = (id, value) => writeFile(join(folder,id+".json"),JSON.stringify(value,null,2)+"\n");
 await save("screen",base);
@@ -54,15 +48,15 @@ for (const op of seats.slice(0,-1)) {
   const joint = base.threeWay.lines.find(l => l.opener === op && l.solveOpen && l.stack === stack);
   const opening = field ? op+".field" : joint ? op+"."+joint.caller+".BB.joint" : op;
   const defenders = seats.slice(seats.indexOf(op)+1);
-  // Run late seats first to reuse the prefix up to SB. The earlier
-  // in-position callers still have to face the full remaining field.
+  // The CLI schedules field work independently of this file's order.
+  // In direct comparisons, try the blinds first.
   const searches = defenders.toReversed().map(d => {
     const ip = !["SB","BB"].includes(d) || op === "SB";
     return {...grid,defenders:[d],threeBets:ip ? [6.5,...grid.threeBets] : [...grid.threeBets,16],
       addMinimum:true};
   });
   if (op === "CO") searches.push(...coExamples);
-  for (const [d,t,f] of examples[op] ?? [])
+  else for (const [d,t,f] of examples[op]?.bets ?? [])
     searches.push({defenders:[d],threeBets:[t],fourBets:[f],fourFactors:grid.fourFactors,addMinimum:true});
   const plan = {stack,opening,searches};
   await save(op+"-direct",plan);
