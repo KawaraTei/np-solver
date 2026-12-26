@@ -5,7 +5,7 @@ using static Cards;
 // Hold the opponent's learned policy fixed. With the same flop, turn
 // and river buckets, let one player remember their starting class as
 // well. This is an information diagnostic, not a replacement strategy.
-public sealed record ReplayValue(double Played, double Response);
+public sealed record ReplayValue(double Played, double Response, double[] Betting, double[] Responding);
 public sealed record RecallValue(double Weight, double Checkdown, double Played, double Best, double[] ByFlop,
     ReplayValue? Replay);
 public sealed record RecallReport(RecallValue Pooled, RecallValue[] Hands, double WeightedBest, double GameGain,
@@ -74,11 +74,11 @@ internal sealed partial class Postflop
     // traversal leaves counterfactual action values at every hero node, even
     // those the average hero strategy never reaches. Keep the old mix at
     // unobserved or completely tied states. Break partial ties by action order.
-    private void CopyResponse(int seat, Postflop from)
+    private void CopyResponse(int seat, int street, Postflop from)
     {
         for (int k = 0; k < nodes.Count; ++k)
         {
-            if (nodes[k].Actor != seat) continue;
+            if (nodes[k].Actor != seat || nodes[k].Street != street) continue;
             var values = from.nodes[k].Policy.Value;
             var play = nodes[k].Policy.Play;
             for (int i = 0; i < play[0].Length; ++i)
@@ -96,6 +96,19 @@ internal sealed partial class Postflop
         }
     }
 
+    // Restore average play, then make both seats check this street and
+    // later ones. Edge zero is check at every node with no outstanding bet.
+    private void CheckFrom(int street, double[][][] policies)
+    {
+        for (int k = 0; k < nodes.Count; ++k)
+        {
+            var n = nodes[k];
+            if (n.Street < street || n.Edges[0].Folded != -1) n.Policy.SetPlay(policies[k]);
+            else
+                for (int a = 0; a < n.Policy.Count; ++a) Array.Fill(n.Policy.Play[a], a == 0 ? 1d : 0d);
+        }
+    }
+
     internal RecallReport Recall(Runouts data, Equity eq, double[] hero, double[] opponent,
         double[]? thirdFold, int seat, int steps, CancellationToken cancel, Postflop? evaluation)
     {
@@ -108,6 +121,8 @@ internal sealed partial class Postflop
         {
             double check = 0, played = 0, best = 0;
             double testPlayed = 0, testResponse = 0;
+            var betting = new double[chance.Streets.Length];
+            var responding = new double[chance.Streets.Length];
             var byFlop = new double[policies.Length];
             for (group = 0; group < policies.Length; ++group)
             {
@@ -124,10 +139,31 @@ internal sealed partial class Postflop
                     test.group = group;
                     for (int i = 0; i < nodes.Count; ++i) test.nodes[i].Policy.SetPlay(policies[group][i]);
                     test.Visit(test.root, seat, ones, ones, output, false);
-                    testPlayed += output.Sum();
-                    test.CopyResponse(seat, this);
-                    test.Visit(test.root, seat, ones, ones, output, false);
-                    testResponse += output.Sum();
+                    double baseline = output.Sum();
+                    testPlayed += baseline;
+                    // Permit a response on the last street, then the last
+                    // two, etc. The opponent always plays the trained policy.
+                    double previous = baseline;
+                    for (int k = responding.Length - 1; k >= 0; --k)
+                    {
+                        test.CopyResponse(seat, k, this);
+                        test.Visit(test.root, seat, ones, ones, output, false);
+                        double response = output.Sum();
+                        responding[k] += response - previous;
+                        previous = response;
+                    }
+                    testResponse += previous;
+                    // The other decomposition starts with checking through
+                    // and permits one more street of betting at each step.
+                    previous = baseline;
+                    for (int k = betting.Length - 1; k >= 0; --k)
+                    {
+                        test.CheckFrom(k, policies[group]);
+                        test.Visit(test.root, seat, ones, ones, output, false);
+                        double passiveAtEnd = output.Sum();
+                        betting[k] += previous - passiveAtEnd;
+                        previous = passiveAtEnd;
+                    }
                 }
                 var s = chance.Streets[0];
                 int cells = s.Width * s.Width;
@@ -141,7 +177,11 @@ internal sealed partial class Postflop
                 best += optimal;
             }
             if (!(best >= played - 1e-8)) throw new InvalidOperationException("Invalid best response.");
-            return new(weight, check, played, best, byFlop, evaluation == null ? null : new(testPlayed, testResponse));
+            if (evaluation != null && (Math.Abs(betting.Sum() + check - testPlayed) > 1e-5 ||
+                Math.Abs(responding.Sum() + testPlayed - testResponse) > 1e-8))
+                throw new InvalidOperationException("Street accounting error.");
+            return new(weight, check, played, best, byFlop, evaluation == null ? null :
+                new(testPlayed, testResponse, betting, responding));
         }
 
         var pooled = Replay(1);

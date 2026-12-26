@@ -114,6 +114,19 @@ internal static partial class Batch
         }
         var first = Evaluate("call", call.To, call.Mix, opening);
         var raised = Evaluate("3bet-called", three.To, three.Mix, continued);
+        static string Streets(double[] x) => "[" + string.Join(" ", x.Select(v => v.ToString("F3"))) + "]";
+        if (holdout != null)
+        {
+            Console.WriteLine("Replay street order: " + (first.Pooled.Replay!.Betting.Length == 2 ?
+                "flop, river" : "flop, turn, river") + " (bb)");
+            foreach (var (label, report) in new[] { ("call", first), ("3bet-called", raised) })
+            {
+                var pool = report.Pooled.Replay!;
+                var extra = pool.Responding.Select((v, k) =>
+                    report.Hands.Sum(h => h.Weight * h.Replay!.Responding[k]) - v).ToArray();
+                Console.WriteLine($"{label} betting {Streets(pool.Betting)}, extra with hand {Streets(extra)}");
+            }
+        }
         Console.WriteLine("EV from BB decision, fixed final ranges. BR gains use the same opponent policy (bb).");
         Console.WriteLine("hand  callEV  callBR+  called%  3b|called  3bBR+  3b-call shift   played minus checkdown (call / 3b when called, by flop group)");
         foreach (int h in hands)
@@ -129,7 +142,7 @@ internal static partial class Batch
                 $"{p * changeB - changeA,14:F3}   {Detail(a)} / {Detail(b)}");
         }
         if (holdout == null) return;
-        Console.WriteLine("Replay: hand   callEV  callBR+  3b|called   3bBR+  3b-call shift (bb)");
+        Console.WriteLine("Replay: hand   callEV  callBR+  3b|called   3bBR+  3b-call shift   betting call / called   response call / called (bb)");
         foreach (int h in hands)
         {
             var a = first.Hands[h].Replay!;
@@ -137,7 +150,8 @@ internal static partial class Batch
             double changeA = a.Response - a.Played, changeB = b.Response - b.Played;
             double p = called[h] / reached[h];
             Console.WriteLine($"replay  {Names[h],4}  {a.Played - call.To + bb.Paid,7:F3} {changeA,8:F3} " +
-                $"{b.Played - three.To + bb.Paid,10:F3} {changeB,7:F3} {p * changeB - changeA,14:F3}");
+                $"{b.Played - three.To + bb.Paid,10:F3} {changeB,7:F3} {p * changeB - changeA,14:F3}   " +
+                $"{Streets(a.Betting)} / {Streets(b.Betting)}   {Streets(a.Responding)} / {Streets(b.Responding)}");
         }
     }
 }

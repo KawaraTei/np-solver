@@ -32,6 +32,8 @@ internal static class TurnChecks
             var row = replay.Hands[i];
             Near(row.Replay!.Played, row.Played, 1e-9, "Replayed average policy");
             Near(row.Replay.Response, row.Best, 1e-9, "Replayed hand-specific best response");
+            Near(row.Replay.Betting.Sum(), row.Played - row.Checkdown, 1e-9, "Street betting increments");
+            That(row.Replay.Responding.All(x => x >= -1e-9), "In-sample responses should never lose");
         }
         Console.WriteLine("Hand recall: IP export, equity, singleton and frozen response replay OK.");
     }
