@@ -326,6 +326,14 @@ internal static class TurnChecks
                 Maths.Product((showdown ? street.Win : street.Mass)[hero], sparse, reference, street.Width);
                 street.Multiply(hero, showdown, sparse, actual);
                 That(actual.SequenceEqual(reference), "Sparse reach changed the arithmetic order");
+                if (street == joint.River)
+                {
+                    int last = turns.PublicFlops - 1;
+                    street.Pack(last);
+                    var block = new double[street.Count];
+                    street.Multiply(hero, showdown, sparse[^street.Count..], block, last);
+                    That(block.SequenceEqual(reference[^street.Count..]), "Packed river probabilities");
+                }
                 if (turns.PublicFlops > 1)
                 {
                     var part = new double[street.Width];
@@ -347,7 +355,15 @@ internal static class TurnChecks
             Near(mass.Sum(), observed, 1e-9, "Block traversal");
             Near(mass.SkipLast(street.Width).Sum(), 0, 1e-10, "No leakage to another public board");
         }
-        var (_, gain) = new Postflop(joint, new Rules(100, .05, 4), 5.5, 97.5).Solve(8);
+        joint.Recondition(turns, eq, ip, oop, null, null);
+        var river = joint.River;
+        var ones = Enumerable.Repeat(1d, river.Count).ToArray();
+        var standard = new double[river.Count];
+        var current = new double[river.Count];
+        Maths.Product(river.Win[0], ones, standard, river.Width, (turns.PublicFlops - 1) * river.Count);
+        river.Multiply(0, true, ones, current, turns.PublicFlops - 1);
+        That(current.SequenceEqual(standard), "Changing ranges invalidates the last packed river");
+        var (_, gain) = new Postflop(joint, new Rules(100, .05, 4), 5.5, 97.5).Solve(32);
         That(double.IsFinite(gain) && gain >= 0, "Three-street traversal");
         Console.WriteLine($"Turn marginal L1 at most {worst:E3}; 3-street traversal and export OK.");
     }

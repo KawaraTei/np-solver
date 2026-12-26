@@ -18,9 +18,23 @@ internal sealed class Joint
         public readonly double[][] Win = [new double[n * n * groups * splits], new double[n * n * groups * splits]];
         public readonly double[][]? WinT = Maths.UsesColumns(n) ?
             [new double[n * n * groups * splits], new double[n * n * groups * splits]] : null;
+        private RiverProducts? packed;
+
+        internal void Pack(int group)
+        {
+            if (!RiverProducts.Supports(Width)) return;
+            packed ??= new RiverProducts(Width, Count);
+            packed.Pack(this, group);
+        }
+        internal void Invalidate() => packed?.Invalidate();
 
         public void Multiply(int hero, bool showdown, double[] reach, double[] result, int group = 0)
         {
+            if (packed?.Group == group && reach.Length == Count && result.Length >= Count)
+            {
+                packed.Multiply(hero, showdown, reach, result);
+                return;
+            }
             var matrix = showdown ? Win[hero] : Mass[hero];
             if (WinT == null) Maths.Product(matrix, reach, result, Width, group * Count);
             else Maths.ChanceProduct(matrix, showdown ? WinT[hero] : Mass[1 - hero], reach, result, Width, group * Count);
@@ -54,6 +68,7 @@ internal sealed class Joint
         RangeBuckets? buckets, int refinedSeat = -1)
     {
         Buckets = buckets;
+        River.Invalidate();
         // The transpose and the reverse river matrices are fully assigned.
         // Clear just the accumulators before adding the next ranges.
         foreach (var street in Streets)

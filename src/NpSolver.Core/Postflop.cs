@@ -107,6 +107,7 @@ internal sealed partial class Postflop
         values ??= new ReturnTable(chance.River.Mass[0].Length);
         for (group = 0; group * ones.Length < chance.Flops; ++group)
         {
+            if (steps >= 32) chance.River.Pack(group);
             if (group != 0)
                 foreach (var n in nodes) n.Policy.Restart();
             for (t = 1; t <= steps; ++t)
