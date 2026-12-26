@@ -1,6 +1,11 @@
 using NpSolver;
 
 var equity = new Equity();
+if (args is ["--reference3", var triples])
+{
+    ThreeChecks.Run(equity, triples);
+    return;
+}
 if (args is ["--profile", var path, var seat, var pre, var post, var rounds, var blend])
 {
     var clock = System.Diagnostics.Stopwatch.StartNew();

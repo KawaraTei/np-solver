@@ -16,12 +16,19 @@ try
         table.Save(path);
         Log($"Saved {new FileInfo(path).Length / 1048576.0:F1} MiB");
     }
+    else if (args is ["prepare3", var destination, var draws, var triSeed, var count])
+    {
+        var tri = ThreeWayChance.Build(new Equity(), int.Parse(draws), int.Parse(triSeed), int.Parse(count), Log, stop.Token);
+        tri.Save(destination);
+        Log($"Saved {new FileInfo(destination).Length / 1048576.0:F1} MiB");
+    }
     else if (args is ["solve", var config, var output, var cache])
         Batch.Solve(Batch.ReadSettings(config), output, cache, Log, stop.Token);
     else
     {
         Console.Error.WriteLine("NpSolver solve <config.json> <output folder> <cache folder>");
         Console.Error.WriteLine("NpSolver prepare <cache file> <flop groups> <samples> <seed> <workers>");
+        Console.Error.WriteLine("NpSolver prepare3 <cache file> <samples per triple> <seed> <workers>");
         return 2;
     }
     Log($"Done. Peak working set: {Process.GetCurrentProcess().PeakWorkingSet64 / 1048576.0:F1} MiB");
