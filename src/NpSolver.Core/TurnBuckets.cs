@@ -78,7 +78,8 @@ internal sealed class TurnBuckets
         public readonly HashSet<int> Written = [];
     }
 
-    public static TurnBuckets Build(Strength.Table data, int flops, int splits, ParallelOptions options, Action<string> log)
+    public static TurnBuckets Build(Strength.Table data, int flops, int splits, ParallelOptions options, Action<string> log,
+        long[]? reference = null)
     {
         var table = new TurnBuckets(data.Boards.Length, flops);
         var turns = Canonical().ToArray();
@@ -108,7 +109,7 @@ internal sealed class TurnBuckets
                 {
                     ulong river = board | (1UL << r);
                     if (board == river) continue;
-                    Strength.Rank(new(river, 1, [], t.Ignore), t.Sorted, t.Strengths);
+                    Strength.Rank(new(river, 1, [], t.Ignore), t.Sorted, t.Strengths, reference);
                     foreach (ulong entry in t.Sorted)
                     {
                         int i = (ushort)entry, score = t.Strengths[i];

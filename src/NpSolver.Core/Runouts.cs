@@ -12,12 +12,15 @@ public sealed class Runouts
     private const string Format = "NP-RUNOUT-1";
     private const string TurnFormat = "NP-TURN-1";
     private const string PublicFormat = "NP-FLOP-HIGH-1";
-    public static string CacheName(int flops, int samples, int seed, int turns = 1, int publicFlops = 1) =>
+    private const string WeightedFormat = "NP-BEST3-1";
+    public static string CacheName(int flops, int samples, int seed, int turns = 1, int publicFlops = 1, bool bestOfThree = false) =>
+        bestOfThree ? $"{WeightedFormat}-{publicFlops}-{flops}-{turns}-{samples}-{seed}.bin" :
         publicFlops > 1 ? $"{PublicFormat}-{publicFlops}-{flops}-{turns}-{samples}-{seed}.bin" :
         turns == 1 ? $"{Format}-{flops}-{samples}-{seed}.bin" : $"{TurnFormat}-{flops}-{turns}-{samples}-{seed}.bin";
     public int Flops { get; }
     public int PublicFlops { get; }
     public int Turns { get; }
+    public bool BestOfThree { get; }
     // Players observe the same public class. Distributions store only the
     // diagonal blocks of the hypothetical (public x private)^2 matrix.
     public int States => Flops * Turns * Rivers;
@@ -28,7 +31,7 @@ public sealed class Runouts
     internal readonly Point[][] Distributions = new Point[Classes * Classes][];
     internal int[] Transpose { get; }
 
-    private Runouts(int flops, int samples, int seed, int turns, int publicFlops)
+    private Runouts(int flops, int samples, int seed, int turns, int publicFlops, bool bestOfThree)
     {
         if (flops is < 4 or > 24 || samples is < 1 or > 64 || turns is < 1 or > 8 ||
             flops * turns > 64 || publicFlops is not (1 or 2 or 4))
@@ -38,6 +41,7 @@ public sealed class Runouts
         Seed = seed;
         Turns = turns;
         PublicFlops = publicFlops;
+        BestOfThree = bestOfThree;
         Transpose = new int[Cells];
         for (int block = 0; block < Cells; block += States * States)
         for (int i = 0; i < States; i++)
@@ -45,14 +49,15 @@ public sealed class Runouts
     }
 
     public static Runouts Build(Equity eq, int flops, int samples, int seed, int threads, Action<string> log,
-        CancellationToken cancel = default, int turns = 1, int publicFlops = 1)
+        CancellationToken cancel = default, int turns = 1, int publicFlops = 1, bool bestOfThree = false)
     {
         if (threads is < 1 or > 32) throw new ArgumentOutOfRangeException(nameof(threads));
-        var result = new Runouts(flops, samples, seed, turns, publicFlops);
+        var result = new Runouts(flops, samples, seed, turns, publicFlops, bestOfThree);
         var blocks = result.FlopOffsets();
-        var data = Strength.Build(flops, threads, log, cancel);
+        var reference = bestOfThree ? Strength.BestOfThree(eq) : null;
+        var data = Strength.Build(flops, threads, log, cancel, reference);
         var options = new ParallelOptions { MaxDegreeOfParallelism = threads, CancellationToken = cancel };
-        var buckets = turns == 1 ? null : TurnBuckets.Build(data, flops, turns, options, log);
+        var buckets = turns == 1 ? null : TurnBuckets.Build(data, flops, turns, options, log, reference);
         log($"Sampling {samples} opponent(s) per holding, board orbit and flop subset");
         int finished = 0;
         Parallel.For(0, Classes, options, h =>
@@ -180,9 +185,9 @@ public sealed class Runouts
         {
             using (var writer = new BinaryWriter(File.Create(tmp)))
             {
-                writer.Write(PublicFlops > 1 ? PublicFormat : Turns == 1 ? Format : TurnFormat);
-                if (PublicFlops > 1) writer.Write(PublicFlops);
-                if (Turns != 1 || PublicFlops > 1) writer.Write(Turns);
+                writer.Write(BestOfThree ? WeightedFormat : PublicFlops > 1 ? PublicFormat : Turns == 1 ? Format : TurnFormat);
+                if (BestOfThree || PublicFlops > 1) writer.Write(PublicFlops);
+                if (BestOfThree || Turns != 1 || PublicFlops > 1) writer.Write(Turns);
                 writer.Write(Flops);
                 writer.Write(Samples);
                 writer.Write(Seed);
@@ -201,12 +206,13 @@ public sealed class Runouts
     public static Runouts Load(string path, Equity eq)
     {
         using var reader = new BinaryReader(File.OpenRead(path));
-        var (groups, turns) = reader.ReadString() switch {
+        var format = reader.ReadString();
+        var (groups, turns) = format switch {
             Format => (1, 1), TurnFormat => (1, reader.ReadInt32()),
-            PublicFormat => (reader.ReadInt32(), reader.ReadInt32()),
+            PublicFormat or WeightedFormat => (reader.ReadInt32(), reader.ReadInt32()),
             _ => throw new InvalidDataException("Incompatible runout cache.")
         };
-        var result = new Runouts(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(), turns, groups);
+        var result = new Runouts(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(), turns, groups, format == WeightedFormat);
         for (int h = 0; h < Classes; ++h)
         for (int v = h; v < Classes; ++v)
         {

@@ -8,6 +8,7 @@ static class CardChecks
     {
         That(All.Length == 1326 && Names.Distinct().Count() == 169, "Hand counts");
         That(eq.Deals.Sum() == 1326 * 1225, "Compatible deals");
+        CheckStrength(eq);
         for (int h = 0; h < Classes; h++)
         {
             That(All.Count(x => x.Id == h) == Combos(h), Names[h]);
@@ -45,6 +46,31 @@ static class CardChecks
             CrossCheck(eq, "76o", "A7s");
         }
         Console.WriteLine("Card ranks, blockers and HU equities OK");
+    }
+
+    private static void CheckStrength(Equity eq)
+    {
+        var weights = Strength.BestOfThree(eq);
+        That(weights.Sum() == (long)Pairs * Pairs * Pairs, "All triples accounted for");
+        ulong board = (1UL << 12) | (1UL << 22) | (1UL << 35) | (1UL << 3) | (1UL << 40);
+        var normal = new ushort[Pairs];
+        var alternate = new ushort[Pairs];
+        var strength = new int[Pairs];
+        Strength.Rank(new(board, 1, [], normal), new ulong[1081], new int[Pairs]);
+        Strength.Rank(new(board, 1, [], alternate), new ulong[1081], strength, weights);
+        That(normal.Zip(alternate).All(p => p.First >> 3 == p.Second >> 3), "Actual showdowns unchanged");
+        foreach (int i in Enumerable.Range(0, Pairs).Where(i => normal[i] != 0).Where((_, index) => index % 211 == 0))
+        {
+            long mass = 0, points = 0;
+            int hero = HandRank.Evaluate(board | All[i].Mask);
+            for (int j = 0; j < Pairs; j++)
+            {
+                if ((All[j].Mask & (board | All[i].Mask)) != 0) continue;
+                mass += weights[j];
+                points += weights[j] * (1 + hero.CompareTo(HandRank.Evaluate(board | All[j].Mask)));
+            }
+            Near(strength[i], 990d * points / mass, .5, "Weighted percentile with two blocked cards and ties");
+        }
     }
 
     static int Five(int[] cards)
