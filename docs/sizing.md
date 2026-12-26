@@ -144,6 +144,32 @@ dotnet $solver sizes "$dir/fine.json" library .local/cache "$dir/CO-fine.json" "
 node tools/sizes.mjs "$dir/CO-fine" "--out=$dir/CO-fine-results.json"
 ```
 
+### 同じCOの50組で分類を細かくした結果
+
+CO 2.3bbに対する2人だけの計算。簡易計算からも同じ50組だけを抽出した。平均EVが最大になる額をオープナーが返すと仮定した、乱数1931での最初の比較。合計額は3ベット → 4ベットの順、差の単位はbb。
+
+|席|簡易|精細|精細で次点の3ベット額|次点とのEV差|上位2額の直近の変動|
+|---|---:|---:|---:|---:|---:|
+|BTN|11.5 → 23|9.5 → 19|7.5|0.00490|0.00317|
+|SB|9.5 → 16.7|13.5 → 27|11.5|0.00613|0.00195|
+|BB|11.5 → 23|13.5 → 27|11.5|0.00276|0.00308|
+
+COの4ベットを2倍に固定し、3ベットを7.5から11.5bbに上げた場合のEV差も、簡易→精細でBTNが+0.00945→−0.00382、SBが+0.02369→+0.03001、BBが+0.03194→+0.01894bbと動いた。BTNは他席を省いたままでも符号が替わるので、後ろのブラインドの存在だけで金額が決まるとは言えない。BBの13.5bbへの応答では、COが27bbを使う場合と28bbを使う場合のCOのEV差は0.00033bbにすぎない。
+
+精細計算は3ワーカーで約117分、ピーク3,647MiB（他の計算と並行）。13.5bbはこの時点の最大3ベット額。さらに大きい額も含めて同じ候補を3席に与え、別の配札も加える場合は以下の通り。上の50組を計算済みなら同じ出力先で再利用する。`$reports` には上の「座席別の1額比較」で使った簡易計算の2標本を残しておく。
+
+```powershell
+foreach ($sample in "fine","fine-alt") {
+    $name = "$dir/CO-$sample"
+    dotnet $solver sizes "$dir/$sample.json" library .local/cache "$dir/CO-extended.json" $name
+    if ($LASTEXITCODE -ne 0) { throw $name }
+    node tools/sizes.mjs $name "--out=$name-results.json"
+    if ($LASTEXITCODE -ne 0) { throw $name }
+    $reports += "--fine=$name-results.json"
+}
+node tools/raises.mjs library library/raises.json @reports
+```
+
 ## ポジション、コール、レーキの影響
 
 COが2.3bbでオープンした後の、応答者の判断1回あたりのEV差（bb）。3ベットを7.5bbから11.5bbへ変え、COの4ベットはどちらも2倍とした。正なら11.5bbの方がよい。フォールド、コール、オールインも含む。各セルは双方が戦略を選び直した2条件の差。

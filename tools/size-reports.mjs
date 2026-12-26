@@ -58,10 +58,10 @@ export async function sizeReports(catalog, library, strict) {
       if (!matched(source,digest)) { exact = false; continue; }
       assert(catalog.entries.some(e => e.stack === stack && groupKey(e) === source && e.opener === opener));
       assert.equal(open,catalog.sizing.opens[seats.indexOf(opener)]);
-      assert(!get(opener).raises && models.length > 0 && models.length <= 2);
+      assert(!get(opener).raises && models.length > 0);
       assert.equal(new Set(models.map(m => m.kind)).size,models.length);
       const checked = models.map(({kind,chance,accuracy,groups,alternate}) => {
-        assert(["field","direct"].includes(kind));
+        assert(["field","direct","fine"].includes(kind));
         const checkedGroups = {};
         for (const seat of responders(opener)) {
           const group = checkGrid(groups[seat],open,standard[seat]);

@@ -22,8 +22,15 @@ await mkdir(folder,{recursive:true});
 const save = (id, value) => writeFile(join(folder,id+".json"),JSON.stringify(value,null,2)+"\n");
 await save("screen",base);
 await save("alternate",{...base,chance:{...base.chance,seed:alternateSeed}});
-await save("fine",await sizingConfig(+concurrency,true));
-await save("CO-fine",{stack, opening:co.opening, searches:[{...grid,addMinimum:true},...coExamples]});
+const fine = await sizingConfig(+concurrency,true);
+await save("fine",fine);
+await save("fine-alt",{...fine,chance:{...fine.chance,seed:alternateSeed}});
+const matched = {stack, opening:co.opening, searches:[{...grid,addMinimum:true},...coExamples]};
+await save("CO-fine",matched);
+// The first comparison reached the largest available 3-bet for both
+// blinds. Bracket it and fill the 1bb gaps for every seat equally.
+await save("CO-extended",{...matched,searches:[...matched.searches,
+  {...grid,threeBets:[14.5,16,18,8.5,10.5,12.5,6.5],addMinimum:true,addReference:false}]});
 const wide = JSON.parse(await readFile(new URL("../config/size-co.json",import.meta.url)));
 assert.equal(wide.opening,co.opening);
 const [menu] = wide.searches;

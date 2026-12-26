@@ -6,7 +6,7 @@ import { directId, groupKey, Library, responders } from "../viewer/strategy.js";
 import { checkGrid, compareSamples } from "./raise-grid.mjs";
 
 const [library,out,...inputs] = process.argv.slice(2);
-if (!inputs.length) throw Error("node tools/raises.mjs <library> <output.json> <sizes-report.json> [...]");
+if (!inputs.length) throw Error("node tools/raises.mjs <library> <output.json> <sizes-report.json> [...] [--fine=<sizes-report.json>]");
 const dir = join(library,"data");
 const lib = new Library(JSON.parse(await readFile(join(dir,"index.json"))));
 const reports = new Map();
@@ -35,7 +35,8 @@ async function loadSource(context) {
 }
 
 for (const path of inputs) {
-  const {context:c, results} = JSON.parse(await readFile(path));
+  const fine = path.startsWith("--fine=");
+  const {context:c, results} = JSON.parse(await readFile(fine ? path.slice(7) : path));
   const { opener, open, source, digest, chance, accuracy, rake, cap } = c;
   assert.equal(c.stack,100);
   assert.equal(c.algorithm,c.field ? "field-sizes-1" : "direct-sizes-2");
@@ -52,7 +53,8 @@ for (const path of inputs) {
   if (!reports.has(opener)) reports.set(opener,await loadSource(c));
   const report = reports.get(opener);
   assert.deepEqual([open,source,digest],[report.open,report.source,report.digest]);
-  const kind = c.field ? "field" : "direct";
+  if (fine) assert(!c.field,"The higher resolution control is heads-up");
+  const kind = c.field ? "field" : fine ? "fine" : "direct";
   assert(!report.models.some(m => m.kind === kind && m.chance.seed === chance.seed),
     "Duplicate sample for "+opener+" "+kind);
   const groups = {};
@@ -95,10 +97,18 @@ for (const r of rows) {
     }
     first.alternate = {seed:second.chance.seed,groups:second.groups};
   }
-  r.models.sort((a,b) => (b.kind === "field") - (a.kind === "field"));
-  if (r.models.length === 1) continue;
-  const [field,direct] = r.models;
+  const order = ["field","direct","fine"];
+  r.models.sort((a,b) => order.indexOf(a.kind) - order.indexOf(b.kind));
+  const {field,direct,fine} = Object.fromEntries(r.models.map(m => [m.kind,m]));
+  if (fine) {
+    assert(direct && fine.chance.seed === direct.chance.seed && fine.chance.turns === direct.chance.turns);
+    assert(fine.chance.flops > direct.chance.flops && fine.chance.publicFlops > (direct.chance.publicFlops ?? 1));
+    assert(fine.accuracy.postflop > direct.accuracy.postflop && fine.accuracy.rounds > direct.accuracy.rounds);
+    if (fine.alternate) assert.equal(fine.alternate.seed,direct.alternate?.seed);
+  }
+  if (!field || !direct) continue;
   assert.deepEqual(field.chance,direct.chance,"Keep the deal sample identical");
+  if (field.alternate && direct.alternate) assert.equal(field.alternate.seed,direct.alternate.seed);
   assert.equal(field.accuracy.headsUp,direct.accuracy.postflop);
   assert.equal(field.accuracy.rounds,direct.accuracy.rounds);
   for (const d of responders(r.opener)) {
