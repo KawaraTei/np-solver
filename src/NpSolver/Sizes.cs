@@ -46,6 +46,19 @@ internal static partial class Batch
         }
     }
 
+    // One fresh blind trial records the strategy of earlier seats. Work on
+    // the first responder (which can never skip a seat) while it records.
+    // Leave cheap trials that reuse the most seats until workers drain.
+    private static IEnumerable<KeyValuePair<string, DirectStudy>> FieldOrder(
+        Dictionary<string, DirectStudy> todo, string folder)
+    {
+        var recorder = todo.FirstOrDefault(j => j.Value.Defender >= Seat.SB &&
+            !File.Exists(Path.Combine(folder, ".rounds", j.Key + ".bin"))).Key;
+        if (recorder != null) yield return new(recorder, todo[recorder]);
+        foreach (var job in todo.OrderBy(j => j.Value.Defender))
+            if (job.Key != recorder) yield return job;
+    }
+
     private static object Summarize(Result result, DirectStudy trial)
     {
         var (defender, opener, rake) = trial.Values(result);
@@ -153,7 +166,7 @@ internal static partial class Batch
         var sync = new object();
         // A single multi-size menu can cost more than ten fixed pairs.
         // Claim just one case at a time so idle workers can take the next.
-        var jobs = field == null ? todo.AsEnumerable() : todo.OrderByDescending(j => j.Value.Defender);
+        var jobs = field == null ? todo.AsEnumerable() : FieldOrder(todo, folder);
         var queue = Partitioner.Create(jobs, EnumerablePartitionerOptions.NoBuffering);
         Parallel.ForEach(queue, new ParallelOptions { MaxDegreeOfParallelism = outer, CancellationToken = cancel }, job =>
         {
@@ -188,5 +201,6 @@ internal static partial class Batch
                 log($"[{verified.Count}/{total}] {op} vs {trial.Defender} {amounts} EV {hero:F6} / {opponent:F6}bb gain {result.Gain / result.OpenRate:F6}bb {timer.Elapsed.TotalSeconds:F1}s");
             }
         });
+        if (field != null) log($"Reused earlier seats in {field.Reused}/{todo.Count} new sizing studies.");
     }
 }

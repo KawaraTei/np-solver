@@ -14,8 +14,9 @@ public sealed partial class Squeeze
             double? squeezeMultiple, double[] opening, Runouts data, ThreeBoards boards, MultiAccuracy accuracy)
         {
             private Dictionary<Seat, Prefix[]>? ready;
-            private int recording;
+            private int recording, reused;
             public bool Ready => Volatile.Read(ref ready) != null;
+            public int Reused => Volatile.Read(ref reused);
 
             public Result Solve(DirectStudy trial, int workers, Action<Progress, Result>? onRound = null,
                 CancellationToken cancel = default, RoundCheckpoint? checkpoint = null)
@@ -25,7 +26,11 @@ public sealed partial class Squeeze
                 Seat start = trial.Defender == Seat.BB ? Seat.SB : trial.Defender;
                 if (start > opener + 1)
                 {
-                    if (Volatile.Read(ref ready) is { } saved) game.replay = saved[start];
+                    if (Volatile.Read(ref ready) is { } saved)
+                    {
+                        game.replay = saved[start];
+                        Interlocked.Increment(ref reused);
+                    }
                     else if (start == Seat.SB && Interlocked.CompareExchange(ref recording, 1, 0) == 0)
                     {
                         // Publish only after a complete run. Concurrent cases
