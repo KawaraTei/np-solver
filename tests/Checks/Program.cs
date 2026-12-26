@@ -1,6 +1,11 @@
 using NpSolver;
 
 var equity = new Equity();
+if (args is ["--shared", var chanceFile])
+{
+    TurnChecks.Shared(equity, chanceFile);
+    return;
+}
 if (args is ["--sizes", var sizingFile])
 {
     SizeChecks.Run(equity, sizingFile);

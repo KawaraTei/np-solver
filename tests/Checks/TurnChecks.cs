@@ -4,6 +4,22 @@ using static Check;
 
 internal static class TurnChecks
 {
+    public static void Shared(Equity eq, string path)
+    {
+        using var mapped = Runouts.Load(path, eq, shared: true);
+        using var resident = Runouts.Load(path, eq);
+        That(mapped.Name == resident.Name, "Mapping changed cache metadata");
+        Parallel.For(0, Classes, new ParallelOptions { MaxDegreeOfParallelism = 3 }, h =>
+        {
+            for (int v = Classes - 1; v >= h; --v)
+            {
+                int k = h * Classes + v;
+                That(mapped.Points(k).SequenceEqual(resident.Points(k)), $"Shared distribution differs for {h}/{v}");
+            }
+        });
+        Console.WriteLine($"{resident.Name}: all shared rows agree across workers.");
+    }
+
     public static void Flop(Equity eq, string high, string distribution)
     {
         using var a = new BinaryReader(File.OpenRead(high));
@@ -303,13 +319,13 @@ internal static class TurnChecks
             int k = Math.Min(i, j) * Classes + Math.Max(i, j);
             var wins = new double[basic.States * basic.States];
             var losses = new double[wins.Length];
-            foreach (var p in turns.Distributions[k])
+            foreach (var p in turns.Points(k))
             {
                 int n = Collapse(p.Index / turns.States % turns.States) * basic.States + Collapse(p.Index % turns.States);
                 wins[n] += p.Win;
                 losses[n] += p.Loss;
             }
-            foreach (var p in basic.Distributions[k])
+            foreach (var p in basic.Points(k))
             {
                 wins[p.Index] -= p.Win;
                 losses[p.Index] -= p.Loss;

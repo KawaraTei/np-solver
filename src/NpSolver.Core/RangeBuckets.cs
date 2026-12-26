@@ -50,7 +50,7 @@ internal sealed partial class RangeBuckets
             // For counterfactual hands only the other seat's reach is relevant.
             double ah = a * ip[v], av = a * oop[h], bv = b * ip[h], bh = b * oop[v];
             if (ah + av + bv + bh == 0) continue;
-            ReadOnlySpan<Runouts.Point> row = source == null ? data.Distributions[k] : source.Points(k);
+            ReadOnlySpan<Runouts.Point> row = source == null ? data.Points(k) : source.Points(k);
             foreach (var p in row)
             {
                 int x = h * stride + state[p.Index];

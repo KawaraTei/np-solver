@@ -27,7 +27,7 @@ internal sealed record ThreeSettings(Line[] Lines, double Squeeze, int Samples, 
 }
 internal sealed record Settings(string Name, int[] Stacks, Seat[] Seats, double Rake, double Cap,
     Sizing Sizing, Chance Chance, Accuracy Accuracy, int Workers, int? LimpRounds = null, ThreeSettings? ThreeWay = null,
-    Focus? Focus = null)
+    Focus? Focus = null, bool ShareRunouts = false)
 {
     // Expand the overrides once, before computing job keys, loading tables, or
     // reporting the model. Only the selected stack pays for a deeper tree.
@@ -205,13 +205,16 @@ internal static partial class Batch
     {
         var c = cfg.Chance;
         var path = EnsureRunouts(cfg, cacheDir, eq, log, cancel);
-        log($"Loading {Path.GetFileName(path)}");
-        var table = Runouts.Load(path, eq, c.RangeGrouping ?? RangeGrouping.Table);
+        log($"Loading {Path.GetFileName(path)}{(cfg.ShareRunouts ? " (shared)" : "")}");
+        var table = Runouts.Load(path, eq, c.RangeGrouping ?? RangeGrouping.Table, cfg.ShareRunouts);
         if (table.Flops != c.Flops || table.Samples != c.Samples || table.Seed != c.Seed ||
             table.Turns != (c.Turns ?? 1) || table.PublicFlops != (c.PublicFlops ?? 1) ||
             table.StrengthDraws != (c.StrengthDraws ?? 1) || table.Signal != (c.RiverSignal ?? RiverSignal.None) ||
             table.Flop != (c.FlopSignal ?? FlopSignal.High))
+        {
+            table.Dispose();
             throw new InvalidDataException("Cache does not match config: " + path);
+        }
         return table;
     }
 
@@ -249,7 +252,7 @@ internal static partial class Batch
             throw new ArgumentException("Check stack, decision ID and hand names.");
         Directory.CreateDirectory(cacheDir);
         var eq = new Equity();
-        var data = LoadRunouts(cfg, cacheDir, eq, log, cancel);
+        using var data = LoadRunouts(cfg, cacheDir, eq, log, cancel);
         var rules = new Rules(stack, cfg.Rake, cfg.Cap);
         Result Basic() => Engine.Solve(eq, rules, cfg.SizesFor(opener, stack), opener, data, cfg.For(opener), cfg.Workers, cancel: cancel);
         Result result;
@@ -386,7 +389,7 @@ internal static partial class Batch
         foreach (var batch in pending.GroupBy(j => profiles[j.Stack].Chance))
         {
             var profile = profiles[batch.First().Stack];
-            var runouts = LoadRunouts(profile, cacheDir, eq, log, cancel);
+            using var runouts = LoadRunouts(profile, cacheDir, eq, log, cancel);
             Run(batch.Where(j => j.Caller == null && !j.Field).ToArray(), runouts);
             var additional = batch.Where(j => j.Caller != null || j.Field).ToArray();
             if (additional.Length == 0) continue;

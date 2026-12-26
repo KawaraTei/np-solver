@@ -100,7 +100,7 @@ internal sealed class Joint
             double b = h == v ? 0 : oop[v] * ip[h] * (eq.Deals[k] * (thirdFold?[v * Classes + h] ?? 1));
             if (a + b == 0) continue;
             total += a + b;
-            ReadOnlySpan<Point> row = indexed == null ? runouts.Distributions[k] : indexed.Points(k);
+            ReadOnlySpan<Point> row = indexed == null ? runouts.Points(k) : indexed.Points(k);
             foreach (var p in row)
             {
                 int i = p.Index, j = runouts.Transpose[i];
@@ -177,7 +177,7 @@ internal sealed class ReturnTable(int cells)
         for (int v = h; v < Classes; ++v)
         {
             double x = 0, y = 0, reverseX = 0, reverseY = 0;
-            foreach (var p in data.Distributions[h * Classes + v])
+            foreach (var p in data.Points(h * Classes + v))
             {
                 int i = p.Index, j = data.Transpose[i];
                 if (buckets != null)
@@ -208,7 +208,7 @@ internal sealed class ReturnTable(int cells)
         for (int v = h; v < Classes; ++v)
         {
             var value = Vector256<double>.Zero;
-            foreach (var p in data.Distributions[h * Classes + v])
+            foreach (var p in data.Points(h * Classes + v))
             {
                 ref var price = ref prices[p.Index];
                 double w = p.Win, l = p.Loss;

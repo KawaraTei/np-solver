@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
+using System.IO.MemoryMappedFiles;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -12,7 +13,7 @@ public enum RiverSignal { None, Flush, FourStraight }
 
 // Sparse joint distribution for a pair of starting classes. Entries for i <= j only.
 // X is the lower indexed hand, Y the other. Ties split their mass between the two.
-public sealed class Runouts
+public sealed class Runouts : IDisposable
 {
     public const int Rivers = 8;
     private const string Format = "NP-RUNOUT-1";
@@ -46,7 +47,12 @@ public sealed class Runouts
     public int Samples { get; }
     public int Seed { get; }
     internal readonly record struct Point(int Index, float Win, float Loss);
-    internal readonly Point[][] Distributions = new Point[Classes * Classes][];
+    private readonly Point[][] distributions = new Point[Classes * Classes][];
+    private MappedRows? mapped;
+
+    // Consume the span before reading the next row on this thread.
+    internal ReadOnlySpan<Point> Points(int key) => mapped == null ? distributions[key] : mapped.Points(key);
+    public void Dispose() => mapped?.Dispose();
     internal int[] Transpose { get; }
     // One buffer pair per simultaneous heads-up solve. The cache owns
     // the shape and lifetime of the arrays, including the public groups.
@@ -288,17 +294,54 @@ public sealed class Runouts
         finally { File.Delete(tmp); }
     }
 
-    public static Runouts Load(string path, Equity eq, RangeGrouping grouping = RangeGrouping.Table)
+    public static Runouts Load(string path, Equity eq, RangeGrouping grouping = RangeGrouping.Table, bool shared = false)
     {
         if (!Enum.IsDefined(grouping)) throw new ArgumentOutOfRangeException(nameof(grouping));
-        using var reader = new BinaryReader(File.OpenRead(path));
-        var data = Read(reader, eq, null);
+        using var file = File.OpenRead(path);
+        using var reader = new BinaryReader(file);
+        var index = shared ? new (long, int)[Classes * Classes] : null;
+        var data = Read(reader, eq, index);
+        if (index != null) data.mapped = new MappedRows(file, index);
         data.Grouping = grouping;
         return data;
     }
 
-    // A diagnostic can replay a complete table with only a single pair
-    // resident. The normal, multi-threaded solver always uses the arrays.
+    // File-backed pages can be shared by independent solve processes. Read
+    // from the same validated file, without a shared seek position or unsafe
+    // pointers. Only a single row per participating thread is private.
+    private sealed class MappedRows : IDisposable
+    {
+        private readonly (long Offset, int Length)[] index;
+        private readonly MemoryMappedViewAccessor view;
+        private readonly ThreadLocal<Point[]> buffer;
+
+        public MappedRows(FileStream file, (long Offset, int Length)[] index)
+        {
+            this.index = index;
+            int size = index.Max(e => e.Length);
+            using var map = MemoryMappedFile.CreateFromFile(file, null, 0, MemoryMappedFileAccess.Read,
+                HandleInheritability.None, leaveOpen: true);
+            view = map.CreateViewAccessor(0, 0, MemoryMappedFileAccess.Read);
+            buffer = new(() => new Point[size]);
+        }
+
+        public ReadOnlySpan<Point> Points(int key)
+        {
+            var (offset, length) = index[key];
+            if (length == 0) throw new InvalidOperationException("Empty runout index.");
+            var row = buffer.Value!.AsSpan(0, length);
+            view.SafeMemoryMappedViewHandle.ReadSpan(checked((ulong)(offset + view.PointerOffset)), row);
+            return row;
+        }
+
+        public void Dispose()
+        {
+            view.Dispose();
+            buffer.Dispose();
+        }
+    }
+
+    // Single-threaded diagnostics stream rows without keeping the entire file resident.
     internal sealed class Indexed
     {
         private readonly (long Offset, int Length)[] entries = new (long, int)[Classes * Classes];
@@ -348,7 +391,7 @@ public sealed class Runouts
                 throw new InvalidDataException("Bad runout length.");
             int k = h * Classes + v;
             var row = scratch ?? new Point[length];
-            if (index == null) result.Distributions[k] = row;
+            if (index == null) result.distributions[k] = row;
             else index[k] = (reader.BaseStream.Position, length);
             var points = row.AsSpan(0, length);
             reader.BaseStream.ReadExactly(MemoryMarshal.AsBytes(points));

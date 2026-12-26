@@ -50,7 +50,7 @@ node tools/viewer.mjs serve library 7361
 dotnet run -c Release --project src/NpSolver -- solve config/nl50.json library .local/cache 100-BTN 20-BTN.SB.BB
 ```
 
-設定値そのものを変える際は設定ファイルを別名でコピーし、出力先も分けてください。3人の分岐を使うときは `threeWay.lines` のオープナーを `seats` に含めます。同じ計算用キャッシュを共有できます。
+設定値そのものを変える際は設定ファイルを別名でコピーし、出力先も分けてください。3人の分岐を使うときは `threeWay.lines` のオープナーを `seats` に含めます。同じキャッシュで複数のプロセスを動かすときは[配札表のメモリ共有](docs/model.md#複数の計算で同じ配札表を読む場合)を利用できます。
 
 ```powershell
 dotnet run -c Release --project src/NpSolver -- solve config/experiment.json .local/experiment .local/cache

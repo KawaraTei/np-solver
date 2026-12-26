@@ -142,7 +142,7 @@ internal static partial class Batch
             if (verified.Count != previous.Count) Write(path, JsonSerializer.SerializeToUtf8Bytes(verified, Json));
             return;
         }
-        var runouts = LoadRunouts(cfg, cache, eq, log, cancel);
+        using var runouts = LoadRunouts(cfg, cache, eq, log, cancel);
         var projection = plan.Field ? LoadProjection(cfg, cache, eq, log, cancel) : null;
         var boards = plan.Field ? new ThreeBoards(cfg.Chance.Flops, cfg.Workers, log, cancel) : null;
         var field = plan.Field && todo.Count > 1 && op < Seat.BTN
