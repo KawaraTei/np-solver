@@ -4,12 +4,14 @@ import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { seats } from "../viewer/strategy.js";
 import { rankPairs } from "./raise-grid.mjs";
+import { handRows } from "./raise-hands.mjs";
 
 const args = process.argv.slice(2);
 const out = args.find(a => a.startsWith("--out="))?.slice(6);
 const folders = args.filter(a => !a.startsWith("--"));
-assert(folders.length && args.every(a => !a.startsWith("--") || ["--all","--out="+out].includes(a)),
-  "node tools/sizes.mjs <scan directory> [...] [--all] [--out=report.json]");
+const includeHands = args.includes("--hands");
+assert(folders.length && args.every(a => !a.startsWith("--") || ["--all","--hands","--out="+out].includes(a)),
+  "node tools/sizes.mjs <scan directory> [...] [--all] [--hands] [--out=report.json]");
 const groups = new Map(), menus = [];
 const f = (p,n=5) => p.toFixed(n);
 const rate = p => f(p * 100,1).padStart(5);
@@ -68,7 +70,9 @@ for (const folder of folders) {
     if (!groups.has(key)) groups.set(key, { defender, flat, swapPosition, fixed: [] });
     const list = groups.get(key).fixed;
     assert(!list.some(v => v.three === three && v.four === four), "Duplicate pair in " + key);
-    list.push({ three, four, passed, reply, afterFour, ...row });
+    const point = { three, four, passed, reply, afterFour, ...row };
+    if (includeHands && flat && !swapPosition) point.hands = handRows(solution,first,point);
+    list.push(point);
   }
 }
 assert(context);

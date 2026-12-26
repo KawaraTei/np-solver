@@ -584,6 +584,42 @@ dialog:has(.size-panel) {scroll-padding-top:66px}
 .four-replies td {padding-block:9px}
 .four-replies td:nth-child(4) {width:auto}
 .four-pick::after {content:"候補";display:block;font-size:.72rem;font-weight:600;color:var(--mint)}
+.pick-four,.range-link {border:1px solid #527086;border-radius:7px;min-height:36px;background:#203044;color:var(--white);font-weight:600}
+.pick-four {min-width:42px}
+.range-link {padding:0 12px;font-size:.88rem;min-height:38px;margin-top:10px}
+.four-replies.with-ranges td {padding-block:3px}
+.raise-range .size-title {margin:0 0 12px}
+.raise-range .text-button {min-height:38px}
+.range-path {font-size:1rem;font-weight:600}
+.range-path span {font-size:.84em;color:var(--muted);font-weight:500;margin-right:9px}
+.raise-matrix {display:grid;grid-template-columns:repeat(13,minmax(0,1fr));grid-template-rows:repeat(13,minmax(0,1fr));gap:2px;aspect-ratio:1.13;margin-top:12px;container-type:inline-size;isolation:isolate}
+.raise-matrix .cell {font-family:Arial,sans-serif;font-size:clamp(.71rem,3.13cqw,.88rem);letter-spacing:-.04em}
+.range-detail {margin-top:12px;display:grid;grid-auto-flow:column;grid-template-columns:var(--hand-width,3.5rem) repeat(var(--actions),minmax(0,1fr));grid-template-rows:auto auto auto;gap:3px;text-align:center}
+.range-detail > div {display:grid;grid-row:1/4;grid-template-rows:subgrid;gap:3px;align-items:baseline;font-size:.85rem}
+.range-detail > div:first-child {text-align:left}
+.range-detail > div:first-child strong {grid-row:2;color:var(--mint)}
+.range-detail > div:first-child span {grid-row:3}
+.range-detail > div:not(:first-child) span:first-child {background:var(--choice);border-radius:4px;padding:2px 0;font-size:.78rem;font-weight:600;color:#fff}
+.range-detail > div > span:last-child {font-size:.79rem;color:var(--muted)}
+.range-detail p {grid-row:4;grid-column:1/-1;text-align:left;font-size:.83rem;color:var(--soft)}
+@media(max-width:480px) {
+  #dialogBody:has(.raise-range) {padding:10px}
+  .raise-matrix {aspect-ratio:1;gap:1px}
+  .raise-range .segments button {padding-inline:2px}
+  .range-path {font-size:.9rem}
+}
+@media(max-width:370px) {
+  dialog:has(.raise-range) {width:calc(100vw - 6px);border-radius:12px}
+  #dialogBody:has(.raise-range) {padding:7px 6px 10px}
+  .raise-range .size-title {margin:0 4px 6px}
+  .range-path {padding-inline:4px}
+  .raise-range .segments button,.range-path {font-size:.78rem}
+  .raise-matrix {margin-top:8px}
+  .raise-matrix .cell {font-size:.67rem}
+  .range-detail {--hand-width:2.8rem}
+  .range-detail > div,.range-detail > div > span:last-child {font-size:.74rem}
+  .pick-four {min-width:36px}
+}
 .size-panel .four-amounts {flex-wrap:wrap}
 .size-panel .four-amounts button {flex:1 0 16%;padding-inline:3px}
 @media(max-width:480px) {

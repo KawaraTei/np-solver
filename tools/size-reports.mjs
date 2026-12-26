@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { seats, groupKey, responders } from "../viewer/strategy.js";
 import { fourBetAt } from "../viewer/sizes.js";
 import { checkGrid, rankedSamples } from "./raise-grid.mjs";
+import { splitHands } from "./raise-hands.mjs";
 
 // Read from the same validated model, grid and rankings as the detail card.
 // Do not send the much larger EV tables for every seat on the first visit.
@@ -28,7 +29,7 @@ export function sizeGuide(files) {
 
 // Keep the phone's initial catalogue small. Each optional report is keyed
 // to the model it actually used and loaded only when its opener is requested.
-export async function sizeReports(catalog, library, strict) {
+export async function sizeReports(catalog, library, strict, rangeFiles = new Map()) {
   const files = new Map();
   const get = opener => {
     if (!files.has(opener)) files.set(opener, { opener, stack: 100 });
@@ -92,6 +93,7 @@ export async function sizeReports(catalog, library, strict) {
             group.ranked = rankedSamples(group,second);
             group.second = second;
           }
+          splitHands(group,opener,seat,kind,catalog.hands,rangeFiles,strict);
           checkedGroups[seat] = group;
         }
         return {kind,chance,accuracy,groups:checkedGroups};

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { rankPairs, compareSamples, rankedSamples, sharedChoices } from "../tools/raise-grid.mjs";
 import { fourBetAt } from "../viewer/sizes.js";
+import { probabilities } from "../viewer/raise-hands.js";
 
 // Same six cells, deliberately different score origins across samples.
 // One chooses 7.5, the other 11.5. The smallest worst gap is at 9.5.
@@ -39,4 +40,7 @@ assert.deepEqual(shared[0].bySpot,[4,3]);
 assert.deepEqual(shared[0].excess,[3,2]);
 assert.deepEqual(sharedChoices([left.slice(1),right],[left,right])[0].excess,[3,2]);
 assert.deepEqual(sharedChoices([left,menu([[10,1,0]])]),[]);
+assert.equal(probabilities(-1),null);
+assert.deepEqual(probabilities(2),[0,0,1,0]);
+assert.deepEqual(probabilities([0,18055,81944,1]),[0,.18055,.81944,.00001]);
 console.log("Sizing sensitivity checks passed.");

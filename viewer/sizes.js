@@ -1,4 +1,5 @@
 import { bb, ev, pct, readJson, responders, seats } from "./strategy.js";
+import { openRaiseHands } from "./raise-hands.js";
 
 const cache = new Map();
 // Compare only replies to this exact 3-bet, using opener EV throughout.
@@ -208,6 +209,14 @@ export function sizePanel(opener, actor, name, hand, controls, startThree = null
     }
     const choice = fourBetAt(group,active.three);
     const fours = fixed.filter(p => p.three === active.three);
+    function rangeButton(title,p,stage,cls) {
+      const b = button(title,()=>openRaiseHands(box,b,{el,button,selected,tabs},{
+        group,opener,defender,open,kind,model:label(kind),hand,name,stage,
+        three:p.three,four:p.four,sample:paired ? sample : 0
+      }),cls);
+      b.setAttribute("aria-label",pair(p)+"のレンジを見る");
+      return b;
+    }
     const headline = el("div","raise-choice");
     headline.append(el("p","",opener + " " + bb(open) + (paired ? " · 2標本での候補" : " に対する候補") +
         " · " + label(kind)),el("strong","",pair(paired ?? best)));
@@ -259,10 +268,15 @@ export function sizePanel(opener, actor, name, hand, controls, startThree = null
     if (paired && !answering) detail.append(note("2標本での4ベット候補 "+bb(choice.four)+"。表の強調行はこの標本の首位です。"));
     detail.append(
       table(opener+"の4ベット額",["4B","Fold","Call","4B率","All-in","EV差"],
-        fours.map(p => ({base:p === active,values:[p.four,pct(p.reply[0]),pct(p.reply[1]),
+        fours.map(p => ({base:p === active,values:[group.rangeFile ? rangeButton(p.four,p,1,"pick-four") : p.four,
+          pct(p.reply[0]),pct(p.reply[1]),
           pct(p.reply[2]),pct(p.reply[3]),diff(p.openerEv,active.openerEv)]}))),
       note(compare(fours,active,"openerEv","openerSpread")),
       note("EV差は"+opener+"のオープン直後の最高EVが基準です。応答率は3ベットが"+opener+"に戻ったときの値です。"));
+    if (group.rangeFile) {
+      detail.classList.add("with-ranges");
+      detail.querySelector("table").before(note("4B額を押すと、その組のレンジが開きます。"));
+    }
     if (paired) {
       const cell = detail.querySelector("tbody").rows[fours.findIndex(p => p.four === choice.four)].cells[0];
       cell.classList.add("four-pick");
@@ -290,10 +304,12 @@ export function sizePanel(opener, actor, name, hand, controls, startThree = null
       const delta = current.delta == null ? [] : [note("EV差（候補 − 標準"+bb(base.four)+"） "+
         (current.delta > 0 ? "+" : "")+current.delta.toFixed(4)+"bb")];
       detail.querySelector("h3").after(note("この標本の首位 "+bb(current.best)),...delta);
+      if (group.rangeFile) headline.append(rangeButton("この候補のレンジ",choice,1,"range-link"));
       box.replaceChildren(...controls,headline,...how,detail,
         note("各額で戦略を解き直した比較です。表示のない3ベット額は未計算です。"),info);
       return;
     }
+    if (group.rangeFile) headline.append(rangeButton("この候補のレンジ",paired ?? best,0,"range-link"));
     box.replaceChildren(...controls,headline,...individualResults,note(compare(lines,best,"defenderEv","defenderSpread")),
       ...(fine ? [note("2人だけでフロップを細かく分類し、反復を増やしました。候補額の範囲も異なります。")] : []),
       note("金額の組ごとに別々に計算。各3Bに対して"+opener+"のEVが最高の4Bを選び、"+defender+"の行動前EVを比べます。単位はbbです。"),

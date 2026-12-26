@@ -13,6 +13,10 @@ NL50・100bbで、同じCOの2.3bbオープンに対するBTN・SB・BBを比較
 
 どちらの表示も、オープン直後から両者の戦略を解き直した比較である。表示される4ベットのEV差は、3ベットを受けてからの手札別の損益とは異なる。「早見表」で元の行に戻り、閉じると選んでいたハンドに戻る。
 
+**その金額のレンジ**は「この候補のレンジ」、または比較したい3B額を選んで下の表の4B額を押すと開く。上の設定額はオープン、3ベット、4ベットの合計額を順に示す。対Openで3ベットする側の初手、対3Bでオープナーの応答、対4Bで3ベットした側の再応答に切り替えられる。途中の他席は全員が降りた場合。ハンドを押すと、その手での割合と、この判断まで来た全ハンドでの平均が出る。以前にその行動を選ぶ率が0.5%未満の手はレンジ外とした。標本を替えるときも金額を維持する。
+
+通常表とサイズ比較は別の計算で、同じ金額でも分類数やオープンを固定した影響で頻度が違う。ここでのハンド選択や標本の切り替えは通常表を変更しない。計算済みのデータに `tools/sizes.mjs` の `--hands` を付けて集計した場合に利用できる。サイトではハンド表を開いたときにその組の2席と計算条件の分だけ読み込む。
+
 同じ比較を端末でも確認できる。標準の3ベットへの4ベットを表示し、`--all` で全3ベット額、`--models` で他の計算条件も加える。出力の `mbb` は0.001bbを表す。
 
 ```powershell
@@ -132,7 +136,7 @@ foreach ($op in "CO","BTN","SB","HJ","UTG") {
             $name = "$dir/$op-$model-$sample"
             dotnet $solver sizes "$dir/$sample.json" library .local/cache "$dir/$op-$model.json" $name
             if ($LASTEXITCODE -ne 0) { throw $name }
-            node tools/sizes.mjs $name "--out=$name-results.json"
+            node tools/sizes.mjs $name --hands "--out=$name-results.json"
             if ($LASTEXITCODE -ne 0) { throw $name }
             $reports += "$name-results.json"
         }
@@ -196,7 +200,7 @@ foreach ($sample in "fine","fine-alt") {
     $name = "$dir/CO-$sample"
     dotnet $solver sizes "$dir/$sample.json" library .local/cache "$dir/CO-extended.json" $name
     if ($LASTEXITCODE -ne 0) { throw $name }
-    node tools/sizes.mjs $name "--out=$name-results.json"
+    node tools/sizes.mjs $name --hands "--out=$name-results.json"
     if ($LASTEXITCODE -ne 0) { throw $name }
     $reports += "--fine=$name-results.json"
 }
@@ -210,7 +214,7 @@ foreach ($sample in "fine","fine-alt") {
     $name = "$dir/BTN-$sample"
     dotnet $solver sizes "$dir/$sample.json" library .local/cache "$dir/BTN-direct.json" $name
     if ($LASTEXITCODE -ne 0) { throw $name }
-    node tools/sizes.mjs $name "--out=$name-results.json"
+    node tools/sizes.mjs $name --hands "--out=$name-results.json"
     if ($LASTEXITCODE -ne 0) { throw $name }
     $reports += "--fine=$name-results.json"
 }

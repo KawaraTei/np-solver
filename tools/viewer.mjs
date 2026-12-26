@@ -12,7 +12,7 @@ import { continuationReader } from "./continuation.mjs";
 import { sizeReports, sizeGuide } from "./size-reports.mjs";
 
 const ui = fileURLToPath(new URL("../viewer/", import.meta.url));
-const assets = ["index.html", "mark.svg", "app.js", "strategy.js", "defense.js", "sizes.js", "theme.css",
+const assets = ["index.html", "mark.svg", "app.js", "strategy.js", "defense.js", "sizes.js", "raise-hands.js", "theme.css",
   "river.html", "river.css", "river-ui.js", "river-report.js", "river-worker.js",
   "river-cards.js", "river-solver.js", "river-source.js"];
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml" };
@@ -145,10 +145,13 @@ const cache = new Map();
 async function servePack(name) {
   const seat = packPattern.exec(name)?.[1];
   const sizing = /^(UTG|HJ|CO|BTN|SB)-sizes\.json$/.exec(name)?.[1];
-  if (!seat && !sizing && name !== "index.json") throw new Error();
+  const ranges = /^ranges-[a-f0-9]{20}\.json$/.test(name);
+  if (!seat && !sizing && !ranges && name !== "index.json") throw new Error();
   const catalog = JSON.parse(await readFile(join(data, "index.json")));
   if (!seat) {
-    const sizes = await sizeReports(catalog, folder, false);
+    const rangeFiles = new Map();
+    const sizes = await sizeReports(catalog, folder, false, rangeFiles);
+    if (ranges) return rangeFiles.get(name);
     return sizing ? encode(sizes.get(sizing)) : catalogBytes(catalog, sizes);
   }
   const entries = catalog.entries.filter(e => key(e) === seat);
@@ -168,7 +171,8 @@ async function servePack(name) {
 async function inspect(writeTo) {
   const index = await readFile(join(data, "index.json"));
   const catalog = JSON.parse(index);
-  const sizes = await sizeReports(catalog, folder, true);
+  const rangeFiles = new Map();
+  const sizes = await sizeReports(catalog, folder, true, rangeFiles);
   const packedIndex = await catalogBytes(catalog, sizes);
   const prices = await priceStudies(catalog);
   let priceRows = 0;
@@ -180,7 +184,7 @@ async function inspect(writeTo) {
   const trees = new Map();
   const groups = new Map(catalog.entries.map(e => [e.stack + "/" + key(e), e]));
   assert.equal(groups.size, liveFiles.size);
-  const allowance = new Set(["index.json", ...[...sizes.keys()].map(o => o + "-sizes.json")]);
+  const allowance = new Set(["index.json", ...rangeFiles.keys(), ...[...sizes.keys()].map(o => o + "-sizes.json")]);
   if (writeTo) {
     await mkdir(join(writeTo, "data"), { recursive: true });
     for (const item of await readdir(writeTo))
@@ -293,6 +297,7 @@ async function inspect(writeTo) {
       }
     }
     for (const [seat, report] of sizes) await writeFile(join(writeTo, "data", seat + "-sizes.json"), encode(report));
+    for (const [name, bytes] of rangeFiles) await writeFile(join(writeTo, "data", name), bytes);
     for (const name of assets) await writeFile(join(writeTo, name), await readFile(join(ui, name)));
     await writeFile(join(writeTo, "data", "index.json"), packedIndex);
   }
