@@ -315,14 +315,11 @@ public sealed class Preflop
         {
             var (n, a, b) = calls[i];
             bool ip = opener.IsIpTo(n.Defender);
-            var chance = new Joint(runouts, equity, ip ? b : a, ip ? a : b);
             double pot = n.Dead + 2 * n.Facing;
-            var post = new Postflop(chance, rules, pot, rules.Stack - n.Facing);
-            var (values, gain) = post.Solve(steps);
-            gains[i] = gain / pot;
             var leaf = targets[n.Id].Call!;
             if (blend < 1) leaf.CopyFrom(n.Call!);
-            values.Apply(runouts, leaf, equity, blend);
+            gains[i] = Postflop.Reprice(runouts, equity, rules, pot, rules.Stack - n.Facing,
+                ip ? b : a, ip ? a : b, leaf, blend, steps) / pot;
         });
         return (next, gains.Length == 0 ? 0 : gains.Max());
 

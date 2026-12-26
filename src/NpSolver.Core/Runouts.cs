@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Collections.Concurrent;
 
 namespace NpSolver;
 
@@ -30,6 +31,9 @@ public sealed class Runouts
     internal readonly record struct Point(int Index, float Win, float Loss);
     internal readonly Point[][] Distributions = new Point[Classes * Classes][];
     internal int[] Transpose { get; }
+    // One buffer pair per simultaneous heads-up solve. The cache owns
+    // the shape and lifetime of the arrays, including the public groups.
+    internal readonly ConcurrentStack<(Joint Chance, ReturnTable Values)> Buffers = new();
 
     private Runouts(int flops, int samples, int seed, int turns, int publicFlops, bool bestOfThree)
     {

@@ -39,6 +39,27 @@ internal sealed class Joint
         var river = new Street(width, groups);
         Streets = runouts.Turns == 1 ? [flop, river] :
             [flop, new(runouts.Flops * runouts.Turns, groups), river];
+        Condition(runouts, eq, oop, ip, thirdFold);
+    }
+
+    internal void Recondition(Runouts runouts, Equity eq, double[] oop, double[] ip, double[]? thirdFold)
+    {
+        // The transpose and the reverse river matrices are fully assigned.
+        // Clear just the accumulators before adding the next ranges.
+        foreach (var street in Streets)
+        {
+            Array.Clear(street.Mass[0]);
+            Array.Clear(street.Win[0]);
+            if (street == River) continue;
+            Array.Clear(street.Mass[1]);
+            Array.Clear(street.Win[1]);
+        }
+        Condition(runouts, eq, oop, ip, thirdFold);
+    }
+
+    private void Condition(Runouts runouts, Equity eq, double[] oop, double[] ip, double[]? thirdFold)
+    {
+        int groups = runouts.PublicFlops, width = runouts.States;
         var mass = River.Mass[0];
         var win = River.Win[0];
         double total = 0;
@@ -100,6 +121,15 @@ internal sealed class ReturnTable(int cells)
     public readonly double[] Ip = new double[cells];
     public readonly double[] Pot = new double[cells];
     public readonly double[] Visits = new double[cells];
+    private (Vector256<double> Offset, Vector256<double> Pot)[]? packed;
+
+    internal void Clear()
+    {
+        Array.Clear(Oop);
+        Array.Clear(Ip);
+        Array.Clear(Pot);
+        Array.Clear(Visits);
+    }
 
     public void Apply(Runouts data, CallPayoff leaf, Equity eq, double blend)
     {
@@ -130,7 +160,7 @@ internal sealed class ReturnTable(int cells)
     // one cache line per point avoids four scattered loads of the transpose.
     private void ApplyBothOrders(Runouts data, CallPayoff leaf, Equity eq, double blend)
     {
-        var prices = new (Vector256<double> Offset, Vector256<double> Pot)[Oop.Length];
+        var prices = packed ??= new (Vector256<double> Offset, Vector256<double> Pot)[Oop.Length];
         for (int i = 0; i < prices.Length; ++i)
         {
             int j = data.Transpose[i];

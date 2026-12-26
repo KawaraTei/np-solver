@@ -318,12 +318,9 @@ public sealed partial class Squeeze
             int third = folded == 2 ? 0 : (ip ? y : x) == 2 ? 1 : 2;
             double[] weights = projection.FoldWeights(reach[folded], source.Prior, third);
             var eq = projection.Eq;
-            var joint = new Joint(data, eq, reach[ip ? y : x], reach[ip ? x : y], weights);
-            var game = new Postflop(joint, rules, source.Pot, rules.Stack - paid);
-            var (values, gain) = game.Solve(accuracy.HeadsUp);
-            gains[index] = gain / source.Pot;
             var leaf = new CallPayoff(eq, rules, seats[x], seats[y], source.Pot - 2 * paid, paid);
-            values.Apply(data, leaf, eq, 1);
+            gains[index] = Postflop.Reprice(data, eq, rules, source.Pot, rules.Stack - paid,
+                reach[ip ? y : x], reach[ip ? x : y], leaf, 1, accuracy.HeadsUp, weights) / source.Pot;
             for (int actor = 0; actor < 3; ++actor)
             {
                 if (actor == folded) continue;

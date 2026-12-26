@@ -58,7 +58,25 @@ internal sealed class Postflop
         return node;
     }
 
-    public (ReturnTable Values, double Gain) Solve(int steps)
+    // A call's output is consumed before the arrays are returned. Never
+    // reuse policies or regrets when changing ranges or bet sizes.
+    internal static double Reprice(Runouts data, Equity eq, Rules rules, double pot, double stack,
+        double[] oop, double[] ip, CallPayoff leaf, double blend, int steps, double[]? thirdFold = null)
+    {
+        if (data.Buffers.TryPop(out var slot))
+        {
+            slot.Chance.Recondition(data, eq, oop, ip, thirdFold);
+            slot.Values.Clear();
+        }
+        else slot = (new Joint(data, eq, oop, ip, thirdFold), new ReturnTable(data.Cells));
+        var game = new Postflop(slot.Chance, rules, pot, stack);
+        double gain = game.Solve(steps, slot.Values).Gain;
+        slot.Values.Apply(data, leaf, eq, blend);
+        data.Buffers.Push(slot);
+        return gain;
+    }
+
+    public (ReturnTable Values, double Gain) Solve(int steps, ReturnTable? values = null)
     {
         // Both seats know the public group. No information set or private
         // observation spans two groups. Working on one at a time keeps the
@@ -66,7 +84,7 @@ internal sealed class Postflop
         var output = new double[ones.Length];
         double[][] played = [new double[chance.Flops], new double[chance.Flops]];
         double[][] best = [new double[chance.Flops], new double[chance.Flops]];
-        var values = new ReturnTable(chance.River.Mass[0].Length);
+        values ??= new ReturnTable(chance.River.Mass[0].Length);
         for (group = 0; group * ones.Length < chance.Flops; ++group)
         {
             if (group != 0)
