@@ -7,7 +7,7 @@ internal static class ThreeChecks
     public static void Joint(Equity eq, string file, int count)
     {
         var chance = ThreeWayChance.Load(file, eq);
-        var sizing = new Sizing([2, 2, 2.3, 2.5, 3], 3.2, 4.2, 4.4, 2.25, 2.5);
+        var sizing = new Sizing([2, 2, 2.3, 2.5, 3], 3.2, 4.2, 4.4, 2.25, 2.5, BtnBb: new(13, 27));
         var rules = new Rules(100, .05, 4);
         var tree = new Squeeze(new Projection(eq, chance), rules, sizing, Seat.BTN, Seat.SB, null, 5);
         var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -24,7 +24,9 @@ internal static class ThreeChecks
         Near(Mean(fold.Reach), result.OpenRate * Engine.Frequency(sb, 0), 1e-10, "BB after SB folds");
         Near(fold.Pot, 4, 1e-12, "Folded SB remains in pot");
         Near(call.Pot, 6, 1e-12, "No extra blind when SB calls");
-        Near(fold.Choices.Single(c => c.Move == Move.ThreeBet).To, 11, 1e-10, "BB 3-bet");
+        Near(fold.Choices.Single(c => c.Move == Move.ThreeBet).To, 13, 1e-10, "BB 3-bet");
+        Near(nodes[fold.Id + "-r-r"].Facing, 27, 1e-10, "Direct 4-bet amount");
+        Near(nodes[call.Id + "-r-r"].Facing, 28.1, 1e-10, "4-bet against squeeze keeps multiplier");
         Near(call.Choices.Single(c => c.Move == Move.Squeeze).To, 12.5, 1e-10, "BB squeeze");
         // Direct weighted sums over the BTN and folded SB. BB checkdown
         // equity must account for both hands and only the additional call.

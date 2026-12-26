@@ -17,6 +17,23 @@ static class TreeChecks
         That(same.Gain >= 0 && same.Gain < .0001, "HU gain");
         var rules = new Rules(100, .05, 4);
         CheckLimp(eq, rules);
+        var direct = Sizes with { BtnBb = new(13, 27) };
+        foreach (int stack in new[] { 100, 20, 25 })
+        {
+            var tree = new Preflop(eq, rules with { Stack = stack }, direct, Seat.BTN);
+            tree.Train(1);
+            var nodes = tree.Finish().Spots.ToDictionary(n => n.Id);
+            Near(nodes["BTN-BB-r"].Facing, 13, 1e-10, "Direct BB size");
+            Near(nodes["BTN-SB-r"].Facing, 10.5, 1e-10, "SB keeps its own multiplier");
+            if (stack == 100)
+            {
+                Near(nodes["BTN-BB-r-r"].Facing, 27, 1e-10, "BTN vs BB 4-bet");
+                Near(nodes["BTN-SB-r-r"].Facing, 23.6, 1e-10, "BTN vs SB 4-bet");
+            }
+            else
+                That(nodes["BTN-BB-r"].Choices.Select(a => a.Move).SequenceEqual([Move.Fold, Move.Call, Move.Jam]),
+                    "Do not offer an oversized or duplicate 4-bet");
+        }
         foreach (Seat seat in new[] { Seat.BTN, Seat.SB, Seat.UTG })
         {
             var tree = new Preflop(eq, rules, Sizes, seat);

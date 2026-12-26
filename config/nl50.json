@@ -11,6 +11,7 @@
     "threeBb": 4.4,
     "fourIp": 2.25,
     "fourOop": 2.5,
+    "btnBb": { "threeBet": 13, "fourBet": 27 },
     "sbIsolation": 4
   },
   "chance": { "flops": 16, "samples": 8, "seed": 1931 },

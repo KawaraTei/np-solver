@@ -12,16 +12,32 @@ public static class Position
     public static bool IsIpTo(this Seat s, Seat other) => s.PostflopOrder() > other.PostflopOrder();
 }
 
+public sealed record ReraiseSizes(double ThreeBet, double FourBet);
 public sealed record Sizing(double[] Opens, double ThreeIp, double ThreeSb, double ThreeBb, double FourIp, double FourOop,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    double? SbIsolation = null)
+    double? SbIsolation = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    ReraiseSizes? BtnBb = null)
 {
+    // Only the direct BB response to a BTN open and BTN's reply use these
+    // absolute amounts. Cold calls, squeezes and raises by SB keep their own sizes.
+    internal double Reraise(Seat opener, bool againstBbAlone, int level, double facing, double mult, double minimum)
+    {
+        if (opener == Seat.BTN && againstBbAlone && BtnBb is { } sizes)
+            return level == 2 ? sizes.ThreeBet : sizes.FourBet;
+        return Math.Max(minimum, Math.Round(facing * mult, 1, MidpointRounding.AwayFromZero));
+    }
+
     public void Check()
     {
         if (Opens is not { Length: 5 } || Opens.Any(x => !(x is >= 2 and <= 1000)) ||
             SbIsolation is not (null or >= 2 and <= 1000) ||
             new[] { ThreeIp, ThreeSb, ThreeBb, FourIp, FourOop }.Any(x => !(x is >= 2 and <= 10)))
             throw new ArgumentException("Check open and isolation amounts and 3-bet/4-bet multipliers.");
+        double btn = Opens[(int)Seat.BTN];
+        if (BtnBb is { } line && !(line.ThreeBet >= 2 * btn - 1 &&
+            line.FourBet >= 2 * line.ThreeBet - btn && line.FourBet <= 1000))
+            throw new ArgumentException("BTN vs BB amounts must be legal 3-bet and 4-bet totals in bb.");
     }
 }
 
@@ -107,7 +123,7 @@ public sealed class Preflop
                     2 => (Move.ThreeBet, ip ? sizes.ThreeIp : actor == Seat.SB ? sizes.ThreeSb : sizes.ThreeBb),
                     _ => (Move.FourBet, ip ? sizes.FourIp : sizes.FourOop)
                 };
-                double to = Math.Max(2 * facing - paid, Math.Round(facing * mult, 1, MidpointRounding.AwayFromZero));
+                double to = sizes.Reraise(opener, d == Seat.BB, level, facing, mult, 2 * facing - paid);
                 if (to < rules.Stack)
                 {
                     string next = id + "-r";

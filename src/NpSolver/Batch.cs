@@ -16,6 +16,11 @@ internal sealed record Settings(string Name, int[] Stacks, Seat[] Seats, double 
     public Accuracy For(Seat seat) => seat == Seat.SB && Sizing.SbIsolation != null && LimpRounds.HasValue
         ? Accuracy with { Rounds = LimpRounds.Value } : Accuracy;
 
+    public Sizing SizesFor(Seat seat) => Sizing with {
+        SbIsolation = seat == Seat.SB ? Sizing.SbIsolation : null,
+        BtnBb = seat == Seat.BTN ? Sizing.BtnBb : null
+    };
+
     public void Check()
     {
         if (string.IsNullOrWhiteSpace(Name) || Name.Length > 36 ||
@@ -161,14 +166,14 @@ internal static class Batch
         var eq = new Equity();
         var data = LoadRunouts(cfg, cacheDir, eq, log, cancel);
         var rules = new Rules(stack, cfg.Rake, cfg.Cap);
-        Result Basic() => Engine.Solve(eq, rules, cfg.Sizing, opener, data, cfg.For(opener), cfg.Workers, cancel: cancel);
+        Result Basic() => Engine.Solve(eq, rules, cfg.SizesFor(opener), opener, data, cfg.For(opener), cfg.Workers, cancel: cancel);
         Result result;
         if (line == null) result = Basic();
         else
         {
             var tri = cfg.ThreeWay!;
             var range = line.SolveOpen ? null : Solution.Pack("", stack, Basic(), []).Nodes[0].Actions.Single(a => a.Move == Move.Open).Mix;
-            var tree = new Squeeze(LoadProjection(cfg, cacheDir, eq, log, cancel), rules, cfg.Sizing,
+            var tree = new Squeeze(LoadProjection(cfg, cacheDir, eq, log, cancel), rules, cfg.SizesFor(opener),
                 opener, line.Caller, range, tri.Squeeze);
             var boards = new ThreeBoards(cfg.Chance.Flops, cfg.Workers, log, cancel);
             result = SqueezeEngine.Solve(tree, data, boards, tri.Accuracy, cfg.Workers, cancel: cancel);
@@ -195,9 +200,9 @@ internal static class Batch
         using var guard = new FileStream(Path.Combine(data, ".solve.lock"), FileMode.OpenOrCreate, FileAccess.Write,
             FileShare.None, 1, FileOptions.DeleteOnClose);
         string indexPath = Path.Combine(data, "index.json");
-        // Only the SB first-in game uses the BB's isolation size after a limp.
+        // Ignore unrelated branches in both the solver inputs and cache key.
         string Key(Seat seat) => Hash(JsonSerializer.SerializeToUtf8Bytes(new {
-            Version, cfg.Rake, cfg.Cap, Sizing = seat == Seat.SB ? cfg.Sizing : cfg.Sizing with { SbIsolation = null },
+            Version, cfg.Rake, cfg.Cap, Sizing = cfg.SizesFor(seat),
             cfg.Chance, Accuracy = cfg.For(seat)
         }, Json))[..16];
         var keys = cfg.Seats.ToDictionary(s => s, Key);
@@ -209,7 +214,7 @@ internal static class Batch
             foreach (var line in multi.Lines)
             {
                 string key = line.SolveOpen ? Hash(JsonSerializer.SerializeToUtf8Bytes(new {
-                    Algorithm = "joint-1", cfg.Rake, cfg.Cap, Sizing = cfg.Sizing with { SbIsolation = null },
+                    Algorithm = "joint-1", cfg.Rake, cfg.Cap, Sizing = cfg.SizesFor(line.Opener),
                     cfg.Chance, multi.Squeeze, multi.Samples, multi.Accuracy
                 }, Json))[..16] : Hash(JsonSerializer.SerializeToUtf8Bytes(new {
                     Algorithm = "sq-1", BaseKey = keys[line.Opener], multi.Squeeze, multi.Samples, multi.Accuracy
@@ -290,7 +295,7 @@ internal static class Batch
                     range = first.Nodes[0].Actions.Single(a => a.Move == Move.Open).Mix;
                 }
                 var cfg3 = cfg.ThreeWay!;
-                var tree = new Squeeze(projection!, rules, cfg.Sizing, job.Seat, caller, range, cfg3.Squeeze);
+                var tree = new Squeeze(projection!, rules, cfg.SizesFor(job.Seat), job.Seat, caller, range, cfg3.Squeeze);
                 result = SqueezeEngine.Solve(tree, runouts, boards!, cfg3.Accuracy, inside, (p, r) =>
                 {
                     history.Add(p);
@@ -302,7 +307,7 @@ internal static class Batch
             else
             {
                 var accuracy = cfg.For(job.Seat);
-                result = Engine.Solve(eq, rules, cfg.Sizing, job.Seat, runouts, accuracy, inside, (p, _) =>
+                result = Engine.Solve(eq, rules, cfg.SizesFor(job.Seat), job.Seat, runouts, accuracy, inside, (p, _) =>
                 {
                     history.Add(p);
                     if (p.Round == 1 || p.Round % 5 == 0)
