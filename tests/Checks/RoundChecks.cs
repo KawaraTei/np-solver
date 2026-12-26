@@ -23,6 +23,10 @@ static class RoundChecks
                 .Solve(data, boards, accuracy, 1, step, checkpoint: cp));
 
             var range = Enumerable.Range(0, Cards.Classes).Select(h => (h % 11) * .08).ToArray();
+            var forced = new DirectStudy(Seat.BTN, range, [new(7.5, [15])]) { ForceFolds = ForcedFolds.Both };
+            // SB's lane now has zero non-all-in calls to reprice.
+            Compare("forced", (cp, step) => new Squeeze.OpeningField(projection, rules, sizes, Seat.CO, null, forced)
+                .Solve(data, boards, accuracy, 1, step, checkpoint: cp));
             var batch = new Squeeze.OpeningField.SizeBatch(projection, rules, sizes, Seat.CO, null,
                 range, data, boards, accuracy);
             batch.Solve(new DirectStudy(Seat.BB, range, [new(10, [20])]), 1);

@@ -1,7 +1,12 @@
+using System.Text.Json.Serialization;
 namespace NpSolver;
 using static Cards;
 
 public sealed record RaiseLine(double ThreeBet, double[] FourBets);
+
+// A counterfactual control for the seats behind a direct responder.
+// Jams are separate, and folds leave the later seats free to act.
+public enum ForcedFolds { None, AfterCall, AfterThreeBet, Both }
 
 // A menu for one seat's direct response to a fixed opening. The caller
 // chooses whether later seats participate or leave their blinds behind.
@@ -9,6 +14,9 @@ public sealed record RaiseLine(double ThreeBet, double[] FourBets);
 public sealed record DirectStudy(Seat Defender, double[] Opening, RaiseLine[] Lines,
     bool Flat = true, bool SwapPosition = false)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public ForcedFolds ForceFolds { get; init; }
+
     public static (double Three, double Four) Baseline(Sizing sizes, Seat opener, Seat defender, int stack)
     {
         double open = sizes.Opens[(int)opener];
@@ -21,6 +29,8 @@ public sealed record DirectStudy(Seat Defender, double[] Opening, RaiseLine[] Li
 
     public void Check(double stack, Seat opener, double open)
     {
+        if (!Enum.IsDefined(ForceFolds) || ForceFolds != ForcedFolds.None && Defender == Seat.BB)
+            throw new ArgumentException("A forced fold needs at least one seat behind the responder.");
         if (Defender <= opener || Defender > Seat.BB ||
             Opening.Length != Classes || Opening.Any(p => !(p is >= 0 and <= 1)) || !Opening.Any(p => p > 0))
             throw new ArgumentException("Invalid defender or opening range.");

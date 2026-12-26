@@ -73,6 +73,24 @@ internal static class ThreeChecks
                     That(back.Actor == opener && back.Choices.Where(a => a.Move == Move.FourBet)
                         .Select(a => a.To).SequenceEqual(line.FourBets), "CO reply after BB folds");
                 }
+                foreach (var restriction in new[] { ForcedFolds.AfterCall, ForcedFolds.AfterThreeBet, ForcedFolds.Both })
+                {
+                    var locked = trial with { Defender = Seat.BTN, ForceFolds = restriction, Lines = [new(7.5,[15])] };
+                    var counterfactual = new Squeeze.OpeningField(projection, rules, sizing, opener, null, locked);
+                    counterfactual.Train(3);
+                    var spots = counterfactual.Finish().Spots.ToDictionary(n => n.Id);
+                    foreach (var s in new[] { Seat.SB, Seat.BB })
+                    {
+                        That((spots[group + "-BTN-c-" + s].Choices.Length == 1) ==
+                            (restriction != ForcedFolds.AfterThreeBet), "Call control");
+                        That((spots[group + "-BTN-r-" + s].Choices.Length == 1) ==
+                            (restriction != ForcedFolds.AfterCall), "Three-bet control");
+                        That(spots[group + "-" + s].Choices.Any(a => a.Move == Move.ThreeBet), "Free after a fold");
+                        That(spots[group + "-BTN-j-" + s].Choices.Length == 2, "Free after a jam");
+                    }
+                    That(spots[group + "-BTN-r-BB-f"].Choices.Any(a => a.Move == Move.FourBet && a.To == 15),
+                        "No forced fold for the opener");
+                }
             }
             That(sb.Actor == Seat.SB && sb.Choices[0].Next == bb.Id, "SB must act after BTN flat, before BB");
             Near(bb.Pot, sizing.Opens[(int)opener] * 2 + 1.5, 1e-10, "No double blind");

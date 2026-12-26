@@ -20,6 +20,7 @@ public sealed partial class Squeeze
     private double[]? priorToResponse;
     private readonly List<Node> nodes = [];
     private readonly List<End> calls = [];
+    private int drawIndex;
     private readonly Node root;
     private readonly Range3[] ranges = [new(), new(), new()];
     private readonly double[] output = new double[Classes];
@@ -38,6 +39,7 @@ public sealed partial class Squeeze
         public readonly int Live = live;
         public readonly double Pot = pot;
         public readonly double[]?[] Adjustment = new double[3][];
+        public int DrawIndex;
         public double[][]? Ranges;
         public FoldCondition? Prior;
     }
@@ -134,7 +136,10 @@ public sealed partial class Squeeze
             {
                 leaf = new(chips, active, dead + chips.Sum());
                 if ((active & (active - 1)) != 0 && chips.Max() < rules.Stack)
+                {
+                    leaf.DrawIndex = drawIndex++;
                     calls.Add(leaf);
+                }
             }
             else
             {
@@ -149,6 +154,7 @@ public sealed partial class Squeeze
         }
 
         Add(Move.Fold, paid[actor], "f");
+        int afterFoldNodes = nodes.Count, afterFoldCalls = calls.Count;
         Add(Move.Call, facing, "c");
         if (facing < rules.Stack)
         {
@@ -179,6 +185,18 @@ public sealed partial class Squeeze
                 }
             }
             Add(Move.Jam, rules.Stack, "j");
+        }
+        // Only close seats acting immediately behind the studied seat.
+        // Build first to preserve the draw indices (and random samples)
+        // of every retained three-player continuation across the controls.
+        if (depth == 1 && actor == 2 && live == 7 && facing < rules.Stack &&
+            fieldThird != null && study != null && seats[1] == study.Defender &&
+            (study.ForceFolds == ForcedFolds.Both ||
+             study.ForceFolds == (level == 2 ? ForcedFolds.AfterCall : ForcedFolds.AfterThreeBet)))
+        {
+            edges.RemoveRange(1, edges.Count - 1);
+            nodes.RemoveRange(afterFoldNodes, nodes.Count - afterFoldNodes);
+            calls.RemoveRange(afterFoldCalls, calls.Count - afterFoldCalls);
         }
         var n = new Node(id, actor, level, paid[actor], facing, dead + paid.Sum(), edges.ToArray());
         nodes.Add(n);
@@ -301,6 +319,9 @@ public sealed partial class Squeeze
     {
         if (!finalized) throw new InvalidOperationException("Finalize ranges before repricing.");
         var next = new Squeeze(projection, rules, sizes, seats[0], seats[1], SolveOpen ? null : ranges[0].Weight, squeeze, fieldThird, study);
+        // A blind forced out after both moves can have no postflop
+        // continuation in its own lane. Only the next blind's lane prices it.
+        if (calls.Count == 0) return (next, 0);
         Collect(root);
         var gains = new double[calls.Count];
         var opt = new ParallelOptions { MaxDegreeOfParallelism = workers, CancellationToken = cancel };
@@ -321,7 +342,7 @@ public sealed partial class Squeeze
             if (source.Live == 7)
             {
                 var post = new ThreePostflop(boards, seats, reach, rules, source.Pot, paid,
-                    data.Seed, 1000 * round + index, source.Prior);
+                    data.Seed, 1000 * round + source.DrawIndex, source.Prior);
                 var delta = post.Solve(accuracy.SampleSteps, accuracy.Batch, accuracy.Draws, cancel);
                 if (delta == null) return;
                 for (int actor = 0; actor < 3; ++actor) Blend(actor, delta[actor]);

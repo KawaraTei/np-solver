@@ -1,0 +1,121 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { basename, join } from "node:path";
+import { sizingConfig } from "./size-config.mjs";
+
+const [command, folder, ...args] = process.argv.slice(2);
+const kinds = ["Both", "AfterThreeBet", "AfterCall", "None"];
+const threeBets = [7.5, 9.5, 11.5];
+const seeds = [1931, 2701];
+const plan = {stack:100, opening:"CO.field", field:true,
+  searches:[{defenders:["BTN"], threeBets, fourFactors:[2]}]};
+const save = (file, data) => writeFile(file, JSON.stringify(data, null, 2) + "\n");
+if (command === "prepare") {
+  await mkdir(folder,{recursive:true});
+  const config = await sizingConfig(+(args[0] ?? 2));
+  for (const seed of seeds)
+    await save(join(folder,seed+".json"),{...config,chance:{...config.chance,seed}});
+  for (const forceFolds of kinds)
+    await save(join(folder,forceFolds+".json"),{...plan,forceFolds});
+} else if (command === "report") {
+  await report(folder,args);
+} else throw Error("node tools/blinds.mjs prepare <plans> [workers] | report <out.json> <scan directories...>");
+
+function close(a,b) { assert(Math.abs(a-b) < 1e-6, a+" != "+b); }
+
+// A third player entering closes the other blind's lane. Branch rates
+// are conditional on the BTN move and on any earlier blind having folded.
+function behind(nodes, start, move, forced) {
+  let n = start;
+  let pass = 1, call = 0, raise = 0, jam = 0;
+  for (const seat of ["SB","BB"]) {
+    assert.equal(n.actor,seat);
+    const options = n.actions;
+    assert.equal(options.length===1,forced);
+    for (const a of options) {
+      if (a.move === "Call") call += pass*a.frequency;
+      else if (a.move === "Jam") jam += pass*a.frequency;
+      else if (a.move === move) raise += pass*a.frequency;
+      else assert.equal(a.move,"Fold");
+    }
+    const fold = options.find(a => a.move === "Fold");
+    pass *= fold.frequency;
+    n = nodes.get(fold.next);
+  }
+  close(pass+call+raise+jam,1);
+  if (move === "FourBet") assert.equal(n.actor,"CO");
+  else assert.equal(n,undefined);
+  return {pass,call,raise,jam};
+}
+
+function summarize(r, kind) {
+  const nodes = new Map(r.solution.nodes.map(n=>[n.id,n]));
+  const first = nodes.get(plan.opening + "-BTN");
+  const [fold,call,raise,jam] = first.actions;
+  assert.deepEqual(first.actions.map(a => a.move), ["Fold","Call","ThreeBet","Jam"]);
+  assert(nodes.get(fold.next).actions.some(a => a.move==="ThreeBet"));
+  assert(nodes.get(jam.next).actions.some(a => a.move==="Call"));
+  const afterCall = behind(nodes,nodes.get(call.next),"Squeeze",["Both","AfterCall"].includes(kind));
+  const afterThree = behind(nodes,nodes.get(raise.next),"FourBet",["Both","AfterThreeBet"].includes(kind));
+  const reply = r.summary.actions.find(a => a.move==="ThreeBet");
+  close(afterThree.pass,reply.passed);
+  const values = r.trend.slice(-3).map(t => t.defender);
+  close(values.at(-1),r.summary.defenderEv);
+  assert.equal(r.solution.history.length,r.context.accuracy.rounds+1);
+  return { three:raise.to, four:reply.next.find(a=>a.move==="FourBet").to,
+    ev:r.summary.defenderEv, last3:values, gain:r.summary.gain, call:call.frequency,
+    raise:raise.frequency, jam:jam.frequency, afterCall, afterThree };
+}
+
+async function report(file, folders) {
+  let base;
+  const results = new Map();
+  for (const dir of folders) {
+    const entries = JSON.parse(await readFile(join(dir,"scan.json")));
+    for (const [name,hash] of Object.entries(entries)) {
+      assert.equal(name,basename(name));
+      if (!name.startsWith("CO-BTN-")) continue;
+      const bytes = await readFile(join(dir,name));
+      assert.equal(createHash("sha256").update(bytes).digest("hex"),hash);
+      const r = JSON.parse(bytes);
+      const [{threeBet:t,fourBets}] = r.lines;
+      if (r.lines.length !== 1 || fourBets.length !== 1 || !threeBets.includes(t) || fourBets[0]!==t*2) continue;
+      assert(r.flat && !r.swapPosition && r.defender==="BTN");
+      const {algorithm,chance:{seed,...chance},...other} = r.context;
+      assert(other.field && other.open===2.3 && other.source===plan.opening && other.stack===plan.stack);
+      base ??= {...other,chance};
+      assert.deepEqual(base,{...other,chance});
+      const [version,kind="None",extra] = algorithm.split("/");
+      assert(version==="field-sizes-1" && !extra && seeds.includes(seed) && kinds.includes(kind));
+      const key = [seed,kind,t].join("/");
+      assert(!results.has(key),key);
+      const row = summarize(r,kind);
+      assert(row.three===t && row.four===2*t);
+      results.set(key,row);
+    }
+  }
+  const tests = [];
+  for (const seed of seeds) {
+    const variants = [];
+    for (const forceFolds of kinds) {
+      const pairs = threeBets.map(t => {
+        const key = [seed,forceFolds,t].join("/");
+        assert(results.has(key),"Missing "+key);
+        return results.get(key);
+      });
+      const [first,,last] = pairs;
+      const trend = last.last3.map((v,i) => v-first.last3[i]);
+      variants.push({forceFolds,pairs,difference:last.ev-first.ev,trend});
+      console.log(seed,forceFolds, "11.5 minus 7.5 EV", trend.map(v=>v.toFixed(6)).join(" "));
+    }
+    // First enable one branch at a time, then measure how far the
+    // combination is from the sum of those two effects.
+    const [neither,callOnly,raiseOnly,both] = variants.map(v => v.difference);
+    const effects = {call:callOnly-neither, raise:raiseOnly-neither,
+      interaction:both-raiseOnly-callOnly+neither, total:both-neither};
+    console.log(seed,effects);
+    tests.push({seed,variants,effects});
+  }
+  await writeFile(file,JSON.stringify({base,tests},(_,v)=>typeof v==="number" ? +v.toFixed(8) : v)+"\n");
+}

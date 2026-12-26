@@ -95,6 +95,8 @@ public sealed class Preflop
         this.study = study;
         open = Math.Min(sizes.Opens[(int)opener], rules.Stack);
         study?.Check(rules.Stack, opener, open);
+        if (study is { ForceFolds: not ForcedFolds.None })
+            throw new ArgumentException("No later seat in a direct two-player game.");
         responses = Enum.GetValues<Seat>().Where(d => d > opener && (study == null || d == study.Defender))
             .Select(d => Build(d, false, 2, d.Blind(), open, $"{opener}-{d}")).ToArray();
         if (study == null && opener == Seat.SB && sizes.SbIsolation.HasValue)
