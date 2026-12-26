@@ -9,7 +9,7 @@ public static class Cards
     public const int Classes = 169;
     public const int Pairs = 1326;
     public const int Remaining = 1225;
-    public const int Runouts = 1_712_304; // C(48,5)
+    public const int BoardsPerDeal = 1_712_304; // C(48,5)
     public const string Ranks = "AKQJT98765432";
     public static readonly string[] Names = Enumerable.Range(0, Classes).Select(Name).ToArray();
     public static readonly Holding[] All = (from a in Enumerable.Range(0, 52)

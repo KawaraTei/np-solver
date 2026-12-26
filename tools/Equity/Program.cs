@@ -11,7 +11,7 @@ if (args.Length is < 1 or > 2)
 int threads = args.Length == 2 ? int.Parse(args[1]) : Math.Clamp(Environment.ProcessorCount / 2, 1, 8);
 if (threads < 1 || threads > 64) throw new ArgumentOutOfRangeException(nameof(threads));
 var clock = Stopwatch.StartNew();
-var boards = CanonicalBoards().ToArray();
+var boards = BoardOrbits.Five().ToArray();
 if (boards.Length != 134459 || boards.Sum(b => b.Weight) != 2598960)
     throw new InvalidDataException("Board orbit counts disagree.");
 Console.WriteLine($"{boards.Length:N0} board orbits, {threads} workers.");
@@ -35,7 +35,7 @@ for (int i = 0; i < Classes; i++)
 for (int j = 0; j < Classes; j++)
 {
     int k = i * Classes + j;
-    if (total[k] <= 0 || total[k] + total[j * Classes + i] >= deals[k] * Runouts)
+    if (total[k] <= 0 || total[k] + total[j * Classes + i] >= deals[k] * BoardsPerDeal)
         throw new InvalidDataException($"Invalid at {Names[i]}/{Names[j]}.");
 }
 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(args[0]))!);
@@ -43,24 +43,6 @@ using (var file = new BinaryWriter(File.Create(args[0])))
     foreach (int wins in total) file.Write(wins);
 Console.WriteLine($"{total.Length * 4:N0} bytes, {clock.Elapsed.TotalSeconds:F2}s, peak working set {Process.GetCurrentProcess().PeakWorkingSet64 / 1048576.0:F1} MiB.");
 return 0;
-
-static IEnumerable<(ulong Mask, int Weight)> CanonicalBoards()
-{
-    // One representative per S4 orbit: sort the four 13-bit suit masks in descending order.
-    for (int a = 0; a < 48; a++)
-    for (int b = a + 1; b < 49; b++)
-    for (int c = b + 1; c < 50; c++)
-    for (int d = c + 1; d < 51; d++)
-    for (int e = d + 1; e < 52; e++)
-    {
-        ulong mask = (1UL << a) | (1UL << b) | (1UL << c) | (1UL << d) | (1UL << e);
-        int s = (int)mask & 8191, h = (int)(mask >> 13) & 8191;
-        int x = (int)(mask >> 26) & 8191, y = (int)(mask >> 39);
-        if (s < h || h < x || x < y) continue;
-        int weight = s == x || h == y ? 4 : s == h && x == y ? 6 : s == h || h == x || x == y ? 12 : 24;
-        yield return (mask, weight);
-    }
-}
 
 sealed class Tally
 {

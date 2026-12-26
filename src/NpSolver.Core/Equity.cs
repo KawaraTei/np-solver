@@ -20,7 +20,7 @@ public sealed class Equity
         for (int v = 0; v < Classes; v++)
         {
             int k = h * Classes + v;
-            int total = Deals[k] * Runouts;
+            int total = Deals[k] * BoardsPerDeal;
             int ties = total - Wins[k] - Wins[v * Classes + h];
             if (Wins[k] < 0 || ties < 0 || ties >= total)
                 throw new InvalidDataException($"Invalid equity for {Names[h]} vs {Names[v]}.");

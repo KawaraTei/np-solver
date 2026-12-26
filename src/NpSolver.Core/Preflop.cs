@@ -235,16 +235,72 @@ public sealed class Preflop
         }
         return new(opener, iterations, best - ev, Mean(first.Play[1]), spots);
     }
+
+    // Resolve each non-all-in continuation from the last average ranges. Freeze
+    // those policies for a fresh preflop solve so that regret is measured against
+    // one fixed game. Blend *values*, never conditional action frequencies.
+    public (Preflop Tree, double MaxPostGainFraction) Refine(Runouts runouts, int steps, double blend,
+        int workers = 1, CancellationToken cancellation = default)
+    {
+        if (!finalized) throw new InvalidOperationException("Use a finalized strategy.");
+        if (!(blend is > 0 and <= 1) || steps <= 0) throw new ArgumentException("Invalid postflop settings.");
+        var next = new Preflop(equity, rules, sizes, opener);
+        var targets = next.nodes.ToDictionary(n => n.Id);
+        List<(Node Node, double[] A, double[] B)> calls = [];
+        foreach (var response in responses)
+            Collect(response, Multiply(first.Play[1], response.PriorFolds), One);
+        double[] gains = new double[calls.Count];
+        var options = new ParallelOptions { MaxDegreeOfParallelism = workers, CancellationToken = cancellation };
+        Parallel.For(0, calls.Count, options, i =>
+        {
+            var (n, a, b) = calls[i];
+            bool ip = opener.IsIpTo(n.Defender);
+            var chance = new Joint(runouts, equity, ip ? b : a, ip ? a : b);
+            double pot = n.Dead + 2 * n.Facing;
+            var post = new Postflop(chance, rules, pot, rules.Stack - n.Facing);
+            var (values, gain) = post.Solve(steps);
+            gains[i] = gain / pot;
+            var leaf = targets[n.Id].Call!;
+            if (blend < 1) leaf.CopyFrom(n.Call!);
+            values.Apply(runouts, leaf, equity, blend);
+        });
+        return (next, gains.Length == 0 ? 0 : gains.Max());
+
+        void Collect(Node n, double[] a, double[] b)
+        {
+            for (int i = 0; i < n.Edges.Length; ++i)
+            {
+                var edge = n.Edges[i];
+                if (edge.Choice.Move == Move.Fold || n.Facing == rules.Stack) continue;
+                var x = n.IsOpener ? Multiply(a, n.Strategy.Play[i]) : a;
+                var y = n.IsOpener ? b : Multiply(b, n.Strategy.Play[i]);
+                if (edge.Child == null) calls.Add((n, x, y));
+                else Collect(edge.Child, x, y);
+            }
+        }
+
+        static double[] Multiply(double[] a, double[] b)
+        {
+            var product = new double[Classes];
+            for (int i = 0; i < Classes; i++) product[i] = a[i] * b[i];
+            return product;
+        }
+    }
 }
 
 // Conditional on hero's hand, each entry already includes the chance of the opposing hand.
 internal sealed class CallPayoff
 {
     private readonly double[] a = new double[Classes * Classes], b = new double[Classes * Classes];
+    private readonly bool openerIp;
+    private readonly double costA, costB;
     public double[] Matrix(bool opener) => opener ? a : b;
 
     public CallPayoff(Equity equity, Rules rules, Seat opener, Seat defender, double dead, double facing)
     {
+        openerIp = opener.IsIpTo(defender);
+        costA = facing - opener.Blind();
+        costB = facing - defender.Blind();
         double pot = dead + 2 * facing;
         double share = pot - rules.Fee(pot);
         for (int i = 0; i < a.Length; ++i)
@@ -253,5 +309,19 @@ internal sealed class CallPayoff
             a[i] = equity.Given[i] * (value + opener.Blind());
             b[i] = equity.Given[i] * (value + defender.Blind());
         }
+    }
+
+    public void CopyFrom(CallPayoff previous)
+    {
+        previous.a.CopyTo(a, 0);
+        previous.b.CopyTo(b, 0);
+    }
+
+    public void Set(Equity eq, int oop, int ip, double oopValue, double ipValue, double blend)
+    {
+        int i = oop * Classes + ip, j = ip * Classes + oop;
+        if (openerIp) (i, j, oopValue, ipValue) = (j, i, ipValue, oopValue);
+        a[i] += blend * (eq.Given[i] * (oopValue - costA) - a[i]);
+        b[j] += blend * (eq.Given[j] * (ipValue - costB) - b[j]);
     }
 }

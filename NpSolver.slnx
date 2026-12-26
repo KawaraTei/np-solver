@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="src/NpSolver.Core/NpSolver.Core.csproj" />
+  <Project Path="src/NpSolver/NpSolver.csproj" />
   <Project Path="tools/Equity/Equity.csproj" />
   <Project Path="tests/Checks/Checks.csproj" />
 </Solution>

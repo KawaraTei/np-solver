@@ -1,0 +1,52 @@
+namespace NpSolver;
+
+using static Cards;
+
+public sealed record Accuracy(int Preflop, int Postflop, int Rounds, double Blend)
+{
+    public void Check()
+    {
+        if (Preflop is < 1 or > 100_000 || Postflop is < 1 or > 10_000 || Rounds is < 1 or > 100 ||
+            !(Blend is > 0 and <= 1)) throw new ArgumentException("Invalid iteration settings.");
+    }
+}
+
+public sealed record Progress(int Round, double Open, double Gain, double MaxPostGainFraction, double RangeDelta);
+
+public static class Engine
+{
+    public static Result Solve(Equity eq, Rules rules, Sizing sizes, Seat opener, Runouts runouts,
+        Accuracy accuracy, int threads, Action<Progress, Result>? onRound = null, CancellationToken cancel = default)
+    {
+        accuracy.Check();
+        var tree = new Preflop(eq, rules, sizes, opener);
+        tree.Train(accuracy.Preflop, cancel);
+        var result = tree.Finish();
+        onRound?.Invoke(new(0, result.OpenRate, result.Gain, 0, 0), result);
+        for (int round = 1; round <= accuracy.Rounds; ++round)
+        {
+            var (next, postGain) = tree.Refine(runouts, accuracy.Postflop, round == 1 ? 1 : accuracy.Blend, threads, cancel);
+            tree = next;
+            tree.Train(accuracy.Preflop, cancel);
+            var previous = result;
+            result = tree.Finish();
+            double delta = 0;
+            for (int i = 0; i < Classes; ++i)
+                delta += Combos(i) * Math.Abs(result.Spots[0].Mix[1][i] - previous.Spots[0].Mix[1][i]) / Pairs;
+            onRound?.Invoke(new(round, result.OpenRate, result.Gain, postGain, delta), result);
+        }
+        return result;
+    }
+
+    public static double Frequency(Spot n, int action)
+    {
+        double total = 0, weight = 0;
+        for (int i = 0; i < Classes; ++i)
+        {
+            double w = Combos(i) * n.Reach[i];
+            weight += w;
+            total += w * n.Mix[action][i];
+        }
+        return weight > 0 ? total / weight : 0;
+    }
+}
