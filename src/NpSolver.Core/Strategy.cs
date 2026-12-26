@@ -86,7 +86,7 @@ internal sealed class Strategy
     // DCFR (Brown & Sandholm): positive regret exponent 1.5, negative
     // exponent 0, quadratic averaging. Used in the three-player preflop
     // game and in the deeper heads-up tree with a turn.
-    public void DiscountedUpdate(double[] reach, double[] expected, int step)
+    public void DiscountedUpdate(double[] reach, double[] expected, int step, double[]? prior = null)
     {
         double t = step, power = t * Math.Sqrt(t);
         double discount = power / (power + 1);
@@ -97,7 +97,7 @@ internal sealed class Strategy
             for (int a = 0; a < Count; ++a)
             {
                 sum[a][i] += scale * Play[a][i];
-                double r = regret[a][i] + (Value[a][i] - expected[i]);
+                double r = regret[a][i] + (Value[a][i] - expected[i]) * (prior?[i] ?? 1);
                 regret[a][i] = r * (r > 0 ? discount : .5);
                 positive += Math.Max(0, regret[a][i]);
             }

@@ -1,6 +1,11 @@
 using NpSolver;
 
 var equity = new Equity();
+if (args is ["--field", var dealsFile, var opening, var steps])
+{
+    ThreeChecks.Field(equity, dealsFile, Enum.Parse<Seat>(opening), int.Parse(steps));
+    return;
+}
 if (args is ["--turn", var basicCache, var turnCache])
 {
     TurnChecks.Run(equity, basicCache, turnCache);

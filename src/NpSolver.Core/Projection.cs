@@ -32,7 +32,7 @@ internal sealed class Range3
 // is hero's hand. Inputs are the two opponents' (possibly folded) reach vectors.
 public sealed class Projection
 {
-    private const int Stride = 176; // round 169 up to a whole 512-bit vector
+    internal const int Stride = 176; // round 169 up to a whole 512-bit vector
     private const int Length = Stride * Classes * Classes;
     private readonly double[] mass = new double[Length];
     private readonly double[] three = new double[Length];
@@ -77,7 +77,32 @@ public sealed class Projection
         }
     }
 
-    internal void Probability(Range3 x, Range3 y, double[] dest, double payoff = 1)
+    // third = 0, 1, 2 means hero, x, y respectively. When the last seat is
+    // hero the weight is independent of the hero's cards, otherwise it varies
+    // across the contiguous dimension.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void AddConditional(Span<double> dest, double[] src, int offset, double weight,
+        FoldCondition? prior, int third, int v, int z)
+    {
+        if (prior == null) { Add(dest, src, offset, weight); return; }
+        if (third == 0) { Add(dest, src, offset, weight * prior[v, z]); return; }
+        int start = (third == 1 ? z : v) * Stride;
+        if (Vector512.IsHardwareAccelerated)
+        {
+            ref double d = ref MemoryMarshal.GetReference(dest);
+            ref double s = ref src[offset];
+            ref double p = ref prior.Weights[start];
+            var multiplier = Vector512.Create(weight);
+            for (nuint i = 0; i < Stride; i += 8)
+                (Vector512.LoadUnsafe(ref d, i) + Vector512.LoadUnsafe(ref s, i) *
+                    Vector512.LoadUnsafe(ref p, i) * multiplier).StoreUnsafe(ref d, i);
+            return;
+        }
+        for (int i = 0; i < Classes; ++i) dest[i] += src[offset + i] * prior.Weights[start + i] * weight;
+    }
+
+    internal void Probability(Range3 x, Range3 y, double[] dest, double payoff = 1,
+        FoldCondition? prior = null, int third = 0)
     {
         if (payoff == 0 || x.Count == 0 || y.Count == 0) { Array.Clear(dest); return; }
         Span<double> values = stackalloc double[Stride];
@@ -89,7 +114,7 @@ public sealed class Projection
             for (int j = 0; j < y.Count; ++j)
             {
                 int z = y.Ids[j];
-                Add(values, mass, (v * Classes + z) * Stride, xv * y.Weight[z]);
+                AddConditional(values, mass, (v * Classes + z) * Stride, xv * y.Weight[z], prior, third, v, z);
             }
         }
         values[..Classes].CopyTo(dest);
@@ -97,7 +122,8 @@ public sealed class Projection
 
     // At a two-way continuation x is the live opponent and y the folded one.
     // Postflop values are expressed as increments over checking through to showdown.
-    internal void Showdown(Range3 x, Range3 y, double[] dest, bool all, double pot, double cost, double[]? adjustment)
+    internal void Showdown(Range3 x, Range3 y, double[] dest, bool all, double pot, double cost, double[]? adjustment,
+        FoldCondition? prior = null, int third = 0)
     {
         if (x.Count == 0 || y.Count == 0) { Array.Clear(dest); return; }
         Span<double> values = stackalloc double[Stride];
@@ -116,8 +142,8 @@ public sealed class Projection
                 int z = y.Ids[j];
                 int start = (v * Classes + z) * Stride;
                 double w = xv * y.Weight[z];
-                Add(chances, mass, start, w);
-                Add(values, wins, start, w * pot);
+                AddConditional(chances, mass, start, w, prior, third, v, z);
+                AddConditional(values, wins, start, w * pot, prior, third, v, z);
             }
             if (byOpponent)
                 for (int h = 0; h < Classes; h++)
@@ -129,17 +155,28 @@ public sealed class Projection
 
     // Probability that a third hand took its observed action, conditioned on two
     // known live classes. Used to condition the postflop joint distribution.
-    internal double[] FoldWeights(double[] range)
+    internal double[] FoldWeights(double[] range, FoldCondition? prior = null, int third = 0)
     {
         double[] weights = new double[Classes * Classes];
         for (int h = 0; h < Classes; h++)
         for (int v = h; v < Classes; v++)
         {
             int i = h * Classes + v;
-            double sum = 0;
+            double sum = 0, reverse = 0;
             for (int z = 0; z < Classes; z++)
-                sum += Table.Deals[i * Classes + z] * range[z];
-            weights[i] = weights[v * Classes + h] = sum / (Eq.Deals[i] * ThreeWayChance.Last);
+            {
+                double w = Table.Deals[i * Classes + z] * range[z];
+                if (prior == null || third == 0) sum += w;
+                else
+                {
+                    sum += w * prior[third == 1 ? v : h, z];
+                    reverse += w * prior[third == 1 ? h : v, z];
+                }
+            }
+            if (prior == null || third == 0) reverse = sum *= prior?[h, v] ?? 1;
+            double deals = Eq.Deals[i] * ThreeWayChance.Last;
+            weights[i] = sum / deals;
+            weights[v * Classes + h] = reverse / deals;
         }
         return weights;
     }

@@ -69,8 +69,10 @@ internal sealed class BoardSampler
     private readonly ThreeBoards boards;
     private DealRandom rng;
     private readonly Distribution[] d;
-    public BoardSampler(ThreeBoards boards, double[][] ranges, int seed, int stream)
+    private readonly FoldCondition? prior;
+    public BoardSampler(ThreeBoards boards, double[][] ranges, int seed, int stream, FoldCondition? prior = null)
     {
+        this.prior = prior;
         this.boards = boards;
         rng = new DealRandom(seed, stream);
         d = ranges.Select(x => new Distribution(x)).ToArray();
@@ -105,6 +107,7 @@ internal sealed class BoardSampler
             int c = hero == 2 ? fixedIndex : d[2].Draw(ref rng);
             ulong x = All[a].Mask, y = All[b].Mask, z = All[c].Mask;
             if ((x & y) != 0 || ((x | y) & z) != 0) continue;
+            if (prior != null && rng.Next(1 << 24) >= prior[All[a].Id, All[b].Id] * (1 << 24)) continue;
             var board = boards.Data.Boards[boards.Draw[rng.Next(boards.Draw.Length)]];
             if ((board.Mask & (x | y | z)) != 0) continue;
             int row = board.Flops[rng.Next(10)];

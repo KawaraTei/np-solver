@@ -9,8 +9,11 @@ internal sealed record Chance(int Flops, int Samples, int Seed,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Turns = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PublicFlops = null);
 internal sealed record Line(Seat Opener, Seat Caller,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool SolveOpen = false);
-internal sealed record ThreeSettings(Line[] Lines, double Squeeze, int Samples, MultiAccuracy Accuracy);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool SolveOpen = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Stack = null);
+internal sealed record FieldSettings(int Stack, Seat[] Openers);
+internal sealed record ThreeSettings(Line[] Lines, double Squeeze, int Samples, MultiAccuracy Accuracy,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FieldSettings? Field = null);
 internal sealed record Settings(string Name, int[] Stacks, Seat[] Seats, double Rake, double Cap,
     Sizing Sizing, Chance Chance, Accuracy Accuracy, int Workers, int? LimpRounds = null, ThreeSettings? ThreeWay = null)
 {
@@ -46,10 +49,16 @@ internal sealed record Settings(string Name, int[] Stacks, Seat[] Seats, double 
         For(Seat.SB).Check();
         if (ThreeWay is { } tri)
         {
-            if (tri.Lines.Length == 0 || tri.Lines.Distinct().Count() != tri.Lines.Length ||
-                tri.Lines.Any(l => !Seats.Contains(l.Opener) || l.Opener >= l.Caller || l.Caller >= Seat.BB) ||
+            if ((tri.Lines.Length == 0 && tri.Field == null) ||
+                tri.Lines.DistinctBy(l => (l.Opener, l.Caller, l.SolveOpen)).Count() != tri.Lines.Length ||
+                tri.Lines.Any(l => !Seats.Contains(l.Opener) || l.Opener >= l.Caller || l.Caller >= Seat.BB ||
+                    l.Stack.HasValue && !Stacks.Contains(l.Stack.Value)) ||
                 !(tri.Squeeze is >= 2 and <= 12) || tri.Samples is < 32 or > 131072)
                 throw new ArgumentException("Check the three-handed lines, squeeze multiplier and sample count.");
+            if (tri.Field is { } field && (!Stacks.Contains(field.Stack) || field.Openers.Length == 0 ||
+                field.Openers.Distinct().Count() != field.Openers.Length ||
+                field.Openers.Any(s => s >= Seat.SB || !Seats.Contains(s))))
+                throw new ArgumentException("Select a listed field stack and distinct openers up through BTN.");
             tri.Accuracy.Check();
         }
         if (Chance.Turns is < 2 or > 8 || Chance.Flops * (Chance.Turns ?? 1) > 64)
@@ -62,7 +71,8 @@ internal sealed record Settings(string Name, int[] Stacks, Seat[] Seats, double 
 }
 
 internal sealed record Entry(int Stack, Seat Opener, string File, int Decisions, string Digest, Seat? Caller = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool SolveOpen = false);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool SolveOpen = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Field = false);
 internal sealed record IndexFile(string Version, string Name, double Rake, double Cap, Sizing Sizing,
     Chance Chance, Accuracy Accuracy, string[] Hands, Entry[] Entries, int? LimpRounds = null, ThreeSettings? ThreeWay = null);
 internal sealed record ChoiceData(Move Move, double To, string? Next, double Frequency, double[] Mix, double[] Ev);
@@ -89,9 +99,10 @@ internal sealed record Solution(string Id, int Stack, Seat Opener, Progress[] Hi
 
 internal static class Batch
 {
-    private sealed record Job(int Stack, Seat Seat, string Key, Seat? Caller = null, bool SolveOpen = false)
+    private sealed record Job(int Stack, Seat Seat, string Key, Seat? Caller = null, bool SolveOpen = false, bool Field = false)
     {
-        public string Label => Caller is { } c ? Squeeze.Group(Seat, c, SolveOpen) : Seat.ToString();
+        public string Label => Field ? Squeeze.OpeningField.Group(Seat) :
+            Caller is { } c ? Squeeze.Group(Seat, c, SolveOpen) : Seat.ToString();
         public string File => $"{Stack}-{Label}-{Key}.json";
     }
     // Increment if solver semantics or schema change. Seat, stack and all numerical
@@ -167,8 +178,11 @@ internal static class Batch
         Action<string> log, CancellationToken cancel)
     {
         var opener = cfg.Seats.SingleOrDefault(s => id.Split('-', '.')[0] == s.ToString(), Seat.BB);
-        var line = cfg.ThreeWay?.Lines.FirstOrDefault(l => id.Split('-')[0] == Squeeze.Group(l.Opener, l.Caller, l.SolveOpen));
-        if (!cfg.Stacks.Contains(stack) || opener == Seat.BB || (id.Contains('.') && line == null) ||
+        var line = cfg.ThreeWay?.Lines.FirstOrDefault(l => (l.Stack == null || l.Stack == stack) &&
+            id.Split('-')[0] == Squeeze.Group(l.Opener, l.Caller, l.SolveOpen));
+        bool field = cfg.ThreeWay?.Field is { } f && f.Stack == stack && f.Openers.Contains(opener) &&
+            id.Split('-')[0] == Squeeze.OpeningField.Group(opener);
+        if (!cfg.Stacks.Contains(stack) || opener == Seat.BB || (id.Contains('.') && line == null && !field) ||
             hands.Length == 0 || hands.Any(h => !Cards.Names.Contains(h)))
             throw new ArgumentException("Check stack, decision ID and hand names.");
         Directory.CreateDirectory(cacheDir);
@@ -177,7 +191,15 @@ internal static class Batch
         var rules = new Rules(stack, cfg.Rake, cfg.Cap);
         Result Basic() => Engine.Solve(eq, rules, cfg.SizesFor(opener, stack), opener, data, cfg.For(opener), cfg.Workers, cancel: cancel);
         Result result;
-        if (line == null) result = Basic();
+        if (field)
+        {
+            var tri = cfg.ThreeWay!;
+            var tree = new Squeeze.OpeningField(LoadProjection(cfg, cacheDir, eq, log, cancel), rules,
+                cfg.SizesFor(opener, stack), opener, tri.Squeeze);
+            var boards = new ThreeBoards(cfg.Chance.Flops, cfg.Workers, log, cancel);
+            result = tree.Solve(data, boards, tri.Accuracy, cfg.Workers, cancel: cancel);
+        }
+        else if (line == null) result = Basic();
         else
         {
             var tri = cfg.ThreeWay!;
@@ -219,9 +241,19 @@ internal static class Batch
         var jobs = (from stack in cfg.Stacks from seat in cfg.Seats select new Job(stack, seat, Key(seat, stack))).ToList();
         if (cfg.ThreeWay is { } multi)
         {
+            if (multi.Field is { } field)
+            foreach (var opener in field.Openers)
+            {
+                string key = Hash(JsonSerializer.SerializeToUtf8Bytes(new {
+                    Algorithm = "field-1", cfg.Rake, cfg.Cap, Sizing = cfg.SizesFor(opener, field.Stack),
+                    cfg.Chance, multi.Squeeze, multi.Samples, multi.Accuracy
+                }, Json))[..16];
+                jobs.Add(new(field.Stack, opener, key, Field: true));
+            }
             foreach (int stack in cfg.Stacks)
             foreach (var line in multi.Lines)
             {
+                if (line.Stack.HasValue && stack != line.Stack.Value) continue;
                 string key = line.SolveOpen ? Hash(JsonSerializer.SerializeToUtf8Bytes(new {
                     Algorithm = cfg.Chance.Turns == null ? "joint-1" : "joint-turn-dcfr-1",
                     cfg.Rake, cfg.Cap, Sizing = cfg.SizesFor(line.Opener, stack),
@@ -244,7 +276,7 @@ internal static class Batch
             string file = job.File, path = Path.Combine(data, file);
             if (previous.TryGetValue(file, out var old) && File.Exists(path) &&
                 old.Stack == job.Stack && old.Opener == job.Seat && old.Caller == job.Caller && old.SolveOpen == job.SolveOpen &&
-                old.Digest == Hash(File.ReadAllBytes(path)))
+                old.Field == job.Field && old.Digest == Hash(File.ReadAllBytes(path)))
                 entries[file] = old;
             else pending.Add(job);
         }
@@ -264,8 +296,8 @@ internal static class Batch
         var runouts = LoadRunouts(cfg, cacheDir, eq, log, cancel);
         Projection? projection = null;
         ThreeBoards? boards = null;
-        Run(pending.Where(j => j.Caller == null).ToArray());
-        var additional = pending.Where(j => j.Caller != null).ToArray();
+        Run(pending.Where(j => j.Caller == null && !j.Field).ToArray());
+        var additional = pending.Where(j => j.Caller != null || j.Field).ToArray();
         if (additional.Length == 0) return;
         projection = LoadProjection(cfg, cacheDir, eq, log, cancel);
         boards = new ThreeBoards(cfg.Chance.Flops, cfg.Workers, log, cancel);
@@ -295,7 +327,18 @@ internal static class Batch
             var history = new List<Progress>();
             var rules = new Rules(job.Stack, cfg.Rake, cfg.Cap);
             Result result;
-            if (job.Caller is { } caller)
+            if (job.Field)
+            {
+                var tri = cfg.ThreeWay!;
+                var tree = new Squeeze.OpeningField(projection!, rules, cfg.SizesFor(job.Seat, job.Stack), job.Seat, tri.Squeeze);
+                result = tree.Solve(runouts, boards!, tri.Accuracy, inside, (p, r) =>
+                {
+                    history.Add(p);
+                    var bb = r.Spots.First(n => n.Id == job.Label + "-BB");
+                    log($"{job.Stack}bb {job.Label}  {p.Round}/{tri.Accuracy.Rounds}  open {r.OpenRate:P2}  BB call {Engine.Frequency(bb, 1):P2}  gain {p.Gain:F6}bb");
+                }, cancel);
+            }
+            else if (job.Caller is { } caller)
             {
                 double[]? range = null;
                 if (!job.SolveOpen)
@@ -329,7 +372,7 @@ internal static class Batch
             Write(Path.Combine(data, job.File), bytes);
             lock (sync)
             {
-                entries[job.File] = new(job.Stack, job.Seat, job.File, sol.Nodes.Length, Hash(bytes), job.Caller, job.SolveOpen);
+                entries[job.File] = new(job.Stack, job.Seat, job.File, sol.Nodes.Length, Hash(bytes), job.Caller, job.SolveOpen, job.Field);
                 SaveIndex();
                 log($"[{entries.Count}/{jobs.Count}] {job.Stack}bb {job.Label}  open {result.OpenRate:P2}  gain {result.Gain:F6}bb  delta {history[^1].RangeDelta:P2}  {bytes.Length / 1024.0:F0} KiB  {timer.Elapsed.TotalSeconds:F1}s");
             }

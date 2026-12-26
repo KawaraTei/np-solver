@@ -35,9 +35,10 @@ internal sealed class Joint
         for (int v = h; v < Classes; ++v)
         {
             int k = h * Classes + v;
-            double deals = eq.Deals[k] * (thirdFold?[k] ?? 1);
-            double a = oop[h] * ip[v] * deals;
-            double b = h == v ? 0 : oop[v] * ip[h] * deals;
+            double a = oop[h] * ip[v] * (eq.Deals[k] * (thirdFold?[k] ?? 1));
+            // A previous fold conditioned on two *roles* can make this
+            // multiplier asymmetric when one of those roles has since folded.
+            double b = h == v ? 0 : oop[v] * ip[h] * (eq.Deals[k] * (thirdFold?[v * Classes + h] ?? 1));
             if (a + b == 0) continue;
             total += a + b;
             foreach (var p in runouts.Distributions[k])

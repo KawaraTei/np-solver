@@ -53,13 +53,13 @@ internal sealed class ThreePostflop
     }
 
     public ThreePostflop(ThreeBoards boards, Seat[] seats, double[][] ranges, Rules rules,
-        double pot, double paid, int seed, int stream)
+        double pot, double paid, int seed, int stream, FoldCondition? prior = null)
     {
         this.rules = rules;
         this.pot = pot;
         stack = rules.Stack - paid;
         flops = boards.Flops;
-        sampler = new(boards, ranges, seed, stream);
+        sampler = new(boards, ranges, seed, stream, prior);
         order = Enumerable.Range(0, 3).OrderBy(i => ((int)seats[i] + 2) % 6).ToArray();
         root = Build(false, 7, 7, 0, [0, 0, 0], 0, false);
     }

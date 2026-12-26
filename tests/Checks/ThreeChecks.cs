@@ -4,6 +4,78 @@ using static NpSolver.Cards;
 
 internal static class ThreeChecks
 {
+    public static void Field(Equity eq, string file, Seat opener, int count)
+    {
+        var projection = new Projection(eq, ThreeWayChance.Load(file, eq));
+        var folds = Enumerable.Range(0, Classes).Select(i => (i % 13) / 13d).ToArray();
+        var prior = new FoldCondition();
+        var projector = new FoldProjector(projection);
+        projector.Project(folds, null, prior);
+        var exact = projection.FoldWeights(folds);
+        for (int i = 0; i < Classes; i++)
+        for (int j = 0; j < Classes; j++)
+            Near(prior[i,j], exact[i * Classes + j], 2e-12, "Pass given two hands");
+        var sizing = new Sizing([2,2,2.3,2.5,3], 3.2, 4.2, 4.4, 2.25, 2.5);
+        var rules = new Rules(100, .05, 4);
+        var tree = new Squeeze.OpeningField(projection, rules, sizing, opener, 5);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        tree.Train(count);
+        var result = tree.Finish();
+        var nodes = result.Spots.ToDictionary(n => n.Id);
+        var group = Squeeze.OpeningField.Group(opener);
+        double Reach(Spot n) => Maths.Mean(n.Reach);
+        foreach (var n in result.Spots)
+        for (int a = 0; a < n.Choices.Length; a++)
+        {
+            var move = n.Choices[a];
+            if (move.Next == null) continue;
+            var child = nodes[move.Next];
+            Near(Reach(child), Reach(n) * Engine.Frequency(n, a), 1e-10, move.Next + " probability");
+            Near(child.Pot, n.Pot + move.To - n.Paid, 1e-10, move.Next + " pot");
+        }
+        Near(nodes[group + "-BB"].Pot, sizing.Opens[(int)opener] + 1.5, 1e-10, "Direct BB pot");
+        if (opener == Seat.BTN)
+        {
+            var three = new Squeeze(projection, rules, sizing, opener, Seat.SB, null, 5);
+            three.Train(count);
+            var other = three.Finish();
+            Near(result.OpenRate, other.OpenRate, 1e-10, "BTN field vs joint");
+            Near(result.Gain, other.Gain, 1e-10, "BTN field gain vs joint");
+        }
+        else
+        {
+            var sb = nodes[group + "-BTN-c-SB"];
+            var bb = nodes[group + "-BTN-c-BB"];
+            That(sb.Actor == Seat.SB && sb.Choices[0].Next == bb.Id, "SB must act after BTN flat, before BB");
+            Near(bb.Pot, sizing.Opens[(int)opener] * 2 + 1.5, 1e-10, "No double blind");
+            // Direct enumeration independent of the SIMD projection. At this
+            // node BB follows the SB fold, conditional on both earlier hands.
+            int h = Array.IndexOf(Names, "A5s");
+            var flat = nodes[group + "-BTN"];
+            var aRange = result.Spots[0].Mix[1].ToArray();
+            for (Seat d = opener + 1; d < Seat.BTN; d++)
+            {
+                var p = new double[Classes];
+                Maths.Product(eq.Given, nodes[group + "-" + d].Mix[0], p);
+                for (int i = 0; i < Classes; ++i) aRange[i] *= p[i];
+            }
+            var weights = projection.FoldWeights(sb.Mix[0]);
+            double mass = 0, share = 0;
+            for (int a = 0; a < Classes; a++)
+            for (int b = 0; b < Classes; b++)
+            {
+                int k = ThreeWayChance.At(h, a, b);
+                double w = projection.Table.Deals[k] * aRange[a] * flat.Mix[1][b] * weights[a * Classes + b];
+                mass += w;
+                share += w * projection.Table.Share[k];
+            }
+            Near(bb.Reach[h], mass / (Combos(h) * 1225d * 1128), 1e-10, "BB reach after two opponents");
+            double pot = bb.Pot + bb.Facing - 1;
+            Near(bb.Ev[1][h], share / mass * (pot - rules.Fee(pot)) - bb.Facing + 1, 1e-9, "Overcall EV");
+        }
+        Console.WriteLine($"{group} {nodes.Count} decisions, {count} steps in {clock.Elapsed.TotalSeconds:F3}s, open={result.OpenRate:P3}, gain={result.Gain:F7}bb");
+    }
+
     public static void Joint(Equity eq, string file, int count)
     {
         var chance = ThreeWayChance.Load(file, eq);

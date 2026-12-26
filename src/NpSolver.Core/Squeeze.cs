@@ -5,7 +5,7 @@ using static Maths;
 
 // Solve from first-in, or condition on a supplied open. The other three seats
 // are out, with their blinds left in the pot. All live stacks are equal.
-public sealed class Squeeze
+public sealed partial class Squeeze
 {
     private enum Pass { Train, Report, Best }
     private readonly Projection projection;
@@ -13,6 +13,8 @@ public sealed class Squeeze
     private readonly Sizing sizes;
     private readonly double squeeze, dead, initialMass;
     private readonly Seat[] seats;
+    private readonly Seat? fieldThird;
+    private double[]? priorToResponse;
     private readonly List<Node> nodes = [];
     private readonly List<End> calls = [];
     private readonly Node root;
@@ -34,6 +36,7 @@ public sealed class Squeeze
         public readonly double Pot = pot;
         public readonly double[]?[] Adjustment = new double[3][];
         public double[][]? Ranges;
+        public FoldCondition? Prior;
     }
     private sealed record Edge(Choice Action, Node? Child, End? Leaf);
     private sealed class Node(string id, int actor, int level, double paid, double facing, double pot, Edge[] edges)
@@ -42,13 +45,18 @@ public sealed class Squeeze
         public readonly int Actor = actor, Level = level;
         public readonly double Paid = paid, Facing = facing, Pot = pot;
         public readonly Edge[] Edges = edges;
-        public readonly Strategy Policy = new(edges.Length);
+        public Strategy Policy = new(edges.Length);
+        public FoldCondition? Prior;
         public readonly Range3 Scaled = new();
         public readonly double[] Temp = new double[Classes], Own = new double[Classes], Reach = new double[Classes];
     }
 
     public Squeeze(Projection projection, Rules rules, Sizing sizes, Seat opener, Seat caller,
         double[]? openingRange, double squeezeMultiple)
+        : this(projection, rules, sizes, opener, caller, openingRange, squeezeMultiple, null) { }
+
+    private Squeeze(Projection projection, Rules rules, Sizing sizes, Seat opener, Seat caller,
+        double[]? openingRange, double squeezeMultiple, Seat? fieldThird)
     {
         sizes.Check();
         rules.Check();
@@ -60,7 +68,8 @@ public sealed class Squeeze
         this.rules = rules;
         this.sizes = sizes;
         squeeze = squeezeMultiple;
-        seats = [opener, caller, Seat.BB];
+        this.fieldThird = fieldThird;
+        seats = [opener, caller, fieldThird ?? Seat.BB];
         dead = rules.Dead + 1.5 - seats.Sum(s => s.Blind());
         SolveOpen = openingRange == null;
         initialMass = openingRange == null ? 1 : Mean(openingRange);
@@ -69,8 +78,8 @@ public sealed class Squeeze
         ranges[1].Set(One);
         ranges[2].Set(One);
         double open = sizes.Opens[(int)opener];
-        string id = Group(opener, caller, SolveOpen);
-        var response = Build(SolveOpen ? id + "-o" : id, 1, 0, 2, 7, 6, open - 1, [open, caller.Blind(), 1]);
+        string id = fieldThird.HasValue ? OpeningField.Group(opener) + "-" + caller : Group(opener, caller, SolveOpen);
+        var response = Build(SolveOpen ? id + "-o" : id, 1, 0, 2, 7, 6, open - 1, [open, caller.Blind(), seats[2].Blind()]);
         if (SolveOpen)
         {
             // Folding ends the first-in player's decision for zero. Any subsequent
@@ -88,7 +97,7 @@ public sealed class Squeeze
     // Masks refer to the opener, the intermediate seat and the BB in that order.
     // A call clears one pending decision and a raise reopens action to all live opponents.
     private Node Build(string id, int actor, int raiser, int level, int live, int pending,
-        double lastRaise, double[] paid)
+        double lastRaise, double[] paid, int depth = 0)
     {
         var edges = new List<Edge>();
         int bit = 1 << actor;
@@ -103,11 +112,18 @@ public sealed class Squeeze
             int next = (actor + 1) % 3;
             Node? child = null;
             End? leaf = null;
-            // Only the fixed-open model ends on the first responder's fold.
-            // When the opener is learning, the BB's response prices that open.
-            if (!SolveOpen && level == 2 && actor == 1 && move == Move.Fold)
+            // The field model joins subtrees through the first folds. Each
+            // such pass is valued exactly once in the next subtree.
+            if (fieldThird != null && move == Move.Fold && depth == 1 && seats[2] < Seat.BB)
             {
-                edges.Add(new(new(move, to, null), null, null));
+                string nextSeat = id[..id.LastIndexOf('-')] + "-" + (seats[2] + 1);
+                edges.Add(new(new(move, to, nextSeat), null, null));
+                return;
+            }
+            if (!SolveOpen && depth == 0 && move == Move.Fold && (fieldThird == null || seats[1] != Seat.SB))
+            {
+                string? nextSeat = fieldThird.HasValue ? OpeningField.Group(seats[0]) + "-" + (seats[1] + 1) : null;
+                edges.Add(new(new(move, to, nextSeat), null, null));
                 return;
             }
             if (waiting == 0 || (active & (active - 1)) == 0)
@@ -119,8 +135,11 @@ public sealed class Squeeze
             else
             {
                 while ((waiting & (1 << next)) == 0) next = (next + 1) % 3;
-                child = Build(id + "-" + suffix, next, raise ? actor : raiser, raise ? level + 1 : level,
-                    active, waiting, raise ? to - facing : lastRaise, chips);
+                string childId = id + "-" + suffix;
+                if (fieldThird.HasValue && depth == 0)
+                    childId = move == Move.Fold ? OpeningField.Group(seats[0]) + "-BB" : childId + "-" + seats[2];
+                child = Build(childId, next, raise ? actor : raiser, raise ? level + 1 : level,
+                    active, waiting, raise ? to - facing : lastRaise, chips, depth + 1);
             }
             edges.Add(new(new(move, to, child?.Id), child, leaf));
         }
@@ -162,8 +181,9 @@ public sealed class Squeeze
         }
     }
 
-    private void Visit(Node n, int hero, Pass pass, double[] dest)
+    private void Visit(Node n, int hero, Pass pass, double[] dest, FoldCondition? prior = null)
     {
+        prior ??= n.Prior;
         bool acting = hero == n.Actor;
         var own = ranges[n.Actor];
         var policy = n.Policy;
@@ -177,15 +197,15 @@ public sealed class Squeeze
             {
                 // What opponents do after hero folds cannot affect this payoff.
                 projection.Probability(ranges[(hero + 1) % 3], ranges[(hero + 2) % 3], v,
-                    seats[hero].Blind() - n.Paid);
+                    seats[hero].Blind() - n.Paid, prior, 2 - hero);
             }
             else if (e.Child == null && e.Leaf == null) Array.Clear(v);
             else
             {
                 n.Scaled.Set(p, own);
                 ranges[n.Actor] = n.Scaled;
-                if (e.Child != null) Visit(e.Child, hero, pass, v);
-                else Terminal(e.Leaf!, hero, v);
+                if (e.Child != null) Visit(e.Child, hero, pass, v, prior);
+                else Terminal(e.Leaf!, hero, v, prior);
                 ranges[n.Actor] = own;
             }
 
@@ -197,30 +217,31 @@ public sealed class Squeeze
                 for (int h = 0; h < Classes; h++) dest[h] += p[h] * v[h];
         }
         if (!acting) return;
-        if (pass == Pass.Train) policy.DiscountedUpdate(own.Weight, dest, iterations);
+        if (pass == Pass.Train) policy.DiscountedUpdate(own.Weight, dest, iterations, hero == 0 ? priorToResponse : null);
         if (pass != Pass.Report) return;
-        projection.Probability(ranges[(hero + 1) % 3], ranges[(hero + 2) % 3], n.Reach);
+        projection.Probability(ranges[(hero + 1) % 3], ranges[(hero + 2) % 3], n.Reach, 1, prior, 2 - hero);
         for (int h = 0; h < Classes; h++)
         {
             double mass = n.Reach[h];
             n.Own[h] = own.Weight[h];
             n.Reach[h] = mass * n.Own[h];
+            if (hero == 0 && priorToResponse != null) n.Reach[h] *= priorToResponse[h];
             policy.Normalize(h, mass, n.Paid, seats[hero].Blind(), true);
         }
     }
 
-    private void Terminal(End e, int hero, double[] dest)
+    private void Terminal(End e, int hero, double[] dest, FoldCondition? prior)
     {
         int x = (hero + 1) % 3, y = (hero + 2) % 3;
         double cost = e.Paid[hero] - seats[hero].Blind();
         if ((e.Live & (e.Live - 1)) == 0)
         {
-            projection.Probability(ranges[x], ranges[y], dest, e.Pot - cost);
+            projection.Probability(ranges[x], ranges[y], dest, e.Pot - cost, prior, 2 - hero);
             return;
         }
         if ((e.Live & (1 << x)) == 0) (x, y) = (y, x);
         projection.Showdown(ranges[x], ranges[y], dest, e.Live == 7, e.Pot - rules.Fee(e.Pot), cost,
-            e.Adjustment[hero]);
+            e.Adjustment[hero], prior, hero == 2 ? 0 : x == 2 ? 1 : 2);
     }
 
     public Result Finish()
@@ -259,7 +280,7 @@ public sealed class Squeeze
         double blend, int round, int workers, CancellationToken cancel)
     {
         if (!finalized) throw new InvalidOperationException("Finalize ranges before repricing.");
-        var next = new Squeeze(projection, rules, sizes, seats[0], seats[1], SolveOpen ? null : ranges[0].Weight, squeeze);
+        var next = new Squeeze(projection, rules, sizes, seats[0], seats[1], SolveOpen ? null : ranges[0].Weight, squeeze, fieldThird);
         Collect(root);
         var gains = new double[calls.Count];
         var opt = new ParallelOptions { MaxDegreeOfParallelism = workers, CancellationToken = cancel };
@@ -280,7 +301,7 @@ public sealed class Squeeze
             if (source.Live == 7)
             {
                 var post = new ThreePostflop(boards, seats, reach, rules, source.Pot, paid,
-                    data.Seed, 1000 * round + index);
+                    data.Seed, 1000 * round + index, source.Prior);
                 var delta = post.Solve(accuracy.SampleSteps, accuracy.Batch, accuracy.Draws, cancel);
                 if (delta == null) return;
                 for (int actor = 0; actor < 3; ++actor) Blend(actor, delta[actor]);
@@ -290,7 +311,8 @@ public sealed class Squeeze
             int folded = source.Live == 6 ? 0 : source.Live == 5 ? 1 : 2;
             int x = (folded + 1) % 3, y = (folded + 2) % 3;
             bool ip = seats[x].IsIpTo(seats[y]);
-            double[] weights = projection.FoldWeights(reach[folded]);
+            int third = folded == 2 ? 0 : (ip ? y : x) == 2 ? 1 : 2;
+            double[] weights = projection.FoldWeights(reach[folded], source.Prior, third);
             var eq = projection.Eq;
             var joint = new Joint(data, eq, reach[ip ? y : x], reach[ip ? x : y], weights);
             var game = new Postflop(joint, rules, source.Pot, rules.Stack - paid);
@@ -314,18 +336,22 @@ public sealed class Squeeze
         });
         return (next, gains.Max());
 
-        void Collect(Node n)
+        void Collect(Node n, FoldCondition? prior = null)
         {
+            prior ??= n.Prior;
             var old = ranges[n.Actor];
             for (int a = 0; a < n.Edges.Length; ++a)
             {
                 var edge = n.Edges[a];
                 n.Scaled.Set(n.Policy.Play[a], old);
                 ranges[n.Actor] = n.Scaled;
-                if (edge.Child != null) Collect(edge.Child);
+                if (edge.Child != null) Collect(edge.Child, prior);
                 else if (edge.Leaf != null && (edge.Leaf.Live & (edge.Leaf.Live - 1)) != 0 &&
                     edge.Leaf.Paid.Max() < rules.Stack)
+                {
                     edge.Leaf.Ranges = ranges.Select(r => r.Weight.ToArray()).ToArray();
+                    edge.Leaf.Prior = prior;
+                }
             }
             ranges[n.Actor] = old;
         }
