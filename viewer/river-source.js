@@ -1,4 +1,4 @@
-import { bb, actionLine, label, previous } from "./strategy.js";
+import { actionLine, label, previous } from "./strategy.js";
 import { combos, byClass, clashes, formatRange } from "./river-cards.js";
 import { defaultTree } from "./river-solver.js";
 
@@ -78,8 +78,4 @@ export async function transfer(library, stack, id, move) {
     source: { stack, id, move, seats: end.seats, line: end.line, pot: end.pot, behind: end.stack,
       probability: end.probability, three: !!tree.caller },
   };
-}
-
-export function sourceLabel(s) {
-  return bb(s.stack) + " · " + s.line.join(" / ");
 }

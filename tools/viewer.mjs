@@ -8,7 +8,9 @@ import { createHash } from "node:crypto";
 import { strict as assert } from "node:assert";
 
 const ui = fileURLToPath(new URL("../viewer/", import.meta.url));
-const assets = ["index.html", "mark.svg", "app.js", "strategy.js", "theme.css"];
+const assets = ["index.html", "mark.svg", "app.js", "strategy.js", "theme.css",
+  "river.html", "river.css", "river-ui.js", "river-report.js", "river-worker.js",
+  "river-cards.js", "river-solver.js", "river-source.js"];
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml" };
 const [cmd, folder = "library", arg] = process.argv.slice(2);
 const data = resolve(folder, "data");

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d121c">
+  <meta name="color-scheme" content="dark">
+  <title>リバー解析｜NP Solver</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./theme.css">
+  <link rel="stylesheet" href="./river.css">
+  <script type="module" src="./river-ui.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap topbar">
+    <a class="brand" href="./"><img src="./mark.svg" alt="">NP Solver</a>
+    <h1>リバー解析</h1>
+    <div class="tools">
+      <a id="back" href="./">‹ プリフロップ</a>
+      <button id="files" aria-haspopup="dialog">保存・読込</button>
+    </div>
+  </div>
+</header>
+<div id="loading" class="wrap" role="status">局面を読み込んでいます…</div>
+<main class="wrap" hidden>
+  <div id="source" hidden></div>
+  <section id="setup" aria-label="リバーの条件">
+    <div class="inputs panel">
+      <div class="section-title"><h2>ボード</h2><button id="typeBoard" class="text-button">文字で入力</button></div>
+      <div id="board" class="board" role="group" aria-label="ボードの5枚"></div>
+      <div class="duo">
+        <label>ポット<span class="box"><input id="pot" inputmode="decimal"><b>bb</b></span></label>
+        <label>残りスタック<span class="box"><input id="stack" inputmode="decimal"><b>bb</b></span></label>
+      </div>
+      <div class="duo">
+        <label>ベット<span class="box"><input id="bets" spellcheck="false"><b>%</b></span></label>
+        <label>レイズ<span class="box"><input id="raises" spellcheck="false"><b>倍</b></span></label>
+      </div>
+      <label class="checkline"><input type="checkbox" id="jam">オールインを追加</label>
+      <details>
+        <summary>レーキ・精度 <span id="accuracy"></span></summary>
+        <div class="duo">
+          <label>レーキ<span class="box"><input id="rake" inputmode="decimal"><b>%</b></span></label>
+          <label>上限<span class="box"><input id="cap" inputmode="decimal"><b>bb</b></span></label>
+          <label>目標改善幅<span class="box"><input id="target" inputmode="decimal"><b>%</b></span></label>
+          <label>反復上限<span class="box"><input id="iterations" inputmode="numeric"><b>回</b></span></label>
+        </div>
+        <p class="secondary">ポットはレーキ控除前の額です。両者の最適応答による改善幅の合計が初期ポットに対する目標以下になるか、反復上限に達すると停止します。</p>
+      </details>
+      <p id="carryNote" class="secondary" hidden></p>
+    </div>
+    <section class="editor">
+      <div class="section-title">
+        <h2>レンジ</h2>
+        <div class="editing">
+          <button id="undo" disabled>元に戻す</button>
+          <button id="textRange">文字で編集</button>
+        </div>
+      </div>
+      <div id="ranges" class="segments" role="group" aria-label="編集するレンジ"></div>
+      <div class="edit-tools">
+        <div id="brushes" class="segments small" role="group" aria-label="設定する頻度"></div>
+        <button id="resetRange" class="text-button">初期値</button>
+      </div>
+      <div id="editGrid" class="matrix" role="group" aria-label="レンジの編集"></div>
+      <p class="secondary" id="editHint"></p>
+    </section>
+    <div id="execute">
+      <p id="error" role="alert" hidden></p>
+      <button id="solve" class="primary" disabled>計算する</button>
+      <button id="restoreResult" class="text-button" hidden>直前の結果に戻る</button>
+    </div>
+  </section>
+  <section id="result" hidden aria-label="計算結果">
+    <div class="output-head">
+      <div class="board" id="outBoard"></div>
+      <div id="metrics"></div>
+      <button id="goEdit" class="selector">条件を編集</button>
+    </div>
+    <div id="path" aria-label="リバーの履歴"></div>
+    <div id="decision">
+      <div class="result-grid">
+        <div class="section-title">
+          <h2 id="actor"></h2>
+          <span id="potNow"></span>
+          <div id="modes" class="segments small"><button id="strategy">戦略</button><button id="showEv">EV</button></div>
+        </div>
+        <p id="riverRisk" class="hint" hidden></p>
+        <div class="bar-legend">
+          <span>アクション頻度</span>
+          <div class="segments small" role="group" aria-label="アクション頻度の対象">
+            <button id="allMix">全体</button><button id="handMix">選択</button>
+          </div>
+        </div>
+        <div id="actionBar"></div>
+        <div id="resultGrid" class="matrix" role="group" aria-label="手札別の結果"></div>
+        <p id="gridNote" class="secondary"></p>
+      </div>
+      <div class="reports">
+        <div id="actionTable" class="panel"></div>
+        <div id="suits" class="panel"></div>
+        <details id="quality" class="panel">
+          <summary>収支と計算精度</summary>
+          <div id="qualityInfo"></div>
+        </details>
+      </div>
+    </div>
+  </section>
+</main>
+<dialog aria-labelledby="dialogTitle">
+  <div class="dialog-head">
+    <h2 id="dialogTitle"></h2>
+    <button id="close" aria-label="閉じる">×</button>
+  </div>
+  <div id="dialogBody"></div>
+  <p id="dialogError" role="alert" hidden></p>
+</dialog>
+</body>
+</html>

@@ -5,7 +5,7 @@ export const defaultTree = Object.freeze({
   target: .05, iterations: 2000,
 });
 
-function validate(s) {
+export function validate(s) {
   const check = (ok, msg) => { if (!ok) throw Error(msg); };
   for (const [key, label] of [["pot", "ポット"], ["stack", "残りスタック"]])
     check(Number.isFinite(s[key]) && s[key] >= .01 && s[key] <= 100000, label + "は0.01～100,000bbです");

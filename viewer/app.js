@@ -1,7 +1,7 @@
 import {
   Library, readJson, seats, steps, moves, pct, ev, bb, label, color, sortActions, active, comboCount,
   expected, responders, gradient, stage, previous, title, describe, jamName, actionLine, rare, actionOrder,
-  groupKey, cutoff, reaches,
+  groupKey, cutoff, reaches, threshold,
 } from "./strategy.js";
 
 const $ = q => document.querySelector(q);
@@ -232,7 +232,8 @@ function controls() {
   const opening = tree.opener;
   $("#stack span").textContent = bb(tree.stack);
   const available = lib.data.entries.filter(e => e.caller && e.stack === tree.stack);
-  $("#families").hidden = !lib.data.entries.some(e => e.caller);
+  $("#families").hidden = false;
+  $("#multi").hidden = !lib.data.entries.some(e => e.caller);
   selected($("#basic"), !tree.caller).onclick = () => {
     if (tree.caller) go(tree.stack, opening);
   };
@@ -269,6 +270,40 @@ function controls() {
   $("#message").hidden = !rare(node);
   $("#message").textContent = "到達率" + cutoff(node) + "のため、頻度とEVは参考値です";
 }
+
+$("#river").onclick = async () => {
+  const list = el("div", "option-list river-list");
+  const manual = button("レンジと金額を自分で入力", () => location.href = "./river.html#manual", "text-button");
+  const note = el("p", "secondary", "2人でフロップへ進む経路を選びます。レンジと金額はリバーの画面で変更できます。" +
+    (tree.caller ? "3人でフロップに進む場合は対象外です。" : ""));
+  showModal("リバーに引き継ぐ局面", note, manual, list);
+  try {
+    const { endings } = await import("./river-source.js");
+    if (!list.isConnected) return;
+    const score = end => end.id === node.id ? 2 :
+      end.path.some(e => e.node.id === node.id) ? 1 : 0;
+    const candidates = endings(tree).sort((a, b) =>
+      score(b) - score(a) || b.probability - a.probability);
+    let others = false;
+    for (const end of candidates) {
+      if (!score(end) && !others) {
+        list.append(el("h3", "secondary", "同じオープン位置の別の経路"));
+        others = true;
+      }
+      const b = button(null, () => {
+        location.href = "./river.html#" + [tree.stack, end.id, end.move, lib.data.hands[hand]].join("/");
+      });
+      const who = end.seats.join(" 対 ") + " · ポット " + bb(end.pot);
+      b.append(el("strong", "", who));
+      const line = el("span", "secondary trail");
+      for (const text of end.line) line.append(el("span", "", text));
+      b.append(line);
+      if (end.probability < threshold(node)) b.append(el("small", "caution", "低到達率"));
+      list.append(b);
+    }
+    if (!candidates.length) note.textContent = "この条件には2人でフロップへ進む経路がありません。";
+  } catch { note.textContent = "引き継ぎ先を読み込めませんでした。もう一度お試しください。"; }
+};
 
 $("#stack").onclick = async () => {
   const grid = el("div", "depth-picker");
