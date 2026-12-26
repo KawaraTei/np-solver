@@ -1,0 +1,118 @@
+export const seats = ["UTG", "HJ", "CO", "BTN", "SB", "BB"];
+export const steps = [
+  { label: "オープン", short: "Open", suffix: null },
+  { label: "vs オープン", short: "vs Open", suffix: "" },
+  { label: "vs 3ベット", short: "vs 3bet", suffix: "-r" },
+  { label: "vs 4ベット", short: "vs 4bet", suffix: "-r-r" },
+  { label: "vs オールイン", short: "vs All-in", suffix: "-j" },
+];
+export const moves = {
+  Open: { name: "オープン", color: "raise" },
+  ThreeBet: { name: "3ベット", color: "raise" },
+  FourBet: { name: "4ベット", color: "raise" },
+  Jam: { name: "オールイン", color: "jam" },
+  Call: { name: "コール", color: "call" },
+  Fold: { name: "フォールド", color: "fold" },
+};
+export const pct = n => n < .0005 ? "0.0%" : (100 * n).toFixed(1) + "%";
+export const rare = n => n.probability < .0001;
+export const ev = n => Math.abs(n) < .0005 ? "0.000" : (n > 0 ? "+" : "−") + Math.abs(n).toFixed(3);
+export const bb = n => +n.toFixed(2) + "bb";
+export const color = a => "var(--" + moves[a.move].color + ")";
+export const active = (spot, h) => spot.own[h] >= .005;
+export const sortActions = n => n.actions.slice().reverse();
+export const label = a => moves[a.move].name + (["Fold", "Call"].includes(a.move) ? "" : " " + bb(a.to));
+export const comboCount = hand => hand.endsWith("o") ? 12 : hand.endsWith("s") ? 4 : 6;
+export const expected = (n, i) => n.actions.reduce((sum, a) => sum + a.mix[i] * a.ev[i], 0);
+export const responders = opener => seats.slice(seats.indexOf(opener) + 1);
+export function gradient(actions, probability, direction = "right") {
+  let start = 0;
+  const stops = [];
+  for (const a of actions) {
+    const end = start + probability(a) * 100;
+    if (end > start) stops.push(color(a) + " " + start + "% " + end + "%");
+    start = end;
+  }
+  if (!stops.length) return "var(--empty)";
+  if (stops.length === 1) return stops[0].split(" ")[0];
+  return "linear-gradient(to " + direction + ", " + stops.join(",") + ")";
+}
+export function stage(id) {
+  const parts = id.split("-");
+  if (parts.at(-1) === "j") return 4;
+  return parts.length - 1;
+}
+export function previous(tree, id) {
+  const edges = [];
+  let current = id;
+  while (current !== tree.opener) {
+    const parent = tree.nodes.find(n => n.actions.some(a => a.next === current));
+    if (!parent || edges.length >= 12) throw new Error("Invalid path");
+    const action = parent.actions.find(a => a.next === current);
+    edges.unshift({ node: parent, action });
+    current = parent.id;
+  }
+  return edges;
+}
+export function title(n) {
+  if (n.level === 1) return n.actor + " のオープン";
+  return n.actor + " の判断";
+}
+export function describe(tree, n) {
+  const history = previous(tree, n.id).filter(e => e.action.move !== "Fold")
+    .map(e => e.node.actor + " " + bb(e.action.to));
+  return history.length ? history.join(" / ") + " / " + title(n) : title(n);
+}
+export function jamName(n) {
+  return n.level + "ベット・オールイン";
+}
+export function actionLine(tree, n, comparison = false) {
+  return previous(tree, n.id).filter(e => e.action.move !== "Fold").map(e => {
+    const a = e.action;
+    const move = a.move === "Jam" && comparison ? jamName(n) : a.move === "Jam" ? label(a) : bb(a.to);
+    return e.node.actor + " " + move;
+  });
+}
+
+export class Library {
+  constructor(index) {
+    this.data = index;
+    this.entries = new Map(index.entries.map(e => [e.stack + "/" + e.opener, e]));
+    this.depths = [...new Set(index.entries.map(e => e.stack))].sort((a, b) => a - b);
+    this.cache = new Map();
+    this.overviews = new Map();
+  }
+  has(stack, opener) {
+    return this.entries.has(stack + "/" + opener);
+  }
+  overview(seat) {
+    if (!this.overviews.has(seat)) {
+      const request = readJson("./data/" + seat + "-summary.json")
+        .then(rows => new Map(rows.map(t => [t.stack, t])))
+        .catch(err => { this.overviews.delete(seat); throw err; });
+      this.overviews.set(seat, request);
+    }
+    return this.overviews.get(seat);
+  }
+  async get(stack, opener) {
+    const entry = this.entries.get(stack + "/" + opener);
+    if (!entry) throw new Error("Missing scenario");
+    if (!this.cache.has(entry.file)) {
+      const promise = readJson("./data/" + entry.file).then(tree => {
+        if (tree.stack !== stack || tree.opener !== opener || tree.nodes.length !== entry.decisions)
+          throw new Error("Mismatched scenario");
+        return tree;
+      }).catch(err => {
+        this.cache.delete(entry.file);
+        throw err;
+      });
+      this.cache.set(entry.file, promise);
+    }
+    return this.cache.get(entry.file);
+  }
+}
+export async function readJson(path) {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error(response.statusText);
+  return response.json();
+}
