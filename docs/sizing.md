@@ -261,6 +261,18 @@ $dirs = $runs | ForEach-Object { Join-Path $dir $_ }
 node tools/size-parts.mjs library "$dir/size-parts.json" @dirs
 ```
 
+さらに後続席を含む場合も細かくするには、全額を解く前にこの6組だけを各標本で確認できる。上記の `$dirs` に追加する。後続席ありの計算では手札・公開分類に加えて、反復と3人ポットの標本数も増やす。
+
+```powershell
+foreach ($sample in "fine","fine-alt") {
+    $name = "$dir/CO-field-$sample"
+    dotnet $solver sizes "$dir/$sample.json" library .local/cache "$dir/CO-control-field.json" $name
+    if ($LASTEXITCODE -ne 0) { throw $name }
+    $dirs += $name
+}
+node tools/size-parts.mjs library "$dir/size-parts.json" @dirs
+```
+
 自分の手番が来るまでの各席のフォールドとオープン、手札の重複、コンボ数を考慮する。全ハンドの利得を到達確率で重み付けした合計が保存した判断前のEVと一致するかを調べる。行動ごとの寄与は、コールの収支、通常の3ベットで全員が降りた収入、通常の3ベットに対して誰かが参加したときの収支、直接オールインの収支に分ける。フォールドは0bb。例えば全員が降りたときの寄与は、3ベットする確率 × 後続全員が降りる確率 × オープナーが降りる確率 × 3ベット前のポットである。後ろのフォールド率とオープナーのフォールド率はそれぞれの枝に到達した場合の値を使う。
 
 手札ごとの寄与は同じ合計を別の軸で分けたもので、行動別の寄与とは足せない。たとえば、QQ以上とAKの寄与は、その手でコールやオールインも選べる状態での収支に、その手が配られた割合を掛けたもの。金額を変えたときの戦略の変化を含む。ある手や行動だけを変えた効果とは区別する。

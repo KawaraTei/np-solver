@@ -5,7 +5,7 @@ import { basename, join } from "node:path";
 import { comboCount, groupKey, seats } from "../viewer/strategy.js";
 import { directReach } from "./fold-response.mjs";
 import { handGroups } from "./hand-groups.mjs";
-import { contrastBets, alternateSeed, sizingConfig } from "./size-config.mjs";
+import { contrastBets, alternateSeed, sizingConfig, checkFieldSizes } from "./size-config.mjs";
 
 const [library,out,...folders] = process.argv.slice(2);
 if (!folders.length) throw Error("node tools/size-parts.mjs library <output.json|-> <CO scan folders...>");
@@ -78,12 +78,12 @@ for (const dir of folders) {
     assert(c.opener === source.opener && c.open === cfg.sizing.opens[seats.indexOf(c.opener)]);
     assert(cfg.rake === c.rake && cfg.cap === c.cap && seeds.includes(c.chance.seed));
     assert(c.algorithm === (c.field ? "field-sizes-1" : "direct-sizes-2"));
-    const kind = c.field ? "field" : c.chance.publicFlops ? "fine" : "direct";
-    const preset = kind === "fine" ? fine : screen;
+    const preset = c.chance.publicFlops ? fine : screen;
+    const kind = c.field ? (preset===fine ? "field-fine" : "field") : preset===fine ? "fine" : "direct";
     const {postflop,turns,publicFlops} = preset.focus;
     assert.deepEqual(c.chance,{...preset.chance,seed:c.chance.seed,turns,...(publicFlops ? {publicFlops} : {})});
     if (c.field) {
-      assert.equal(c.squeeze,null);
+      checkFieldSizes(cfg,c);
       assert.equal(c.samples,preset.threeWay.samples);
       assert.deepEqual(c.accuracy,{...preset.threeWay.accuracy,headsUp:postflop});
     } else assert.deepEqual(c.accuracy,{...preset.accuracy,postflop});
@@ -98,7 +98,9 @@ for (const dir of folders) {
 const cases = [];
 const mbb = x => (x*1000).toFixed(3);
 console.log("CO 7.5 -> 11.5, 4-bet 2x. EV change (mbb): total | flat / win pre / continue / jam | QQ+ AK / others");
-for (const kind of ["direct","field","fine"]) {
+const kinds = ["direct","field","fine"];
+if ([...points.keys()].some(k=>k.startsWith("field-fine/"))) kinds.push("field-fine");
+for (const kind of kinds) {
   for (const seed of seeds) {
     for (const seat of plan.searches[0].defenders) {
       const pair = contrastBets.map(t=>points.get([kind,seed,seat,t].join("/")));

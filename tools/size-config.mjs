@@ -6,6 +6,17 @@ export const alternateSeed = 2701;
 // Hold CO's reply at twice the raise when comparing position or precision.
 export const contrastBets = [7.5,11.5];
 
+// A fixed opening study records only the raise lines used by this tree.
+export function checkFieldSizes(catalog,context) {
+  const {sbIsolation,direct,...sizing} = catalog.sizing;
+  const {opener,stack} = context;
+  const lines = direct?.lines.filter(l=>l.opener===opener) ?? [];
+  if (direct?.stack===stack && lines.length) sizing.direct = {stack,lines};
+  assert.deepEqual(context.sizing,sizing);
+  const config = catalog.threeWay;
+  assert.equal(context.squeeze,config.squeezePlusCallStack===stack ? null : config.squeeze);
+}
+
 // Published cash 100bb sizes, not training targets. The first seat in
 // the six-handed game is labeled LJ in the sizing illustration.
 // https://blog.gtowizard.com/ip-4-betting-in-deep-stacked-cash-games/

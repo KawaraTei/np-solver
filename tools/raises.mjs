@@ -4,6 +4,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { directId, groupKey, Library, responders } from "../viewer/strategy.js";
 import { checkGrid, compareSamples } from "./raise-grid.mjs";
+import { checkFieldSizes } from "./size-config.mjs";
 
 const [library,out,...inputs] = process.argv.slice(2);
 if (!inputs.length) throw Error("node tools/raises.mjs <library> <output.json> <sizes-report.json> [...] [--fine=<sizes-report.json>]");
@@ -42,14 +43,7 @@ for (const path of inputs) {
   assert.equal(c.algorithm,c.field ? "field-sizes-1" : "direct-sizes-2");
   assert.equal(rake,lib.data.rake);
   assert.equal(cap,lib.data.cap);
-  if (c.field) {
-    const {sbIsolation, direct, ...sizing} = lib.data.sizing;
-    const lines = direct?.lines.filter(l => l.opener === opener) ?? [];
-    if (direct?.stack === c.stack && lines.length) sizing.direct = {stack:c.stack,lines};
-    assert.deepEqual(c.sizing,sizing);
-    const config = lib.data.threeWay;
-    assert.equal(c.squeeze, config.squeezePlusCallStack === c.stack ? null : config.squeeze);
-  }
+  if (c.field) checkFieldSizes(lib.data,c);
   if (!reports.has(opener)) reports.set(opener,await loadSource(c));
   const report = reports.get(opener);
   assert.deepEqual([open,source,digest],[report.open,report.source,report.digest]);
