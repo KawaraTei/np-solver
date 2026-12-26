@@ -1,0 +1,38 @@
+import assert from "node:assert/strict";
+
+const best = (rows, value) => rows.reduce((a,b) => value(b) > value(a) ? b : a);
+export function rankPairs(fixed) {
+  const byThree = Map.groupBy(fixed, v => v.three);
+  // Choose a single 4-bet for the opener at each 3-bet amount. Then
+  // compare ex-ante defender values at the same decision, including folds.
+  const picks = [...byThree.values()].map(list => best(list, v => v.openerEv));
+  const selected = best(picks, v => v.defenderEv);
+  const floor = [...byThree.values()].map(list => best(list, v => -v.defenderEv));
+  const robust = best(floor, v => v.defenderEv);
+  return { picks: picks.map(v => fixed.indexOf(v)), selected: fixed.indexOf(selected), robust: fixed.indexOf(robust) };
+}
+
+export function checkGrid(fixed, open, standard) {
+  const seen = new Set();
+  let baseline = -1;
+  for (const [i,p] of fixed.entries()) {
+    const {three, four, initial, passed, reply, afterFour} = p;
+    assert(three >= 2*open-1 && four + 1e-9 >= 2*three-open && four < 100);
+    assert(!seen.has(three+"/"+four));
+    seen.add(three+"/"+four);
+    if (three === standard.three && four === standard.four) baseline = i;
+    assert([p.defenderEv, p.openerEv, p.gain, p.delta, passed].every(Number.isFinite));
+    assert(p.gain >= -1e-7 && p.delta >= 0 && p.delta <= 1 && passed >= 0 && passed <= 1.000001);
+    for (const v of [p.defenderSpread,p.openerSpread]) assert(v == null || Number.isFinite(v) && v >= 0);
+    for (const vs of [initial,reply,afterFour]) {
+      assert(vs.length === 4 && vs.every(x => x >= 0 && x <= 1.000001));
+      assert(Math.abs(vs.reduce((s,x) => s+x,0) - 1) < 1e-5);
+    }
+  }
+  assert(baseline !== -1, "Missing the original size pair");
+  const rank = rankPairs(fixed);
+  assert(rank.picks.length >= 2);
+  for (const i of rank.picks)
+    assert(fixed.filter(r => r.three === fixed[i].three).length >= 2, "One 4-bet size gives no comparison");
+  return {fixed, baseline, ...rank};
+}

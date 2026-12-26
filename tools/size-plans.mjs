@@ -36,7 +36,7 @@ for (const op of seats.slice(0,-1)) {
   });
   if (op === "CO") searches.push(...coExamples);
   for (const [d,t,f] of examples[op] ?? [])
-    searches.push({defenders:[d],threeBets:[t],fourBets:[f]});
+    searches.push({defenders:[d],threeBets:[t],fourBets:[f],fourFactors:grid.fourFactors,addMinimum:true});
   const plan = {stack,opening,searches};
   await save(op+"-direct",plan);
   if (field || joint) await save(op+"-field",{...plan,field:true});

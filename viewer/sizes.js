@@ -14,6 +14,7 @@ export function sizePanel(opener, actor, name, hand, { el, button, selected }) {
   const box = el("div", "size-panel");
   let defender = actor === opener ? "BB" : actor;
   let individual = false;
+  let model = 0, amount = null;
   const note = text => el("p", "secondary", text);
   function tabs(title, rows, active, change) {
     const group = el("div", "segments");
@@ -41,6 +42,10 @@ export function sizePanel(opener, actor, name, hand, { el, button, selected }) {
       }
     }
     return grid;
+  }
+  function switcher(data, active) {
+    return data.opens && data.raises ? [tabs("比較する額", [["opens","オープン"], ["raises","3ベット・4ベット"]],
+      active, id => id === "opens" ? showOpens(data) : showRaises(data))] : [];
   }
   function showOpens(data) {
     const { opens } = data;
@@ -85,14 +90,83 @@ export function sizePanel(opener, actor, name, hand, { el, button, selected }) {
       + (hasLimp ? "リンプ後のアイソレイズは固定です。" : "")
       + "各額で基本表を初手から別々に解きました。"),
       note("各席でフォールドを0bbとします。到達時は、その局面に来たハンドで重み付けします。"));
-    box.replaceChildren(head, open, note("両表のEVは行動前の期待値です。フォールドを含む全行動を集計し、EV差は標準額（*）と比較します。"),
+    box.replaceChildren(...switcher(data,"opens"), head, open, note("両表のEVは行動前の期待値です。フォールドを含む全行動を集計し、EV差は標準額（*）と比較します。"),
       note("基本表で3ベット・4ベットの倍率を維持。"),
       action, ...(select ? [select] : []), response, note("3B / 4B は合計額（bb）。3B率はオールインを含みます。"),
       note(rule), ...(individual ? [note(name + "を持つ場合を各席で別々に集計しています。")] : []), info);
   }
+  function showRaises(data) {
+    const { open, models } = data.raises;
+    const { kind, groups, chance, accuracy } = models[model];
+    const field = kind === "field";
+    const { fixed, selected:top, picks, robust, baseline } = groups[defender];
+    const best = fixed[top], base = fixed[baseline];
+    const lines = picks.map(i => fixed[i]);
+    const active = lines.find(p => p.three === amount) ?? best;
+    const fours = fixed.filter(p => p.three === active.three);
+    const pair = p => defender + " " + bb(p.three) + " → " + opener + " " + bb(p.four);
+    const diff = (a,b) => a === b ? "—" : b-a < .00005 ? ">−0.0001" : "−"+(b-a).toFixed(4);
+    const reset = () => { amount = null; showRaises(data); };
+    const seats = responders(opener);
+    const controls = switcher(data,"raises");
+    if (seats.length > 1) controls.push(tabs("3ベットする席",seats.map(s => [s,s]),defender,
+      s => { defender = s; reset(); }));
+    if (models.length > 1) controls.push(tabs("参加する席",models.map(({kind},i) =>
+      [i, kind === "field" ? "他の席を含む" : "2人のみ"]),model,i => { model = i; reset(); }));
+    const headline = el("div","raise-choice");
+    headline.append(el("p","",opener + " " + bb(open) + " に対する候補 · " +
+        (field ? "他の席を含む" : "2人のみ")),el("strong","",pair(best)));
+    function compare(list, pick, key, spread) {
+      const runner = list.filter(p => p !== pick).sort((a,b) => b[key]-a[key])[0];
+      const gap = pick[key] - runner[key];
+      const widths = [pick[spread],runner[spread]];
+      if (widths.includes(null)) return "次点との差 " + gap.toFixed(4) + "bb";
+      const width = Math.max(...widths);
+      return (gap <= width ? "僅差 · " : "") + "次点との差 " + gap.toFixed(4) + "bb / 直近の変動 " + width.toFixed(4) + "bb";
+    }
+    function choose(line) {
+      const b = selected(button(String(line.three), () => {
+        amount = line.three;
+        showRaises(data);
+        box.querySelector(".pick-three[aria-pressed=true]")?.focus({preventScroll:true});
+        box.querySelector(".four-replies")?.scrollIntoView({block:"nearest"});
+      }, "pick-three"), line === active);
+      b.setAttribute("aria-label",bb(line.three)+"への4ベットを比較");
+      return b;
+    }
+    const grid = table(defender+"の3ベット額",["3B","4B","3B率",defender+" EV","EV差"],
+      lines.map(p => ({base:p === best,values:[choose(p),p.four,pct(p.initial[2]),
+        ev(p.defenderEv),diff(p.defenderEv,best.defenderEv)]})));
+    grid.className = "three-options";
+    const detail = el("section","four-replies");
+    detail.append(el("h3","",defender+" "+bb(active.three)+" に対する"+opener+"の応答"),
+      table(opener+"の4ベット額",["4B","Fold","Call","4B率","All-in","EV差"],
+        fours.map(p => ({base:p === active,values:[p.four,pct(p.reply[0]),pct(p.reply[1]),
+          pct(p.reply[2]),pct(p.reply[3]),diff(p.openerEv,active.openerEv)]}))),
+      note(compare(fours,active,"openerEv","openerSpread")),
+      note("EV差は"+opener+"のオープン直後の最高EVが基準です。応答率は3ベットが"+opener+"に戻ったときの値です。"));
+    const info = el("details");
+    info.append(el("summary","","計算条件と差の読み方"),
+      note(opener+"のオープンレンジは固定。3ベットごとに"+opener+"のEVが最大になる4ベットを選び、次に"+defender+"のEVで比べます。各額は別々に計算しました。"),
+      note(field ? "他の席も順番に応答し、コール、スクイーズ、コールド4ベットが可能です。オープナーを含め3人参加すると新規参加を締め切ります。"
+        : opener+"と"+defender+"の2人に限定。他の席のフォールドから得られる情報は使いません。"),
+      note("直近の変動は上位2額のうち最後の3回でEVの最大値と最小値の差が大きい方。次点との差がその範囲内なら僅差と表示します。誤差の上限ではありません。"),
+      note("4ベットごとの"+defender+"の最低EVを比べると、3ベットは"+bb(fixed[robust].three)+"が最高です。"),
+      note("フロップ"+chance.flops+"群・ターン各"+chance.turns+"群。2人ポット"+(accuracy.headsUp ?? accuracy.postflop)
+        +"反復、価格の更新"+accuracy.rounds+"回。候補外のサイズや分類の違いで順位は変わります。"));
+    box.replaceChildren(...controls,headline,note(compare(lines,best,"defenderEv","defenderSpread")),
+      note("金額の組ごとに別々に計算。各3Bに対して"+opener+"のEVが最高の4Bを選び、"+defender+"の行動前EVを比べます。単位はbbです。"),
+      grid,note("EV差は表内の最高値が基準です。3B額を押すと4Bの比較に移ります。3B・4B率はオールインを除きます。"),
+      note("参考 · 両者を標準額（"+pair(base)+"）に固定した場合の"+defender+" EVは "+ev(base.defenderEv)+"bbです。"
+        + (lines.includes(base) ? "" : "4Bの条件が表と異なります。")),
+      detail,info);
+  }
   function fetchData() {
     box.replaceChildren(note("比較を読み込んでいます…"));
-    load(opener).then(showOpens).catch(() => {
+    load(opener).then(data => {
+      if (data.raises && (actor !== opener || !data.opens)) showRaises(data);
+      else showOpens(data);
+    }).catch(() => {
       box.replaceChildren(note("サイズ比較を読み込めませんでした。"), button("再試行", fetchData, "text-button"));
     });
   }

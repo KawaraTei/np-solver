@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { seats } from "../viewer/strategy.js";
+import { rankPairs } from "./raise-grid.mjs";
 
 const args = process.argv.slice(2);
 const out = args.find(a => a.startsWith("--out="))?.slice(6);
@@ -13,7 +14,6 @@ const groups = new Map(), menus = [];
 const f = (p,n=5) => p.toFixed(n);
 const rate = p => f(p * 100,1).padStart(5);
 const fmt = v => f(v,5).padStart(8);
-const best = (rows, value) => rows.reduce((a,b) => value(b) > value(a) ? b : a);
 const spread = vs => Math.max(...vs) - Math.min(...vs);
 const close = (a,b,eps=1e-6) => assert(Math.abs(a-b) < eps, a + " vs " + b);
 let context;
@@ -80,15 +80,10 @@ const results = [];
 for (const [id, group] of [...groups].sort()) {
   const { fixed } = group;
   fixed.sort((a,b) => a.three-b.three || a.four-b.four);
-  const byThree = Map.groupBy(fixed, v => v.three);
-  // Opener chooses one four-bet size in each restricted game. Compare ex-ante
-  // values at the SAME initial action, not conditional on choosing a 3-bet.
-  const picks = [...byThree.values()].map(list => best(list, v => v.openerEv));
-  const selected = best(picks, v => v.defenderEv);
-  const floor = [...byThree.values()].map(list => best(list, v => -v.defenderEv));
-  const robust = best(floor, v => v.defenderEv);
-  results.push({ ...group, picks: picks.map(v => fixed.indexOf(v)), selected: fixed.indexOf(selected),
-    robust: fixed.indexOf(robust) });
+  const rank = rankPairs(fixed);
+  const picks = rank.picks.map(i => fixed[i]);
+  const selected = fixed[rank.selected], robust = fixed[rank.robust];
+  results.push({ ...group, ...rank });
   console.log(id, "vs best opener", selected.three, "/", selected.four, "lower envelope", robust.three, "/", robust.four);
   console.log("    3b    4b  defEV   openEV  3b%  fold% call%   4b%  jam%  gain    last3 spread (D/O)");
   for (const v of args.includes("--all") ? fixed : picks) {

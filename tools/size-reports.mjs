@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { seats, groupKey, responders } from "../viewer/strategy.js";
+import { checkGrid } from "./raise-grid.mjs";
 
 // Keep the phone's initial catalogue small. Each optional report is keyed
 // to the model it actually used and loaded only when its opener is requested.
@@ -47,6 +48,26 @@ export async function sizeReports(catalog, library, strict) {
       }
       get(opener).opens = rows.map(({amount, baseline, gain, rangeDelta, details}) =>
         ({amount, baseline, gain, rangeDelta, details}));
+    }
+    return exact;
+  });
+  await read("raises", ({stack,reports}) => {
+    assert.equal(stack,100);
+    let exact = true;
+    for (const {opener,source,digest,open,standard,models} of reports) {
+      if (!matched(source,digest)) { exact = false; continue; }
+      assert(catalog.entries.some(e => e.stack === stack && groupKey(e) === source && e.opener === opener));
+      assert.equal(open,catalog.sizing.opens[seats.indexOf(opener)]);
+      assert(!get(opener).raises && models.length > 0 && models.length <= 2);
+      assert.equal(new Set(models.map(m => m.kind)).size,models.length);
+      const checked = models.map(({kind,chance,accuracy,groups}) => {
+        assert(["field","direct"].includes(kind));
+        const checkedGroups = {};
+        for (const seat of responders(opener))
+          checkedGroups[seat] = checkGrid(groups[seat],open,standard[seat]);
+        return {kind,chance,accuracy,groups:checkedGroups};
+      });
+      get(opener).raises = {open,models:checked};
     }
     return exact;
   });
