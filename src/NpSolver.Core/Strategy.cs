@@ -10,6 +10,7 @@ internal sealed class Strategy
 {
     public readonly double[][] Play;
     public readonly double[][] Value;
+    public double[][] BestContinuation { get; private set; } = [];
     private readonly double[][] regret;
     private readonly double[][] sum;
     private readonly double[] total;
@@ -64,6 +65,21 @@ internal sealed class Strategy
     public void SetPlay(double[][] values)
     {
         for (int a = 0; a < Count; a++) values[a].CopyTo(Play[a], 0);
+    }
+
+    // The best-response traversal has already backed up every action once.
+    // Snapshot it before the average-policy traversal reuses Value. Both use
+    // the same opponents' reach and the same sunk chips at this decision.
+    public void CaptureBest() => BestContinuation = Array.ConvertAll(Value, v => (double[])v.Clone());
+
+    public void Normalize(int hand, double mass, double paid, double blind, bool canFold)
+    {
+        for (int a = 0; a < Count; ++a)
+        {
+            bool zero = (canFold && a == 0) || mass <= 0;
+            Value[a][hand] = zero ? 0 : Value[a][hand] / mass + paid - blind;
+            BestContinuation[a][hand] = zero ? 0 : BestContinuation[a][hand] / mass + paid - blind;
+        }
     }
 
     // DCFR (Brown & Sandholm): positive regret exponent 1.5, negative

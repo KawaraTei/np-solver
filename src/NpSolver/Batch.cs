@@ -106,6 +106,78 @@ internal static class Batch
         finally { File.Delete(tmp); }
     }
 
+    private static Runouts LoadRunouts(Settings cfg, string cacheDir, Equity eq, Action<string> log, CancellationToken cancel)
+    {
+        var c = cfg.Chance;
+        string path = Path.Combine(cacheDir, Runouts.CacheName(c.Flops, c.Samples, c.Seed));
+        if (!File.Exists(path))
+        {
+            var created = Runouts.Build(eq, c.Flops, c.Samples, c.Seed, cfg.Workers, log, cancel);
+            created.Save(path);
+            return created;
+        }
+        log($"Loading {Path.GetFileName(path)}");
+        var table = Runouts.Load(path, eq);
+        if (table.Flops != c.Flops || table.Samples != c.Samples || table.Seed != c.Seed)
+            throw new InvalidDataException("Cache does not match config: " + path);
+        return table;
+    }
+
+    private static Projection LoadProjection(Settings cfg, string cacheDir, Equity eq, Action<string> log, CancellationToken cancel)
+    {
+        int samples = cfg.ThreeWay!.Samples, seed = cfg.Chance.Seed;
+        string path = Path.Combine(cacheDir, ThreeWayChance.CacheName(samples, seed));
+        ThreeWayChance chance;
+        if (File.Exists(path))
+        {
+            log($"Loading {Path.GetFileName(path)}");
+            chance = ThreeWayChance.Load(path, eq);
+            if (chance.Samples != samples || chance.Seed != seed)
+                throw new InvalidDataException("Three-hand cache does not match configuration.");
+        }
+        else
+        {
+            chance = ThreeWayChance.Build(eq, samples, seed, cfg.Workers, log, cancel);
+            chance.Save(path);
+        }
+        return new Projection(eq, chance);
+    }
+
+    public static void Audit(Settings cfg, string cacheDir, int stack, string id, string[] hands,
+        Action<string> log, CancellationToken cancel)
+    {
+        var opener = cfg.Seats.SingleOrDefault(s => id.Split('-', '.')[0] == s.ToString(), Seat.BB);
+        var line = cfg.ThreeWay?.Lines.FirstOrDefault(l => id.Split('-')[0] == $"{l.Opener}.{l.Caller}.BB");
+        if (!cfg.Stacks.Contains(stack) || opener == Seat.BB || (id.Contains('.') && line == null) ||
+            hands.Length == 0 || hands.Any(h => !Cards.Names.Contains(h)))
+            throw new ArgumentException("Check stack, decision ID and hand names.");
+        Directory.CreateDirectory(cacheDir);
+        var eq = new Equity();
+        var data = LoadRunouts(cfg, cacheDir, eq, log, cancel);
+        var rules = new Rules(stack, cfg.Rake, cfg.Cap);
+        var result = Engine.Solve(eq, rules, cfg.Sizing, opener, data, cfg.For(opener), cfg.Workers, cancel: cancel);
+        if (line != null)
+        {
+            var tri = cfg.ThreeWay!;
+            var range = Solution.Pack("", stack, result, []).Nodes[0].Actions.Single(a => a.Move == Move.Open).Mix;
+            var tree = new Squeeze(LoadProjection(cfg, cacheDir, eq, log, cancel), rules, cfg.Sizing,
+                opener, line.Caller, range, tri.Squeeze);
+            var boards = new ThreeBoards(cfg.Chance.Flops, cfg.Workers, log, cancel);
+            result = SqueezeEngine.Solve(tree, data, boards, tri.Accuracy, cfg.Workers, cancel: cancel);
+        }
+        var n = result.Spots.SingleOrDefault(n => n.Id == id) ?? throw new ArgumentException("Unknown decision " + id);
+        log($"{stack}bb {id} {n.Actor} seed={cfg.Chance.Seed}  mix, average EV, best continuation EV, difference (bb)");
+        foreach (var hand in hands)
+        {
+            int h = Array.IndexOf(Cards.Names, hand);
+            for (int a = 0; a < n.Choices.Length; ++a)
+            {
+                double ev = n.Ev[a][h], best = n.BestContinuation[a][h];
+                Console.WriteLine($"{hand,-3} {n.Choices[a].Move,-9} {n.Mix[a][h],11:P6} {ev,10:F6} {best,10:F6} {best - ev,10:F6}");
+            }
+        }
+    }
+
     public static void Solve(Settings cfg, string output, string cacheDir, Action<string> log, CancellationToken cancel)
     {
         cfg.Check();
@@ -163,43 +235,14 @@ internal static class Batch
         log($"{entries.Count}/{jobs.Count} verified from disk, {pending.Count} to solve");
         if (pending.Count == 0) { SaveIndex(); return; }
         var eq = new Equity();
-        var c = cfg.Chance;
-        string pathCache = Path.Combine(cacheDir, Runouts.CacheName(c.Flops, c.Samples, c.Seed));
-        Runouts runouts;
-        if (File.Exists(pathCache))
-        {
-            log($"Loading {Path.GetFileName(pathCache)}");
-            runouts = Runouts.Load(pathCache, eq);
-            if (runouts.Flops != c.Flops || runouts.Samples != c.Samples || runouts.Seed != c.Seed)
-                throw new InvalidDataException("Cache does not match config: " + pathCache);
-        }
-        else
-        {
-            runouts = Runouts.Build(eq, c.Flops, c.Samples, c.Seed, cfg.Workers, log, cancel);
-            runouts.Save(pathCache);
-        }
+        var runouts = LoadRunouts(cfg, cacheDir, eq, log, cancel);
         Projection? projection = null;
         ThreeBoards? boards = null;
         Run(pending.Where(j => j.Caller == null).ToArray());
         var additional = pending.Where(j => j.Caller != null).ToArray();
         if (additional.Length == 0) return;
-        var tri = cfg.ThreeWay!;
-        string triFile = Path.Combine(cacheDir, ThreeWayChance.CacheName(tri.Samples, c.Seed));
-        ThreeWayChance chance;
-        if (File.Exists(triFile))
-        {
-            log($"Loading {Path.GetFileName(triFile)}");
-            chance = ThreeWayChance.Load(triFile, eq);
-            if (chance.Samples != tri.Samples || chance.Seed != c.Seed)
-                throw new InvalidDataException("Three-hand cache does not match configuration.");
-        }
-        else
-        {
-            chance = ThreeWayChance.Build(eq, tri.Samples, c.Seed, cfg.Workers, log, cancel);
-            chance.Save(triFile);
-        }
-        projection = new Projection(eq, chance);
-        boards = new ThreeBoards(c.Flops, cfg.Workers, log, cancel);
+        projection = LoadProjection(cfg, cacheDir, eq, log, cancel);
+        boards = new ThreeBoards(cfg.Chance.Flops, cfg.Workers, log, cancel);
         Run(additional);
 
         void Run(Job[] group)

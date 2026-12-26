@@ -187,8 +187,7 @@ public sealed class Squeeze
             double mass = n.Reach[h];
             n.Own[h] = own.Weight[h];
             n.Reach[h] = mass * n.Own[h];
-            for (int a = 0; a < policy.Count; a++)
-                policy.Value[a][h] = a == 0 || mass <= 0 ? 0 : policy.Value[a][h] / mass + n.Paid - seats[hero].Blind();
+            policy.Normalize(h, mass, n.Paid, seats[hero].Blind(), true);
         }
     }
 
@@ -216,6 +215,8 @@ public sealed class Squeeze
         {
             Visit(root, hero, Pass.Best, output);
             double best = Weighted();
+            foreach (var n in nodes)
+                if (n.Actor == hero) n.Policy.CaptureBest();
             Visit(root, hero, Pass.Report, output);
             double improvement = best - Weighted();
             if (improvement < -1e-8) throw new InvalidOperationException("Invalid best response.");
@@ -228,7 +229,8 @@ public sealed class Squeeze
             }
         }
         var spots = nodes.Select(n => new Spot(n.Id, seats[n.Actor], seats[1], n.Level, n.Paid, n.Facing, n.Pot,
-            n.Edges.Select(e => e.Action).ToArray(), n.Policy.Play, n.Policy.Value, n.Reach, n.Own)).ToList();
+            n.Edges.Select(e => e.Action).ToArray(), n.Policy.Play, n.Policy.Value, n.Reach, n.Own,
+            n.Policy.BestContinuation)).ToList();
         return new(seats[0], iterations, gain, openingRate, spots);
     }
 

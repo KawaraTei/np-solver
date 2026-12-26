@@ -66,6 +66,7 @@ internal static class ThreeChecks
             double pot = .5 + 2 * rules.Stack + (called == 1 ? rules.Stack : amount);
             double value = win / total * (pot - rules.Fee(pot)) - (rules.Stack - amount);
             Near(decision.Ev[1][h], value, 1e-8, "BTN call vs jam");
+            Near(decision.BestContinuation[1][h], value, 1e-8, "Last call has no subsequent action");
         }
         foreach (var n in result.Spots)
         {
@@ -74,6 +75,8 @@ internal static class ThreeChecks
             for (int i = 0; i < n.Choices.Length; i++)
             {
                 var a = n.Choices[i];
+                for (int h = 0; h < Classes; h++)
+                    That(n.BestContinuation[i][h] + 1e-8 >= n.Ev[i][h], "Best continuation is at least mean EV");
                 if (a.Next == null) continue;
                 var child = nodes[a.Next];
                 Near(Mean(child.Reach), Mean(n.Reach) * Engine.Frequency(n, i), 1e-9, "Child probability " + a.Next);

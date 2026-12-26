@@ -28,7 +28,8 @@ public sealed record Sizing(double[] Opens, double ThreeIp, double ThreeSb, doub
 public enum Move { Fold, Call, Open, ThreeBet, FourBet, Jam, Limp, Check, Iso, Squeeze }
 public sealed record Choice(Move Move, double To, string? Next);
 public sealed record Spot(string Id, Seat Actor, Seat? Defender, int Level, double Paid, double Facing,
-    double Pot, Choice[] Choices, double[][] Mix, double[][] Ev, double[] Reach, double[] OwnReach);
+    double Pot, Choice[] Choices, double[][] Mix, double[][] Ev, double[] Reach, double[] OwnReach,
+    double[][] BestContinuation);
 public sealed record Result(Seat Opener, int Iterations, double Gain, double OpenRate, List<Spot> Spots);
 
 // The first player who continues closes action to the other seats. Conditional on
@@ -227,9 +228,7 @@ public sealed class Preflop
             {
                 n.OwnReach[h] = own[h];
                 n.Reach[h] = own[h] * n.Mass[h] * (heroOpens ? priorFolds[h] : 1);
-                for (int a = 0; a < s.Count; ++a)
-                    s.Value[a][h] = n.Edges[a].Choice.Move == Move.Fold || n.Mass[h] <= 0
-                        ? 0 : s.Value[a][h] / n.Mass[h] + n.Paid - blind;
+                s.Normalize(h, n.Mass[h], n.Paid, blind, n.Edges[0].Choice.Move == Move.Fold);
             }
         }
     }
@@ -241,6 +240,8 @@ public sealed class Preflop
         first.SetPlay(first.Average());
         foreach (var n in nodes) n.Strategy.SetPlay(n.Strategy.Average());
         double best = Defenders(Pass.Best) + Opening(Pass.Best);
+        first.CaptureBest();
+        foreach (var n in nodes) n.Strategy.CaptureBest();
         double ev = Defenders(Pass.Report) + Opening(Pass.Report);
         List<Choice> opening = [new(Move.Fold, opener.Blind(), null),
             new(open == rules.Stack ? Move.Jam : Move.Open, open, responses[0].Id)];
@@ -248,7 +249,7 @@ public sealed class Preflop
         var spots = new List<Spot> {
             new(opener.ToString(), opener, null, 1, opener.Blind(), 1, 1.5 + rules.Dead,
                 opening.ToArray(),
-                first.Play, first.Value, One, One)
+                first.Play, first.Value, One, One, first.BestContinuation)
         };
         foreach (var n in nodes.OrderBy(n => n.Defender).ThenBy(n => n.Level).ThenBy(n => n.Id, StringComparer.Ordinal))
         {
@@ -257,7 +258,7 @@ public sealed class Preflop
                 actions[0] = actions[0] with { Next = $"{opener}-{n.Defender + 1}" };
             spots.Add(new(n.Id, n.IsOpener ? opener : n.Defender, n.Defender, n.Level,
                 n.Paid, n.Facing, n.Dead + n.Paid + n.Facing, actions,
-                n.Strategy.Play, n.Strategy.Value, n.Reach, n.OwnReach));
+                n.Strategy.Play, n.Strategy.Value, n.Reach, n.OwnReach, n.Strategy.BestContinuation));
         }
         return new(opener, iterations, best - ev, Mean(first.Play[1]), spots);
     }

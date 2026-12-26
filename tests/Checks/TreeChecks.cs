@@ -68,6 +68,23 @@ static class TreeChecks
                 }
                 Near(bb.Reach[h], facing, 1e-11, "Defender reach with preceding folds");
                 Near(bb.Ev[call][h], value / facing - (bb.Facing - 1), 1e-10, "BB checkdown EV");
+                Near(bb.BestContinuation[call][h], bb.Ev[call][h], 1e-10, "Call ends preflop");
+                // After BB 3-bets, BB acts again only against a 4-bet or shove.
+                // Price that extra choice by hand, conditioning on opener's cards.
+                var reply = spots[bb.Id + "-r"];
+                double extra = 0;
+                for (int a = 0; a < reply.Choices.Length; ++a)
+                {
+                    if (reply.Choices[a].Next is not { } id) continue;
+                    var next = spots[id];
+                    double chance = 0, avg = 0;
+                    for (int v = 0; v < Classes; v++)
+                        chance += eq.Given[h * Classes + v] * prior[v] * reply.Mix[a][v];
+                    for (int i = 0; i < next.Choices.Length; i++) avg += next.Mix[i][h] * next.Ev[i][h];
+                    extra += chance / facing * (next.Ev.Max(row => row[h]) - avg);
+                }
+                int raise = Array.FindIndex(bb.Choices, c => c.Move == Move.ThreeBet);
+                Near(bb.BestContinuation[raise][h] - bb.Ev[raise][h], extra, 1e-10, "3-bet continuation EV");
             }
             That(result.Spots[0].Mix[1][0] > .99, "AA opens");
         }
