@@ -6,7 +6,7 @@ import { comboCount, groupKey, comparisonSpots, directId, firstMix, firstAction 
 import { continuationReader } from "./continuation.mjs";
 
 const [folder, file, ...args] = process.argv.slice(2);
-if (!file) throw new Error("node tools/ranges.mjs library observations.json [--basic] [--ev] [--out=report.json] [--detail=BTN-BB]");
+if (!file) throw new Error("node tools/ranges.mjs library observations.json [--basic] [--actions] [--ev] [--out=report.json] [--detail=BTN-BB]");
 const data = join(folder, "data");
 const catalog = JSON.parse(await readFile(join(data, "index.json")));
 const library = new Library(catalog);
@@ -32,7 +32,7 @@ const spots = comparisonSpots;
 const basic = args.includes("--basic");
 const details = args.find(s => s.startsWith("--detail="))?.slice(9);
 const out = args.find(s => s.startsWith("--out="))?.slice(6);
-assert(args.every(s => ["--basic", "--ev", "--out=" + out, "--detail=" + details].includes(s)) && (!details || spots.includes(details)));
+assert(args.every(s => ["--basic", "--actions", "--ev", "--out=" + out, "--detail=" + details].includes(s)) && (!details || spots.includes(details)));
 const audit = args.includes("--ev");
 const evaluate = (audit || out) && continuationReader(hands);
 const continuations = new Map();
@@ -41,6 +41,25 @@ const sum = a => a.reduce((s, p) => s + p, 0);
 const rates = v => v.map(pct).join(" ");
 const report = [];
 const revisions = {};
+
+// Count excess and missing combinations separately. A net frequency close
+// to zero can hide two quite different sets of hands.
+function actionTotals(rows, k, sign) {
+  const entries = [];
+  let combos = 0;
+  for (const { h, v, q } of rows) {
+    const diff = v.map((p, i) => sign * (p - q[i]) * comboCount(h));
+    combos += Math.max(0, diff[k]);
+    if (diff[k] < .1) continue;
+    const other = diff.indexOf(Math.min(...diff));
+    assert(other !== k && diff[other] < 0);
+    entries.push({ hand: h, delta: diff[k], other });
+  }
+  const examples = entries.sort((a,b) => b.delta - a.delta).slice(0,5)
+    .map(e => ({ ...e, delta: +e.delta.toFixed(1) }));
+  return { combos, examples };
+}
+
 console.log("100bb     | observed F / C / R | solver F / C / R  | all   C+R     C     R   | decision");
 for (const spot of spots) {
   const [opener, actor] = spot.split("-");
@@ -107,11 +126,28 @@ for (const spot of spots) {
   };
   const overlap = sum(shared);
   assert(Math.abs(1 - overlap - sum(rows.map(r => r.diff))) < .0001);
+  const byAction = model.map((p,k) => {
+    const extra = actionTotals(rows, k, 1), missing = actionTotals(rows, k, -1);
+    assert(Math.abs((extra.combos - missing.combos) / 1326 - (p - observed[k])) < 1e-8);
+    return { extra, missing };
+  });
+  for (const side of ["extra", "missing"])
+    assert(Math.abs(sum(byAction.map(a => a[side].combos)) / 1326 + overlap - 1) < .0001);
   const scores = [overlap, dice([1,2]), dice([1]), dice([2])];
   if (differences) assert(Math.abs(sum(differences) + overlap - 1) < .0001);
   const reach = [0,0,0];
   for (const a of n.actions) reach[bin[a.move]] += a.frequency;
   console.log(spot.padEnd(9), "|", rates(observed), "|", rates(model), "|", rates(scores), "|", id);
+  if (args.includes("--actions") && (!details || details === spot)) {
+    for (const [k, action] of byAction.entries()) {
+      if (k === 1 && !actor && opener !== "SB") continue;
+      for (const side of ["extra", "missing"]) {
+        const { combos, examples } = action[side];
+        console.log("  " + "FCR"[k], side.padEnd(7), combos.toFixed(1).padStart(6), "combos",
+          examples.map(e => e.hand + " " + e.delta.toFixed(1)).join(" · "));
+      }
+    }
+  }
   const byClass = ["pair","suited","offsuit"].map((key,j) => {
     const list = rows.filter(r => (r.h.length === 2 ? 0 : r.h.endsWith("s") ? 1 : 2) === j);
     const combos = sum(list.map(r => comboCount(r.h)));
@@ -128,7 +164,7 @@ for (const spot of spots) {
   }
   const open = actor ? n.facing : n.actions.find(a => a.move === "Open").to;
   const threeBet = actor ? n.actions.find(a => a.move === "ThreeBet")?.to : undefined;
-  report.push({ spot, id, open, threeBet, observed, model, reach, scores, byClass, differences });
+  report.push({ spot, id, open, threeBet, observed, model, reach, scores, byClass, differences, byAction });
 }
 assert(report.length && (!details || report.some(row => row.spot === details)), "No matching data");
 for (const [label, rows] of [["RFI", report.filter(r => !r.spot.includes("-"))],

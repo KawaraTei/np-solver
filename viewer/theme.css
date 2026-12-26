@@ -468,6 +468,23 @@ dialog::backdrop {background:#030811af;backdrop-filter:blur(3px)}
 #match h2 {font-size:1rem}
 #match .secondary {margin-top:6px;font-size:.78rem}
 #dialogBody a,#match a {color:var(--mint);text-underline-offset:3px}
+.study-tabs {margin:12px 0 9px}
+.study-tabs button,.delta-examples .segments button {flex:1;padding:0 2px;height:39px}
+.study-tabs ~ .secondary {font-size:.8rem;margin-bottom:5px}
+.action-deltas {font-size:.84rem;color:var(--soft);padding:8px 0 10px;border-bottom:1px solid var(--edge)}
+.delta-buttons {display:flex;gap:6px;margin-top:6px}
+.delta-buttons button {flex:1;border-radius:9px;border:1px solid #344459;background:#1c293b;min-height:60px;font-size:.81rem}
+.delta-buttons strong {display:block;font-size:1.08rem;color:var(--mint);margin-top:3px}
+.delta-buttons button:hover,.delta-row:hover:is(button) {background:#27374d}
+.delta-examples .segments {margin:12px 0}
+.delta-examples .segments button {height:56px;font-weight:500}
+.delta-examples .segments strong {display:block;margin-top:3px}
+.delta-row {display:grid;grid-template-columns:.76fr .95fr 1.23fr 1.25fr;width:100%;align-items:center;text-align:right;gap:5px;min-height:31px}
+.delta-row>:first-child {text-align:left}
+button.delta-row {min-height:46px;border-top:1px solid var(--edge)}
+.delta-row strong {color:var(--mint)}
+.delta-examples p.secondary {margin-top:10px}
+.delta-examples p:first-child + p.secondary {margin-top:3px}
 .score-pair,.match-line,.study-row {display:grid;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
 .score-pair {grid-template-columns:1fr 1fr;margin:12px 0 8px}
 .score-pair div {font-size:.84rem;color:var(--soft);display:flex;align-items:baseline;gap:10px}
@@ -502,6 +519,8 @@ button.study-row:hover {background:#27374d}
   #branches.many span {display:none}
 }
 @media(max-width:600px) {
+  .delta-examples,.study-tabs button,.delta-examples .segments button {font-size:.87rem}
+  .delta-examples .secondary {font-size:.79rem}
   #families:has(#field:not([hidden])) {grid-template-columns:1.2fr .7fr 1.2fr .8fr}
   #families:has(#field:not([hidden])):has(#multi[hidden]) {grid-template-columns:1.2fr .8fr .9fr}
   #dialogBody:has(.study-list) {padding:0 12px 12px}
@@ -511,6 +530,10 @@ button.study-row:hover {background:#27374d}
   .match-head {font-size:.77rem}
 }
 @media(max-width:360px) {
+  #match h2 {font-size:.91rem}
+  .delta-buttons button {font-size:.76rem}
+  .study-tabs button,.delta-row {font-size:.8rem}
+  .delta-row.secondary {font-size:.73rem}
   .future-ev table,.future-ev th,.baseline:has(button) {font-size:.73rem}
   .future-ev th:not(:first-child),.future-ev td:not(:first-child) {padding-left:3px}
   .gap-list {font-size:.72rem}

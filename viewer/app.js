@@ -12,7 +12,7 @@ let lib, tree, node, hand, opponent = "BB", view = "strategy", focusAction = nul
 let chartHand = false, chartVisible = false, chartGeneration = 0, request = 0, toastTimer;
 const storageKey = "np-favorites";
 let shownDepths, currentSeat;
-let study = false, studyStack;
+let study = false, studyStack, listDeltas = true;
 const studyTitle = () => bb(studyStack) + "詳細";
 
 function el(name, cls, text) {
@@ -107,6 +107,7 @@ async function go(stack, id, options = {}) {
     syncUrl(!!options.restore);
     render();
     if (options.toTop) window.scrollTo({ top: 0, behavior: "instant" });
+    if (options.toMatch && !$("#match").hidden) $("#match").scrollIntoView({ block: "center" });
   } catch (e) {
     console.error(e);
     if (token !== request) return;
@@ -269,11 +270,22 @@ function comparisonSource() {
   p.append(source.estimated ? "行動頻度は公開図の色幅から推定。出典 " : "出典 ", a);
   return p;
 }
+const mainSide = ["extra", "extra", "missing"];
+const comboText = n => n > 0 && n < .05 ? "<0.1" : n.toFixed(1);
 function studyList() {
   const rows = studyStack === 100 && lib.data.comparison?.report;
+  const deltas = listDeltas && rows;
   const grid = el("div", "study-list");
   const heading = el("div", "study-row study-label");
-  if (rows) {
+  if (deltas) {
+    heading.append(el("span", "", "コンボ数"), el("span", "", "降りすぎ"));
+    for (const [action, suffix] of [["コール","しすぎ"], ["レイズ","不足"]]) {
+      const t = el("span", "", action);
+      t.append(el("small", "", suffix));
+      heading.append(t);
+    }
+    grid.append(heading);
+  } else if (rows) {
     const legend = el("span", "", "上段 計算値");
     legend.append(el("small", "", "下段 公開図"));
     heading.append(legend);
@@ -286,13 +298,18 @@ function studyList() {
     const id = directId(lib, opener, actor);
     if (!id) continue;
     const row = rows && rows.find(r => r.id === id);
-    const b = button(null, () => go(studyStack, id, { study: true, toTop: true }), "study-row");
+    const b = button(null, () => go(studyStack, id, { study: true, toTop: !deltas, toMatch: !!deltas }), "study-row");
     if (last !== opener) b.classList.add("first");
     last = opener;
     const caption = el("strong", "", actor ? opener + " → " + actor : opener + " 初手");
     if (opener === "SB" && actor) caption.append(el("small", "", "オープン後"));
     b.append(caption);
-    if (row) {
+    if (row && deltas) {
+      for (const [k, side] of mainSide.entries()) {
+        const skip = k === 1 && !actor && opener !== "SB";
+        b.append(el("span", "", skip ? "—" : comboText(row.byAction[k][side].combos)));
+      }
+    } else if (row) {
       for (const i of [1,2]) {
         const v = el("span", "");
         if (!actor && opener !== "SB" && i === 1) v.append("—");
@@ -304,11 +321,26 @@ function studyList() {
     grid.append(selected(b, id === node.id));
   }
   const body = [];
-  body.push(el("p", "secondary", "オープン後、応答する席まで全員フォールド。BBまで全員が降りるとBBがポットを獲得します。"));
-  if (rows) body.push(el("p", "secondary", "全1,326コンボを均等に集計。SB初手のリンプはコールに、オールインはレイズに含めます。"));
+  if (rows) {
+    const tabs = el("div", "segments study-tabs");
+    for (const [t, mode] of [["アクション別の差", true], ["頻度と一致度", false]]) {
+      tabs.append(selected(button(t, () => {
+        listDeltas = mode;
+        studyList();
+        $(".study-tabs [aria-pressed=true]").focus({ preventScroll: true });
+      }), listDeltas === mode));
+    }
+    body.push(tabs);
+  }
+  if (deltas) body.push(el("p", "secondary", "全1,326コンボを均等に集計。各ハンドで公開図より多く降りる分、多くコールする分、レイズが少ない分を合計し、逆方向の差は引きません。"));
+  else body.push(el("p", "secondary", "オープン後、応答する席まで全員フォールド。BBまで全員が降りるとBBがポットを獲得します。"));
+  if (rows) body.push(el("p", "secondary", "SBのリンプはコール、オープンとオールインはレイズに含めます。"));
   body.push(grid);
-  if (rows) body.push(el("p", "secondary", "参加一致はフォールドを除き、同じ手で同じ行動を取る量を両表の平均参加量で割った値です。"), comparisonSource());
+  if (rows) body.push(el("p", "secondary", deltas ?
+    "応答はオープン後、手番まで全員が降りた場合です。" :
+    "全1,326コンボを均等に集計。参加一致はフォールドを除き、同じ手で同じ行動を取る量を両表の平均参加量で割った値です。"), comparisonSource());
   showModal(bb(studyStack) + " · 初手と応答", ...body);
+  $("#dialogBody").scrollTop = 0;
 }
 function matchLine(...items) {
   const p = el("div", "match-line");
@@ -357,16 +389,77 @@ function drawMatch() {
   if (row) drawReference(box, row);
   if (prices) drawSqueeze(box, !!row);
 }
+function actionNames(row) {
+  if (row.spot.includes("-")) return ["フォールド", "コール", "3ベット"];
+  return ["フォールド", row.spot === "SB" ? "リンプ" : null, "オープン"];
+}
+function spotName(row) {
+  return row.spot.includes("-") ? row.spot.replace("-", " → ") : row.spot + " 初手";
+}
+function actionButtons(row) {
+  const wrap = el("div", "action-deltas");
+  wrap.append(el("p", "", "公開図との差（コンボ）"));
+  const buttons = el("div", "delta-buttons");
+  for (const [k, action] of actionNames(row).entries()) {
+    if (!action) continue;
+    const side = mainSide[k];
+    const prompt = ["降りすぎ", action + "しすぎ", action + "不足"][k];
+    const b = button(prompt, () => actionExamples(row, k, side));
+    b.setAttribute("aria-haspopup", "dialog");
+    b.append(el("strong", "", comboText(row.byAction[k][side].combos)));
+    buttons.append(b);
+  }
+  wrap.append(buttons, el("p", "secondary", "逆方向の差は引かずに集計。各項目で該当ハンドと逆方向の差を確認できます。"));
+  return wrap;
+}
+function actionExamples(row, k, side) {
+  const names = actionNames(row);
+  const panel = el("div", "delta-examples");
+  const tabs = el("div", "segments");
+  for (const [key, name] of [["extra", "計算が多い"], ["missing", "計算が少ない"]]) {
+    const b = button(name, () => {
+      actionExamples(row, k, key);
+      $(".delta-examples [aria-pressed=true]").focus({ preventScroll: true });
+    });
+    b.append(el("strong", "", comboText(row.byAction[k][key].combos) + " コンボ"));
+    tabs.append(selected(b, key === side));
+  }
+  panel.append(el("p", "", describe(tree, node) + " · " + bb(tree.stack)));
+  if (k === 2) panel.append(el("p", "secondary", names[k] + "の頻度と差にはオールインを含みます。"));
+  panel.append(tabs);
+  const { examples } = row.byAction[k][side];
+  const who = side === "extra" ? "公開図" : "計算";
+  if (examples.length) {
+    const head = el("div", "delta-row secondary");
+    for (const t of ["ハンド", "計算頻度", "差（コンボ）", who + "で多い"]) head.append(el("span", "", t));
+    panel.append(head);
+    for (const { hand: h, delta, other } of examples) {
+      const index = lib.data.hands.indexOf(h);
+      const b = button(null, () => {
+        dialog.close();
+        chooseHand(index, true);
+        $("#handBox").scrollIntoView({ block: "center" });
+      }, "delta-row");
+      b.append(el("strong", "", h), el("span", "", pct(firstMix(node, index)[k])),
+        el("span", "", delta.toFixed(1)), el("span", "", names[other]));
+      panel.append(b);
+    }
+    panel.append(el("p", "secondary", "差が0.1コンボ以上の上位" + examples.length +
+      "ハンドです。右端は、代わりに" + who + "で最も増える行動です。ハンドを選ぶと計算した頻度とEVを表示します。"));
+  } else panel.append(el("p", "secondary", "差が0.1コンボ以上のハンドはありません。"));
+  panel.append(el("p", "secondary", "合計には0.1コンボ未満の差も含みます。"), comparisonSource());
+  showModal(spotName(row) + " · " + names[k] + "の差", panel);
+}
 function drawReference(box, row) {
   const head = el("div", "chart-head");
-  head.append(el("h2", "", "公開図との一致度"), button("局面一覧", studyList, "text-button"));
+  head.append(el("h2", "", spotName(row) + " · 公開図との比較"), button("局面一覧", studyList, "text-button"));
   const pair = el("div", "score-pair");
   for (const [i, t] of ["全体", "参加一致"].entries()) {
     const p = el("div", "");
     p.append(t, el("strong", "", pct(row.scores[i])));
     pair.append(p);
   }
-  box.append(head, pair);
+  box.append(head, actionButtons(row), pair);
   const root = node.level === 1;
   const heading = matchLine("1,326コンボ", "フォールド", root && tree.opener === "SB" ? "リンプ" : "コール", "レイズ");
   heading.classList.add("match-head");

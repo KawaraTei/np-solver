@@ -36,7 +36,7 @@ node tools/viewer.mjs check library
 - [GTO Wizardの設定一覧](https://blog.gtowizard.com/status-and-info-about-our-solutions/) でレーキとオープン額を確認。Simpleなど、コールやリンプの選択肢が異なる系列がある。
 - [WESTRoNによるGTO Wizardの公開図](https://note.com/westron/n/n38e66926e296) は6人卓、100bb、NL50、open GTO、3bet GTOと明記しており、上表の額で17局面をそろえられる。各組み合わせで、オープンに直面した席の図を選ぶ。続く「3ベットに対するオープナーの応答」の図は含めない。公開図の色幅からの**推定**であり、提供元による数値ファイルではない。
 - [GTO Wizardのレンジ解説](https://blog.gtowizard.com/preflop-range-morphology/) によるNL50の例はUTGオープン17.6%。BTNに対するBBはフォールド60.3%、コール25.8%、13bbの3ベット13.9%。上の公開図を色幅から集計するとそれぞれ約60.2%、25.4%、14.4%。表の版、読み取り、集計分母の違いがあり得るため、両者を混ぜない。BBの「内訳」は公式記事、局面一覧の照合は公開図を参照する。
-- [GTO GenesisのNL50一覧](https://gtogenesis.com/charts/opening-ranges-6-max-cash-nl50-100bb) ではUTGから順に17.7%、22.3%、29.6%、42.5%、45.2%。最初の3席は2.2bbで、SBはリンプを含む木か確認が必要。独立した目安として扱う。
+- [GTO GenesisのNL50一覧](https://gtogenesis.com/charts/opening-ranges-6-max-cash-nl50-100bb) はHRCでの独立した計算で、UTGから順に17.7%、22.3%、29.6%、42.5%、45.2%。最初の3席は2.2bb、SBはリンプなし。SBとBBのスクイーズは14bbで、HJ・COのコールドコールはない。レーキが同じでもサイズと参加制約が異なるため、17局面の一致度には混ぜない。
 - どの資料も戦略の評価にだけ使う。各ハンドの頻度やEVをソルバーの入力・報酬・初期値に使わない。公開図や抽出したハンド別データを配布物に含めない。
 
 ## 一致度
@@ -48,6 +48,14 @@ node tools/viewer.mjs check library
 - 5局面、12局面、17局面の平均では各局面を等しく扱う。ゲーム中の出現率による重みは付けない。
 - **到達時**は局面に来たときの頻度。相手のレンジ、手札の重複、先行するアクションの確率を含む。同じハンド表でも全コンボ均等とは値が異なる。
 - ハンド別のEV差は当ソルバーのモデルで最も高いアクションのEVから、対象アクションのEVを引く。Rに候補が複数あれば最高値を使う。参照元のEVや、実際のゲームでの損失を表す値ではない。
+
+### アクション別に差が大きい手を探す
+
+100bb詳細の「局面一覧」で「アクション別の差」を開くと、降りすぎ・コールしすぎ・レイズ不足をコンボ数で比較できる。局面を選んで各数値を押すと、逆向きの差も確認できる。例のハンドを選ぶと同じ局面の計算頻度とEVに移る。初手のレイズはオープン、応答では3ベット。SBのリンプはコール、オールインはレイズにまとめる。
+
+各ハンドで「計算の頻度 − 公開図の頻度」にコンボ数（ペア6、スーテッド4、オフスート12）を掛け、正の部分を過多、負の部分の絶対値を不足として別々に足す。例えばある手でコールが4コンボ多く、別の手で3コンボ少なければ、過多4・不足3となる。1アクションの過多から不足を引くと、全体の頻度差に1,326を掛けたものになる。過多だけ、または不足だけを全行動で合計すると、どちらも全体で重ならないコンボ数になる。同じ手の選択が変わると別の列にも表れるので、一覧に並ぶ3列を合計しない。
+
+各方向の差が0.1コンボ以上の手から大きい順に最大5例を表示する。右端の行動は、同じ手で反対向きの差が最も大きなもの。合計には閾値を設けない。図の読み取り誤差やモデルの違いを含み、実際の損失を示す指標ではない。
 
 ### 後続の判断による差
 
@@ -68,7 +76,7 @@ node tools/viewer.mjs check library
 
 ```powershell
 python tools/measure_charts.py .local/charts .local/reference.json --name "資料名" --url "https://example.org/source"
-node tools/ranges.mjs library .local/reference.json --ev --detail=BTN-BB --out=library/comparison.json
+node tools/ranges.mjs library .local/reference.json --actions --ev --detail=BTN-BB --out=library/comparison.json
 node tools/viewer.mjs check library
 node tools/bb.mjs library 100 BTN.SB.BB.joint-o-f --split A5s Q2s 99 K8o T9o
 ```
