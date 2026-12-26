@@ -9,9 +9,10 @@ import { strict as assert } from "node:assert";
 import { groupKey as key, comboCount, comparisonSpots, directId, firstMix, Library, profileFor } from "../viewer/strategy.js";
 import { responseToThreeBet, threeBetReplies } from "./fold-response.mjs";
 import { continuationReader } from "./continuation.mjs";
+import { sizeReports } from "./size-reports.mjs";
 
 const ui = fileURLToPath(new URL("../viewer/", import.meta.url));
-const assets = ["index.html", "mark.svg", "app.js", "strategy.js", "defense.js", "theme.css",
+const assets = ["index.html", "mark.svg", "app.js", "strategy.js", "defense.js", "sizes.js", "theme.css",
   "river.html", "river.css", "river-ui.js", "river-report.js", "river-worker.js",
   "river-cards.js", "river-solver.js", "river-source.js"];
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml" };
@@ -24,7 +25,7 @@ const encode = value => Buffer.from(JSON.stringify(value));
 
 // Benchmarks are annotations, never solver inputs. Ship a row only with
 // the precise strategy used to compute it, including in the local server.
-async function catalogBytes(catalog) {
+async function catalogBytes(catalog, sizes) {
   const entries = catalog.entries.map(({stack, opener, caller, solveOpen, field, decisions}) =>
     ({stack, opener, caller, solveOpen, field, decisions}));
   const local = join(data, "..", "comparison.json");
@@ -44,7 +45,9 @@ async function catalogBytes(catalog) {
     if (exact && catalog.rake === .05 && catalog.cap === 4) comparison = { report, source };
     else if (compared === local && cmd !== "serve") throw Error("Comparison is stale. Regenerate it for the solved trees before export.");
   }
-  return encode({ ...catalog, entries, comparison });
+  const studies = Object.fromEntries([...sizes].map(([seat, report]) =>
+    [seat, ["opens","raises"].filter(k => report[k])]));
+  return encode({ ...catalog, entries, comparison, studies });
 }
 
 // Include the control mix only in the requested hand table. In particular it
@@ -141,9 +144,13 @@ async function checkedTree(e) {
 const cache = new Map();
 async function servePack(name) {
   const seat = packPattern.exec(name)?.[1];
-  if (!seat && name !== "index.json") throw new Error();
+  const sizing = /^(UTG|HJ|CO|BTN|SB)-sizes\.json$/.exec(name)?.[1];
+  if (!seat && !sizing && name !== "index.json") throw new Error();
   const catalog = JSON.parse(await readFile(join(data, "index.json")));
-  if (name === "index.json") return catalogBytes(catalog);
+  if (!seat) {
+    const sizes = await sizeReports(catalog, folder, false);
+    return sizing ? encode(sizes.get(sizing)) : catalogBytes(catalog, sizes);
+  }
   const entries = catalog.entries.filter(e => key(e) === seat);
   if (!entries.length) throw new Error();
   const prices = entries.some(e => e.field || e.solveOpen) ? await priceStudies(catalog) : undefined;
@@ -161,7 +168,8 @@ async function servePack(name) {
 async function inspect(writeTo) {
   const index = await readFile(join(data, "index.json"));
   const catalog = JSON.parse(index);
-  const packedIndex = await catalogBytes(catalog);
+  const sizes = await sizeReports(catalog, folder, true);
+  const packedIndex = await catalogBytes(catalog, sizes);
   const prices = await priceStudies(catalog);
   let priceRows = 0;
   assert.equal(catalog.version, "pf-1");
@@ -172,7 +180,7 @@ async function inspect(writeTo) {
   const trees = new Map();
   const groups = new Map(catalog.entries.map(e => [e.stack + "/" + key(e), e]));
   assert.equal(groups.size, liveFiles.size);
-  const allowance = new Set(["index.json"]);
+  const allowance = new Set(["index.json", ...[...sizes.keys()].map(o => o + "-sizes.json")]);
   if (writeTo) {
     await mkdir(join(writeTo, "data"), { recursive: true });
     for (const item of await readdir(writeTo))
@@ -284,6 +292,7 @@ async function inspect(writeTo) {
         await writeFile(join(writeTo, "data", name), contents);
       }
     }
+    for (const [seat, report] of sizes) await writeFile(join(writeTo, "data", seat + "-sizes.json"), encode(report));
     for (const name of assets) await writeFile(join(writeTo, name), await readFile(join(ui, name)));
     await writeFile(join(writeTo, "data", "index.json"), packedIndex);
   }

@@ -4,6 +4,7 @@ import {
   groupKey, cutoff, reaches, threshold, minOwn, directId, comparisonSpots, profileFor, firstMix,
 } from "./strategy.js";
 import { defense, benchmark, compareToCall } from "./defense.js";
+import { sizePanel } from "./sizes.js";
 
 const $ = q => document.querySelector(q);
 const main = $("main");
@@ -765,6 +766,19 @@ $("#ev").onclick = () => setView("ev");
 
 function detail() {
   const name = lib.data.hands[hand];
+  const studies = tree.stack === 100 && lib.data.studies?.[tree.opener];
+  const sizes = $("#sizes");
+  const direct = study ? directId(lib, tree.opener, node.actor === tree.opener ? null : node.actor) :
+    tree.opener + (node.actor === tree.opener ? "" : "-" + node.actor);
+  sizes.hidden = !studies || node.id !== direct;
+  if (!sizes.hidden) {
+    sizes.querySelector("span").textContent = studies.length > 1 ? "オープン・3ベット・4ベット額を比較" :
+      studies[0] === "opens" ? "オープン額を比較" : "3ベット・4ベット額を比較";
+    sizes.onclick = () => {
+      const panel = sizePanel(tree.opener, node.actor, name, hand, { el, button, selected });
+      showModal(tree.opener + "のサイズ比較 · 100bb", panel);
+    };
+  }
   $("#hand").textContent = name;
   $("#oneDepth").textContent = name;
   $("#combos").textContent = comboCount(name) + "コンボ";

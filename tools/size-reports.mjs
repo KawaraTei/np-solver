@@ -1,0 +1,54 @@
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { seats, groupKey, responders } from "../viewer/strategy.js";
+
+// Keep the phone's initial catalogue small. Each optional report is keyed
+// to the model it actually used and loaded only when its opener is requested.
+export async function sizeReports(catalog, library, strict) {
+  const files = new Map();
+  const get = opener => {
+    if (!files.has(opener)) files.set(opener, { opener, stack: 100 });
+    return files.get(opener);
+  };
+  function matched(group, digest) {
+    return catalog.entries.some(e => e.stack === 100 && groupKey(e) === group && e.digest === digest);
+  }
+  async function read(name, add) {
+    const local = join(library, name + ".json");
+    const path = existsSync(local) ? local : new URL("../benchmarks/" + name + "-nl50-100.json", import.meta.url);
+    if (!existsSync(path)) return;
+    const data = JSON.parse(await readFile(path));
+    if (!add(data) && strict && path === local)
+      throw Error("Regenerate the " + name + " comparison for this library.");
+  }
+  await read("opens", ({stack, amounts, reports}) => {
+    assert.equal(stack, 100);
+    assert.deepEqual(amounts, [...new Set(amounts)].sort((a,b) => a-b));
+    const groups = Map.groupBy(reports, row => row.opener);
+    assert.deepEqual([...groups.keys()].sort(), seats.slice(0,-1).sort());
+    let exact = true;
+    for (const [opener, rows] of groups) {
+      const base = rows.filter(r => r.baseline);
+      assert.equal(base.length, 1);
+      if (!matched(opener, base[0].digest)) { exact = false; continue; }
+      assert.equal(base[0].amount, catalog.sizing.opens[seats.indexOf(opener)]);
+      assert.deepEqual(rows.map(r => r.amount), amounts);
+      for (const {amount, details} of rows) {
+        assert.equal(details[opener].to, amount);
+        for (const seat of [opener, ...responders(opener)]) {
+          const {to, four, shares, ev, call, raise, handEv} = details[seat];
+          if (seat !== opener) assert(to > amount && four > to && four < stack);
+          assert(shares.length === 3 && Math.abs(shares.reduce((s,p) => s+p) - 1) < 1e-5);
+          assert(Number.isFinite(ev) && [call,raise,handEv].every(v => v.length === catalog.hands.length && v.every(Number.isFinite)));
+          assert(call.every((v,i) => v >= 0 && raise[i] >= 0 && v + raise[i] <= 1.00001));
+        }
+      }
+      get(opener).opens = rows.map(({amount, baseline, gain, rangeDelta, details}) =>
+        ({amount, baseline, gain, rangeDelta, details}));
+    }
+    return exact;
+  });
+  return files;
+}
