@@ -120,6 +120,44 @@ internal static class Maths
 
     public static void Product(double[] m, double[] x, double[] output) => Product(m, x, output, x.Length);
 
+    internal static bool UsesColumns(int n) => n >= 128 && (n & 7) == 0 &&
+        Vector512.IsHardwareAccelerated && Vector<double>.Count == 4;
+
+    // At a late river decision only a fraction of the opponent states can
+    // still reach the node. Accumulate just those columns. Keep eight partial
+    // sums per output so skipping zero reach never reorders nonzero products.
+    internal static void ChanceProduct(double[] rows, double[] columns, double[] x, double[] output, int n)
+    {
+        int count = 0;
+        for (int k = 0; k < x.Length; ++k) count += x[k] != 0 ? 1 : 0;
+        if (count == 0) { Array.Clear(output); return; }
+        if (count * 2 > x.Length) { Product(rows, x, output, n); return; }
+        Span<double> sums = stackalloc double[8 * n];
+        ref var start = ref System.Runtime.InteropServices.MemoryMarshal.GetReference(sums);
+        for (int block = 0; block < x.Length; block += n)
+        {
+            sums.Clear();
+            for (int j = 0; j < n; ++j)
+            {
+                double w = x[block + j];
+                if (w == 0) continue;
+                var factor = Vector512.Create(w);
+                ref var dest = ref sums[(j & 7) * n];
+                ref var src = ref columns[(block + j) * n];
+                for (nuint i = 0; i < (uint)n; i += 8)
+                    (Vector512.LoadUnsafe(ref dest, i) + factor * Vector512.LoadUnsafe(ref src, i)).StoreUnsafe(ref dest, i);
+            }
+            for (int i = 0; i < n; i += 8)
+            {
+                var a = Vector512.LoadUnsafe(ref start, (nuint)i) + Vector512.LoadUnsafe(ref start, (nuint)(i + 4*n));
+                var b = Vector512.LoadUnsafe(ref start, (nuint)(i + n)) + Vector512.LoadUnsafe(ref start, (nuint)(i + 5*n));
+                var c = Vector512.LoadUnsafe(ref start, (nuint)(i + 2*n)) + Vector512.LoadUnsafe(ref start, (nuint)(i + 6*n));
+                var d = Vector512.LoadUnsafe(ref start, (nuint)(i + 3*n)) + Vector512.LoadUnsafe(ref start, (nuint)(i + 7*n));
+                ((a + b) + (c + d)).StoreUnsafe(ref output[block + i]);
+            }
+        }
+    }
+
     // One matrix per shared public observation. The actor and opponent vectors
     // concatenate the private states of those blocks in the same order.
     public static void Product(double[] m, double[] x, double[] output, int n)

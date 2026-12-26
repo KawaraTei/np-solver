@@ -46,6 +46,16 @@ internal static class TurnChecks
         {
             Near(street.Mass[0].Sum(), 1, 1e-6, "Chance mass");
             Near(street.Win[0].Sum() + street.Win[1].Sum(), 1, 1e-6, "Shares sum to one");
+            double[] sparse = Enumerable.Range(0, street.Size).Select(i => i % 7 < 2 ? (i + 1d) / street.Size : 0d).ToArray();
+            var reference = new double[street.Size];
+            var actual = new double[street.Size];
+            foreach (int hero in new[] { 0, 1 })
+            foreach (bool showdown in new[] { false, true })
+            {
+                Maths.Product((showdown ? street.Win : street.Mass)[hero], sparse, reference, street.Width);
+                street.Multiply(hero, showdown, sparse, actual);
+                That(actual.SequenceEqual(reference), "Sparse reach changed the arithmetic order");
+            }
             if (turns.PublicFlops == 1) continue;
             // No private ace or king in Q2s vs A6o except one A. The highest
             // group contains flops with one of the 3 remaining aces (or 3 A and 4 K).

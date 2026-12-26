@@ -121,11 +121,11 @@ internal sealed class Postflop
                 double won = total - rules.Fee(total);
                 // At the acting player's decision fold and call face exactly
                 // the same opponent reach. On the opponent's turn it changes.
-                if (!haveMass) Maths.Product(round.Mass[hero], y, n.Scratch, round.Width);
+                if (!haveMass) round.Multiply(hero, false, y, n.Scratch);
                 haveMass = acting;
                 if (edge.Folded == -1)
                 {
-                    Maths.Product(round.Win[hero], y, v, round.Width);
+                    round.Multiply(hero, true, y, v);
                     for (int i = 0; i < output.Length; i++) v[i] = v[i] * won - n.Scratch[i] * matched;
                 }
                 else

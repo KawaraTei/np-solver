@@ -1,3 +1,5 @@
+using System.Runtime.Intrinsics;
+
 namespace NpSolver;
 
 using static Cards;
@@ -12,6 +14,15 @@ internal sealed class Joint
         public readonly int Size = n * groups, Width = n;
         public readonly double[][] Mass = [new double[n * n * groups], new double[n * n * groups]];
         public readonly double[][] Win = [new double[n * n * groups], new double[n * n * groups]];
+        public readonly double[][]? WinT = Maths.UsesColumns(n) ?
+            [new double[n * n * groups], new double[n * n * groups]] : null;
+
+        public void Multiply(int hero, bool showdown, double[] reach, double[] result)
+        {
+            var matrix = showdown ? Win[hero] : Mass[hero];
+            if (WinT == null) Maths.Product(matrix, reach, result, Width);
+            else Maths.ChanceProduct(matrix, showdown ? WinT[hero] : Mass[1 - hero], reach, result, Width);
+        }
     }
 
     public readonly Street[] Streets;
@@ -61,6 +72,11 @@ internal sealed class Joint
             win[i] /= total;
             River.Mass[1][j] = mass[i];
             River.Win[1][j] = mass[i] - win[i];
+            if (River.WinT != null)
+            {
+                River.WinT[0][j] = win[i];
+                River.WinT[1][i] = River.Win[1][j];
+            }
             for (int s = 0; s < Streets.Length - 1; ++s)
             {
                 var street = Streets[s];
@@ -87,6 +103,11 @@ internal sealed class ReturnTable(int cells)
 
     public void Apply(Runouts data, CallPayoff leaf, Equity eq, double blend)
     {
+        if (Vector256.IsHardwareAccelerated)
+        {
+            ApplyBothOrders(data, leaf, eq, blend);
+            return;
+        }
         for (int h = 0; h < Classes; ++h)
         for (int v = h; v < Classes; ++v)
         {
@@ -102,6 +123,32 @@ internal sealed class ReturnTable(int cells)
             }
             leaf.Set(eq, h, v, x, y, blend);
             if (v != h) leaf.Set(eq, v, h, reverseX, reverseY, blend);
+        }
+    }
+
+    // Pack the two seat orders together before the long runout scan. Reading
+    // one cache line per point avoids four scattered loads of the transpose.
+    private void ApplyBothOrders(Runouts data, CallPayoff leaf, Equity eq, double blend)
+    {
+        var prices = new (Vector256<double> Offset, Vector256<double> Pot)[Oop.Length];
+        for (int i = 0; i < prices.Length; ++i)
+        {
+            int j = data.Transpose[i];
+            prices[i] = (Vector256.Create(Oop[i], Ip[i], Oop[j], Ip[j]),
+                Vector256.Create(Pot[i], Pot[i], Pot[j], Pot[j]));
+        }
+        for (int h = 0; h < Classes; ++h)
+        for (int v = h; v < Classes; ++v)
+        {
+            var value = Vector256<double>.Zero;
+            foreach (var p in data.Distributions[h * Classes + v])
+            {
+                ref var price = ref prices[p.Index];
+                double w = p.Win, l = p.Loss;
+                value += price.Offset * (w + l) + price.Pot * Vector256.Create(w, l, l, w);
+            }
+            leaf.Set(eq, h, v, value[0], value[1], blend);
+            if (v != h) leaf.Set(eq, v, h, value[2], value[3], blend);
         }
     }
 }
