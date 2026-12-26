@@ -30,6 +30,18 @@ internal sealed class Strategy
     private static double[][] Matrix(int actions, int hands)
         => Enumerable.Range(0, actions).Select(_ => new double[hands]).ToArray();
 
+    // A new public flop is an independent game. Reuse the traversal buffers.
+    public void Restart()
+    {
+        Array.Clear(total);
+        for (int a = 0; a < Count; ++a)
+        {
+            Array.Clear(regret[a]);
+            Array.Clear(sum[a]);
+            Array.Fill(Play[a], 1d / Count);
+        }
+    }
+
     // Regret matching+ and linear averaging, used on alternating player traversals.
     public void Update(double[] reach, double[] expected, double weight)
     {
@@ -90,6 +102,11 @@ internal sealed class Strategy
     {
         double t = step, power = t * Math.Sqrt(t);
         double discount = power / (power + 1);
+        if (prior == null && Vector512.IsHardwareAccelerated && (total.Length & 7) == 0)
+        {
+            UpdateEight(reach, expected, t * t, Vector512.Create(discount));
+            return;
+        }
         for (int i = 0; i < total.Length; ++i)
         {
             double scale = t * t * reach[i], positive = 0;
@@ -104,6 +121,41 @@ internal sealed class Strategy
             double inv = positive > 0 ? 1 / positive : 0;
             for (int a = 0; a < Count; ++a)
                 Play[a][i] = positive > 0 ? Math.Max(0, regret[a][i]) * inv : 1.0 / Count;
+        }
+    }
+
+    // Process independent hands together. Regret signs and the action
+    // summation order match the generic update, including all-zero regrets.
+    private void UpdateEight(double[] reach, double[] expected, double squaredStep, Vector512<double> discount)
+    {
+        var half = Vector512.Create(.5);
+        var weight = Vector512.Create(squaredStep);
+        var uniform = Vector512.Create(1d / Count);
+        var zero = Vector512<double>.Zero;
+        for (int i = 0; i < total.Length; i += 8)
+        {
+            var scale = weight * Vector512.LoadUnsafe(ref reach[i]);
+            var baseline = Vector512.LoadUnsafe(ref expected[i]);
+            (Vector512.LoadUnsafe(ref total[i]) + scale).StoreUnsafe(ref total[i]);
+            var positive = zero;
+            for (int a = 0; a < Count; a++)
+            {
+                ref double s = ref sum[a][i];
+                (Vector512.LoadUnsafe(ref s) + scale * Vector512.LoadUnsafe(ref Play[a][i])).StoreUnsafe(ref s);
+                ref double old = ref regret[a][i];
+                var r = Vector512.LoadUnsafe(ref old) + (Vector512.LoadUnsafe(ref Value[a][i]) - baseline);
+                var mask = Vector512.GreaterThan(r, zero);
+                r *= Vector512.ConditionalSelect(mask, discount, half);
+                r.StoreUnsafe(ref old);
+                positive += Vector512.ConditionalSelect(mask, r, zero);
+            }
+            var any = Vector512.GreaterThan(positive, zero);
+            var inv = Vector512<double>.One / Vector512.ConditionalSelect(any, positive, Vector512<double>.One);
+            for (int a = 0; a < Count; a++)
+            {
+                var p = Vector512.Max(zero, Vector512.LoadUnsafe(ref regret[a][i])) * inv;
+                Vector512.ConditionalSelect(any, p, uniform).StoreUnsafe(ref Play[a][i]);
+            }
         }
     }
 }
@@ -126,12 +178,12 @@ internal static class Maths
     // At a late river decision only a fraction of the opponent states can
     // still reach the node. Accumulate just those columns. Keep eight partial
     // sums per output so skipping zero reach never reorders nonzero products.
-    internal static void ChanceProduct(double[] rows, double[] columns, double[] x, double[] output, int n)
+    internal static void ChanceProduct(double[] rows, double[] columns, double[] x, double[] output, int n, int rowBase = 0)
     {
         int count = 0;
         for (int k = 0; k < x.Length; ++k) count += x[k] != 0 ? 1 : 0;
         if (count == 0) { Array.Clear(output); return; }
-        if (count * 2 > x.Length) { Product(rows, x, output, n); return; }
+        if (count * 2 > x.Length) { Product(rows, x, output, n, rowBase); return; }
         Span<double> sums = stackalloc double[8 * n];
         ref var start = ref System.Runtime.InteropServices.MemoryMarshal.GetReference(sums);
         for (int block = 0; block < x.Length; block += n)
@@ -143,7 +195,7 @@ internal static class Maths
                 if (w == 0) continue;
                 var factor = Vector512.Create(w);
                 ref var dest = ref sums[(j & 7) * n];
-                ref var src = ref columns[(block + j) * n];
+                ref var src = ref columns[(rowBase + block + j) * n];
                 for (nuint i = 0; i < (uint)n; i += 8)
                     (Vector512.LoadUnsafe(ref dest, i) + factor * Vector512.LoadUnsafe(ref src, i)).StoreUnsafe(ref dest, i);
             }
@@ -160,7 +212,7 @@ internal static class Maths
 
     // One matrix per shared public observation. The actor and opponent vectors
     // concatenate the private states of those blocks in the same order.
-    public static void Product(double[] m, double[] x, double[] output, int n)
+    public static void Product(double[] m, double[] x, double[] output, int n, int rowBase = 0)
     {
         if (Vector512.IsHardwareAccelerated && Vector<double>.Count == 4 && (n & 7) == 0)
         {
@@ -171,13 +223,13 @@ internal static class Maths
             {
                 var sum = Vector512<double>.Zero;
                 for (int j = 0; j < n; j += 8)
-                    sum += Vector512.LoadUnsafe(ref m[i * n + j]) * Vector512.LoadUnsafe(ref x[block + j]);
+                    sum += Vector512.LoadUnsafe(ref m[(rowBase + i) * n + j]) * Vector512.LoadUnsafe(ref x[block + j]);
                 output[i] = Vector.Sum((sum.GetLower() + sum.GetUpper()).AsVector());
             }
             return;
         }
         for (int block = 0; block < x.Length; block += n)
-        for (int i = block; i < block + n; ++i) output[i] = Dot(m, i * n, x, block, n);
+        for (int i = block; i < block + n; ++i) output[i] = Dot(m, (rowBase + i) * n, x, block, n);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

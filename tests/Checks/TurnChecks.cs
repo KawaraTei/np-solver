@@ -4,8 +4,35 @@ using static Check;
 
 internal static class TurnChecks
 {
+    private static void Discounting()
+    {
+        var unit = Enumerable.Repeat(1d, 48).ToArray();
+        var weights = unit.Select((_, i) => i / 48d).ToArray();
+        var zero = new double[unit.Length];
+        var fast = new Strategy(3, unit.Length);
+        var scalar = new Strategy(3, unit.Length);
+        // Supplying an explicit prior selects the generic, hand-by-hand path.
+        for (int step = 1; step <= 11; ++step)
+        {
+            for (int a = 0; a < fast.Count; ++a)
+            for (int h = 0; h < unit.Length; ++h)
+                scalar.Value[a][h] = fast.Value[a][h] = (h * (step + 5 * a) % 13 - 6) * .025;
+            fast.DiscountedUpdate(weights, zero, step);
+            scalar.DiscountedUpdate(weights, zero, step, unit);
+        }
+        var avg = fast.Average();
+        var expected = scalar.Average();
+        fast.Restart();
+        for (int a = 0; a < fast.Count; ++a)
+        {
+            That(avg[a].SequenceEqual(expected[a]), "Discounting changed the strategy");
+            That(fast.Average()[a].All(x => x == 1d / fast.Count), "Group restart kept an old policy");
+        }
+    }
+
     public static void Run(Equity eq, string basicCache, string turnCache)
     {
+        Discounting();
         var basic = Runouts.Load(basicCache, eq);
         var turns = Runouts.Load(turnCache, eq);
         That(basic.Turns == 1 && basic.PublicFlops == 1 && turns.Turns > 1 && basic.Flops == turns.Flops &&
@@ -55,6 +82,12 @@ internal static class TurnChecks
                 Maths.Product((showdown ? street.Win : street.Mass)[hero], sparse, reference, street.Width);
                 street.Multiply(hero, showdown, sparse, actual);
                 That(actual.SequenceEqual(reference), "Sparse reach changed the arithmetic order");
+                if (turns.PublicFlops > 1)
+                {
+                    var part = new double[street.Width];
+                    street.Multiply(hero, showdown, sparse[^street.Width..], part, turns.PublicFlops - 1);
+                    That(part.SequenceEqual(reference[^street.Width..]), "Public group offset");
+                }
             }
             if (turns.PublicFlops == 1) continue;
             // No private ace or king in Q2s vs A6o except one A. The highest

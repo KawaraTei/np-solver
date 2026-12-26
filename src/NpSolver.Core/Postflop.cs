@@ -25,7 +25,7 @@ internal sealed class Postflop
     private readonly List<Node> nodes = [];
     private readonly Node root;
     private readonly double[] ones;
-    private int t;
+    private int t, group;
 
     public Postflop(Joint chance, Rules rules, double pot, double stack)
     {
@@ -33,7 +33,7 @@ internal sealed class Postflop
         this.rules = rules;
         this.pot = pot;
         this.stack = stack;
-        ones = Enumerable.Repeat(1d, chance.Flops).ToArray();
+        ones = Enumerable.Repeat(1d, chance.Streets[0].Width).ToArray();
         root = Build(0, 0, 0, 0, 0);
     }
 
@@ -52,34 +52,50 @@ internal sealed class Postflop
             double to = Math.Min(stack, facing + more);
             edges.Add(new(Build(street, 1 - actor, facing, to, raises + 1)));
         }
-        var node = new Node(actor, street, chance.Streets[street].Size,
-            river ? 0 : chance.Streets[street + 1].Size, edges.ToArray());
+        var node = new Node(actor, street, chance.Streets[street].Width,
+            river ? 0 : chance.Streets[street + 1].Width, edges.ToArray());
         nodes.Add(node);
         return node;
     }
 
     public (ReturnTable Values, double Gain) Solve(int steps)
     {
-        var output = new double[chance.Flops];
-        for (t = 1; t <= steps; ++t)
+        // Both seats know the public group. No information set or private
+        // observation spans two groups. Working on one at a time keeps the
+        // chance matrices and regret tables hot, even with concurrent trees.
+        var output = new double[ones.Length];
+        double[][] played = [new double[chance.Flops], new double[chance.Flops]];
+        double[][] best = [new double[chance.Flops], new double[chance.Flops]];
+        var values = new ReturnTable(chance.River.Mass[0].Length);
+        for (group = 0; group * ones.Length < chance.Flops; ++group)
         {
-            Visit(root, 0, ones, ones, output, false);
-            Visit(root, 1, ones, ones, output, false);
+            if (group != 0)
+                foreach (var n in nodes) n.Policy.Restart();
+            for (t = 1; t <= steps; ++t)
+            {
+                Visit(root, 0, ones, ones, output, false);
+                Visit(root, 1, ones, ones, output, false);
+            }
+            foreach (var n in nodes) n.Policy.SetPlay(n.Policy.Average());
+            t = 0;
+            for (int hero = 0; hero < 2; ++hero)
+            {
+                Visit(root, hero, ones, ones, output, false);
+                output.CopyTo(played[hero], group * ones.Length);
+                Visit(root, hero, ones, ones, output, true);
+                output.CopyTo(best[hero], group * ones.Length);
+            }
+            Export(root, ones, ones, values);
         }
-        foreach (var n in nodes) n.Policy.SetPlay(n.Policy.Average());
-        t = 0;
+        // Sum in the same order as a traversal of the entire tree.
         double gain = 0;
         var expected = new double[2];
         for (int hero = 0; hero < 2; ++hero)
         {
-            Visit(root, hero, ones, ones, output, false);
-            expected[hero] = output.Sum();
+            expected[hero] = played[hero].Sum();
             gain -= expected[hero];
-            Visit(root, hero, ones, ones, output, true);
-            gain += output.Sum();
+            gain += best[hero].Sum();
         }
-        var values = new ReturnTable(chance.River.Mass[0].Length);
-        Export(root, ones, ones, values);
         double oop = 0, ip = 0;
         for (int k = 0; k < values.Visits.Length; ++k)
         {
@@ -121,11 +137,11 @@ internal sealed class Postflop
                 double won = total - rules.Fee(total);
                 // At the acting player's decision fold and call face exactly
                 // the same opponent reach. On the opponent's turn it changes.
-                if (!haveMass) round.Multiply(hero, false, y, n.Scratch);
+                if (!haveMass) round.Multiply(hero, false, y, n.Scratch, group);
                 haveMass = acting;
                 if (edge.Folded == -1)
                 {
-                    round.Multiply(hero, true, y, v);
+                    round.Multiply(hero, true, y, v, group);
                     for (int i = 0; i < output.Length; i++) v[i] = v[i] * won - n.Scratch[i] * matched;
                 }
                 else
@@ -183,13 +199,13 @@ internal sealed class Postflop
             double won = total - rules.Fee(total);
             double aNet = (edge.Folded == 1 ? won : 0) - edge.Matched;
             double bNet = (edge.Folded == 0 ? won : 0) - edge.Matched;
-            int stride = chance.States / x.Length;
-            int width = chance.River.Width, nHands = width / stride;
-            for (int i = 0; i < chance.States; ++i)
+            int stride = chance.River.Width / x.Length;
+            int width = chance.River.Width;
+            for (int i = 0; i < width; ++i)
             {
                 double xi = x[i / stride];
-                int k = i * width, start = i / width * nHands;
-                for (int j = start; j < start + nHands; ++j)
+                int k = (group * width + i) * width;
+                for (int j = 0; j < y.Length; ++j)
                 {
                     double pxy = xi * y[j];
                     if (pxy == 0) { k += stride; continue; }

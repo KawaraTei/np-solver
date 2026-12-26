@@ -17,11 +17,11 @@ internal sealed class Joint
         public readonly double[][]? WinT = Maths.UsesColumns(n) ?
             [new double[n * n * groups], new double[n * n * groups]] : null;
 
-        public void Multiply(int hero, bool showdown, double[] reach, double[] result)
+        public void Multiply(int hero, bool showdown, double[] reach, double[] result, int group = 0)
         {
             var matrix = showdown ? Win[hero] : Mass[hero];
-            if (WinT == null) Maths.Product(matrix, reach, result, Width);
-            else Maths.ChanceProduct(matrix, showdown ? WinT[hero] : Mass[1 - hero], reach, result, Width);
+            if (WinT == null) Maths.Product(matrix, reach, result, Width, group * Width);
+            else Maths.ChanceProduct(matrix, showdown ? WinT[hero] : Mass[1 - hero], reach, result, Width, group * Width);
         }
     }
 
