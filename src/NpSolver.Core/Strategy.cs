@@ -1,0 +1,113 @@
+using System.Numerics;
+using System.Runtime.CompilerServices;
+
+namespace NpSolver;
+
+using static Cards;
+
+// Action-major arrays. Counterfactual values include our opponent's reach, never our own.
+internal sealed class Strategy
+{
+    public readonly double[][] Play;
+    public readonly double[][] Value;
+    private readonly double[][] regret;
+    private readonly double[][] sum;
+    private readonly double[] total;
+    public int Count => Play.Length;
+
+    public Strategy(int actions, int hands = Classes)
+    {
+        Play = Matrix(actions, hands);
+        Value = Matrix(actions, hands);
+        regret = Matrix(actions, hands);
+        sum = Matrix(actions, hands);
+        total = new double[hands];
+        foreach (var row in Play) Array.Fill(row, 1.0 / actions);
+    }
+
+    private static double[][] Matrix(int actions, int hands)
+        => Enumerable.Range(0, actions).Select(_ => new double[hands]).ToArray();
+
+    // Regret matching+ and linear averaging, used on alternating player traversals.
+    public void Update(double[] reach, double[] expected, double weight)
+    {
+        for (int i = 0; i < expected.Length; i++)
+        {
+            double scale = weight * reach[i], positive = 0;
+            for (int a = 0; a < Count; a++)
+            {
+                sum[a][i] += scale * Play[a][i];
+                double r = Math.Max(0, regret[a][i] + (Value[a][i] - expected[i]));
+                regret[a][i] = r;
+                positive += r;
+            }
+            total[i] += scale;
+            if (positive > 0)
+            {
+                double inv = 1.0 / positive;
+                for (int a = 0; a < Count; a++) Play[a][i] = regret[a][i] * inv;
+            }
+            else
+                for (int a = 0; a < Count; a++) Play[a][i] = 1.0 / Count;
+        }
+    }
+
+    public double[][] Average()
+    {
+        var result = Matrix(Count, total.Length);
+        for (int a = 0; a < Count; ++a)
+        for (int i = 0; i < total.Length; ++i)
+            result[a][i] = total[i] > 0 ? sum[a][i] / total[i] : Play[a][i];
+        return result;
+    }
+
+    public void SetPlay(double[][] values)
+    {
+        for (int a = 0; a < Count; a++) values[a].CopyTo(Play[a], 0);
+    }
+}
+
+internal static class Maths
+{
+    public static readonly double[] One = Enumerable.Repeat(1d, Classes).ToArray();
+    public static double Mean(double[] values)
+    {
+        double s = 0;
+        for (int i = 0; i < Classes; ++i) s += Combos(i) * values[i];
+        return s / Pairs;
+    }
+
+    public static void Product(double[] m, double[] x, double[] output)
+    {
+        int n = x.Length;
+        for (int i = 0; i < output.Length; ++i) output[i] = Dot(m, i * n, x);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static double Dot(double[] m, int start, double[] x)
+    {
+        int n = x.Length, i = 0, w = Vector<double>.Count;
+        var s = Vector<double>.Zero;
+        var t = Vector<double>.Zero;
+        for (; i <= n - 2 * w; i += 2 * w)
+        {
+            s += new Vector<double>(m, start + i) * new Vector<double>(x, i);
+            t += new Vector<double>(m, start + i + w) * new Vector<double>(x, i + w);
+        }
+        double result = Vector.Sum(s + t);
+        for (; i < n; ++i) result += m[start + i] * x[i];
+        return result;
+    }
+}
+
+// The ante is already in the middle. Stack always denotes chips available for betting, including live blinds.
+public sealed record Rules(double Stack, double Rake = 0, double Cap = 0, double Dead = 0)
+{
+    public double Fee(double matchedPot) => Math.Min(Cap, matchedPot * Rake);
+
+    public void Check()
+    {
+        if (!(Stack is > 1 and <= 1000 && Rake is >= 0 and < 1 && Cap is >= 0 and <= 1000 && Dead is >= 0 and <= 100))
+            throw new ArgumentException("Invalid stack, rake, cap or dead money.");
+    }
+}
