@@ -15,7 +15,11 @@ internal sealed record FieldSettings(int Stack, Seat[] Openers);
 internal sealed record Focus(int Stack, int Turns, int Postflop, int? PublicFlops = null);
 internal sealed record ActiveProfile(int Stack, Chance Chance, Accuracy Accuracy, MultiAccuracy? ThreeWayAccuracy);
 internal sealed record ThreeSettings(Line[] Lines, double Squeeze, int Samples, MultiAccuracy Accuracy,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FieldSettings? Field = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FieldSettings? Field = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SqueezePlusCallStack = null)
+{
+    public double? Multiplier(int stack, bool solveOpen) => solveOpen && stack == SqueezePlusCallStack ? null : Squeeze;
+}
 internal sealed record Settings(string Name, int[] Stacks, Seat[] Seats, double Rake, double Cap,
     Sizing Sizing, Chance Chance, Accuracy Accuracy, int Workers, int? LimpRounds = null, ThreeSettings? ThreeWay = null,
     Focus? Focus = null)
@@ -72,6 +76,9 @@ internal sealed record Settings(string Name, int[] Stacks, Seat[] Seats, double 
                 field.Openers.Distinct().Count() != field.Openers.Length ||
                 field.Openers.Any(s => s >= Seat.SB || !Seats.Contains(s))))
                 throw new ArgumentException("Select a listed field stack and distinct openers up through BTN.");
+            if (tri.SqueezePlusCallStack is int depth && (!Stacks.Contains(depth) ||
+                tri.Field?.Stack != depth && !tri.Lines.Any(l => l.SolveOpen && (l.Stack == null || l.Stack == depth))))
+                throw new ArgumentException("Choose a stack with jointly solved opening decisions for squeezePlusCallStack.");
             tri.Accuracy.Check();
         }
         if (Chance.Turns is < 2 or > 8 || Chance.Flops * (Chance.Turns ?? 1) > 64)
@@ -215,7 +222,7 @@ internal static class Batch
         {
             var tri = cfg.ThreeWay!;
             var tree = new Squeeze.OpeningField(LoadProjection(cfg, cacheDir, eq, log, cancel), rules,
-                cfg.SizesFor(opener, stack), opener, tri.Squeeze);
+                cfg.SizesFor(opener, stack), opener, tri.Multiplier(stack, true));
             var boards = new ThreeBoards(cfg.Chance.Flops, cfg.Workers, log, cancel);
             result = tree.Solve(data, boards, tri.Accuracy, cfg.Workers, cancel: cancel);
         }
@@ -225,7 +232,7 @@ internal static class Batch
             var tri = cfg.ThreeWay!;
             var range = line.SolveOpen ? null : Solution.Pack("", stack, Basic(), []).Nodes[0].Actions.Single(a => a.Move == Move.Open).Mix;
             var tree = new Squeeze(LoadProjection(cfg, cacheDir, eq, log, cancel), rules, cfg.SizesFor(opener, stack),
-                opener, line.Caller, range, tri.Squeeze);
+                opener, line.Caller, range, tri.Multiplier(stack, line.SolveOpen));
             var boards = new ThreeBoards(cfg.Chance.Flops, cfg.Workers, log, cancel);
             result = SqueezeEngine.Solve(tree, data, boards, tri.Accuracy, cfg.Workers, cancel: cancel);
         }
@@ -273,7 +280,7 @@ internal static class Batch
                 var profile = profiles[field.Stack];
                 string key = Hash(JsonSerializer.SerializeToUtf8Bytes(new {
                     Algorithm = "field-1", cfg.Rake, cfg.Cap, Sizing = cfg.SizesFor(opener, field.Stack),
-                    profile.Chance, multi.Squeeze, multi.Samples, profile.ThreeWay!.Accuracy
+                    profile.Chance, Squeeze = multi.Multiplier(field.Stack, true), multi.Samples, profile.ThreeWay!.Accuracy
                 }, Json))[..16];
                 jobs.Add(new(field.Stack, opener, key, Field: true));
             }
@@ -286,7 +293,7 @@ internal static class Batch
                 string key = line.SolveOpen ? Hash(JsonSerializer.SerializeToUtf8Bytes(new {
                     Algorithm = profile.Chance.Turns == null ? "joint-1" : "joint-turn-dcfr-1",
                     cfg.Rake, cfg.Cap, Sizing = cfg.SizesFor(line.Opener, stack),
-                    profile.Chance, multi.Squeeze, multi.Samples, Accuracy = accuracy
+                    profile.Chance, Squeeze = multi.Multiplier(stack, true), multi.Samples, Accuracy = accuracy
                 }, Json))[..16] : Hash(JsonSerializer.SerializeToUtf8Bytes(new {
                     Algorithm = "sq-1", BaseKey = Key(line.Opener, stack), multi.Squeeze, multi.Samples, Accuracy = accuracy
                 }, Json))[..16];
@@ -381,7 +388,8 @@ internal static class Batch
             if (job.Field)
             {
                 var tri = profile.ThreeWay!;
-                var tree = new Squeeze.OpeningField(projection!, rules, cfg.SizesFor(job.Seat, job.Stack), job.Seat, tri.Squeeze);
+                var tree = new Squeeze.OpeningField(projection!, rules, cfg.SizesFor(job.Seat, job.Stack), job.Seat,
+                    tri.Multiplier(job.Stack, true));
                 result = tree.Solve(runouts, boards!, tri.Accuracy, inside, (p, r) =>
                 {
                     history.Add(p);
@@ -399,7 +407,8 @@ internal static class Batch
                     range = first.Nodes[0].Actions.Single(a => a.Move == Move.Open).Mix;
                 }
                 var cfg3 = profile.ThreeWay!;
-                var tree = new Squeeze(projection!, rules, cfg.SizesFor(job.Seat, job.Stack), job.Seat, caller, range, cfg3.Squeeze);
+                var tree = new Squeeze(projection!, rules, cfg.SizesFor(job.Seat, job.Stack), job.Seat, caller, range,
+                    cfg3.Multiplier(job.Stack, job.SolveOpen));
                 result = SqueezeEngine.Solve(tree, runouts, boards!, cfg3.Accuracy, inside, (p, r) =>
                 {
                     history.Add(p);

@@ -11,7 +11,9 @@ public sealed partial class Squeeze
     private readonly Projection projection;
     private readonly Rules rules;
     private readonly Sizing sizes;
-    private readonly double squeeze, dead, initialMass;
+    private readonly double dead, initialMass;
+    // A null multiplier prices a squeeze as a direct 3-bet plus one full call.
+    private readonly double? squeeze;
     private readonly Seat[] seats;
     private readonly Seat? fieldThird;
     private double[]? priorToResponse;
@@ -52,17 +54,17 @@ public sealed partial class Squeeze
     }
 
     public Squeeze(Projection projection, Rules rules, Sizing sizes, Seat opener, Seat caller,
-        double[]? openingRange, double squeezeMultiple)
+        double[]? openingRange, double? squeezeMultiple)
         : this(projection, rules, sizes, opener, caller, openingRange, squeezeMultiple, null) { }
 
     private Squeeze(Projection projection, Rules rules, Sizing sizes, Seat opener, Seat caller,
-        double[]? openingRange, double squeezeMultiple, Seat? fieldThird)
+        double[]? openingRange, double? squeezeMultiple, Seat? fieldThird)
     {
         sizes.Check();
         rules.Check();
         if (opener < Seat.UTG || opener >= caller || caller >= Seat.BB ||
             openingRange != null && (openingRange.Length != Classes || openingRange.Any(x => !(x is >= 0 and <= 1))) ||
-            !(squeezeMultiple is >= 2 and <= 12) || sizes.Opens[(int)opener] >= rules.Stack)
+            !(squeezeMultiple is null or >= 2 and <= 12) || sizes.Opens[(int)opener] >= rules.Stack)
             throw new ArgumentException("Check positions, opening range, stack, and squeeze multiple.");
         this.projection = projection;
         this.rules = rules;
@@ -153,12 +155,14 @@ public sealed partial class Squeeze
                 var seat = seats[actor];
                 bool ip = seat.IsIpTo(seats[raiser]);
                 bool squeezing = level == 2 && actor == 2 && live == 7;
-                double mult = squeezing ? squeeze : level == 2 ?
+                bool fixedMultiple = squeezing && squeeze.HasValue;
+                double mult = fixedMultiple ? squeeze!.Value : level == 2 ?
                     ip ? sizes.ThreeIp : seat == Seat.SB ? sizes.ThreeSb : sizes.ThreeBb :
                     ip ? sizes.FourIp : sizes.FourOop;
-                Seat? direct = level == 2 && !squeezing ? seat :
+                Seat? direct = level == 2 && !fixedMultiple ? seat :
                     level == 3 && actor == 0 && live != 7 ? seats[raiser] : null;
                 double size = sizes.Reraise(rules.Stack, seats[0], direct, level, facing, mult, facing + lastRaise);
+                if (squeezing && !fixedMultiple) size = (double)((decimal)size + (decimal)facing);
                 if (size < rules.Stack) Add(squeezing ? Move.Squeeze : level == 2 ? Move.ThreeBet : Move.FourBet, size, "r");
             }
             Add(Move.Jam, rules.Stack, "j");

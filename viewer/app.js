@@ -864,9 +864,10 @@ $("#model").onclick = () => {
     const scope = tree.solveOpen ? trio + "の3人を" + tree.opener + "の初手から同時に計算します。" +
       tree.caller + "が降りた後もBBに手番が回ります。" :
       "基本モデルの" + tree.opener + "のオープンレンジを固定し、" + trio + "の3人で計算します。";
-    if (tree.field) section("後続席の判断", tree.opener + "の初手から後ろの席を順に計算します。2人が応じると残りの未参加席はフォールド固定です。先行フォールドは、参加済みの1人または2人の手札を条件に独立と近似します。スクイーズはオープンの" + cfg.squeeze + "倍です。");
-    else section("コールドコールとスクイーズ", scope + "他の席はフォールド固定です。" + tree.caller +
-      "がコールした後のBBのレイズ（SQ）は、オープンの" + cfg.squeeze + "倍です。");
+    const squeeze = (tree.field || tree.solveOpen) && cfg.squeezePlusCallStack === tree.stack ?
+      "スクイーズは直接の3ベット額にオープン額1人分を足します。" : "スクイーズはオープンの" + cfg.squeeze + "倍です。";
+    if (tree.field) section("後続席の判断", tree.opener + "の初手から後ろの席を順に計算します。2人が応じると残りの未参加席はフォールド固定です。先行フォールドは、参加済みの1人または2人の手札を条件に独立と近似します。" + squeeze);
+    else section("コールドコールとスクイーズ", scope + "他の席はフォールド固定です。" + squeeze);
     section("配札と勝率", "3人の6枚は重複しないように配り、途中で降りた人の手札も考慮します。配れる手札の組み合わせごとに" +
       cfg.samples.toLocaleString("ja") + "回ボードを抽選し、同着時はポットを等分します。");
     section("コール後の近似", headsUp + "3人でフロップを見た場合はフロップとリバーでポットの50%、80%をベットでき、応答はコールとフォールドです。");

@@ -15,9 +15,10 @@ internal static class ThreeChecks
         for (int i = 0; i < Classes; i++)
         for (int j = 0; j < Classes; j++)
             Near(prior[i,j], exact[i * Classes + j], 2e-12, "Pass given two hands");
-        var sizing = new Sizing([2,2,2.3,2.5,3], 3.2, 4.2, 4.4, 2.25, 2.5);
+        var sizing = new Sizing([2,2,2.3,2.5,3], 3.2, 4.2, 4.4, 2.25, 2.5,
+            Direct: new(100, [new(Seat.CO, Seat.BB, 13.5), new(Seat.CO, Seat.SB, 11.5)]));
         var rules = new Rules(100, .05, 4);
-        var tree = new Squeeze.OpeningField(projection, rules, sizing, opener, 5);
+        var tree = new Squeeze.OpeningField(projection, rules, sizing, opener, null);
         var clock = System.Diagnostics.Stopwatch.StartNew();
         tree.Train(count);
         var result = tree.Finish();
@@ -36,7 +37,7 @@ internal static class ThreeChecks
         Near(nodes[group + "-BB"].Pot, sizing.Opens[(int)opener] + 1.5, 1e-10, "Direct BB pot");
         if (opener == Seat.BTN)
         {
-            var three = new Squeeze(projection, rules, sizing, opener, Seat.SB, null, 5);
+            var three = new Squeeze(projection, rules, sizing, opener, Seat.SB, null, null);
             three.Train(count);
             var other = three.Finish();
             Near(result.OpenRate, other.OpenRate, 1e-10, "BTN field vs joint");
@@ -46,6 +47,13 @@ internal static class ThreeChecks
         {
             var sb = nodes[group + "-BTN-c-SB"];
             var bb = nodes[group + "-BTN-c-BB"];
+            if (opener == Seat.CO)
+            {
+                Near(bb.Choices.Single(c => c.Move == Move.Squeeze).To, 15.8, 1e-10, "BB squeeze after BTN call");
+                Near(sb.Choices.Single(c => c.Move == Move.Squeeze).To, 13.8, 1e-10, "SB squeeze after BTN call");
+                Near(nodes[group + "-SB-c-BB"].Choices.Single(c => c.Move == Move.Squeeze).To, 15.8,
+                    1e-10, "SB call adds the whole open including the blind");
+            }
             That(sb.Actor == Seat.SB && sb.Choices[0].Next == bb.Id, "SB must act after BTN flat, before BB");
             Near(bb.Pot, sizing.Opens[(int)opener] * 2 + 1.5, 1e-10, "No double blind");
             // Direct enumeration independent of the SIMD projection. At this
@@ -82,7 +90,8 @@ internal static class ThreeChecks
         var sizing = new Sizing([2, 2, 2.3, 2.5, 3], 3.2, 4.2, 4.4, 2.25, 2.5,
             Direct: new(100, [new(Seat.BTN, Seat.BB, 13, 27), new(Seat.BTN, Seat.SB, 12, 25)]));
         var rules = new Rules(100, .05, 4);
-        var tree = new Squeeze(new Projection(eq, chance), rules, sizing, Seat.BTN, Seat.SB, null, 5);
+        var projection = new Projection(eq, chance);
+        var tree = new Squeeze(projection, rules, sizing, Seat.BTN, Seat.SB, null, 5);
         var clock = System.Diagnostics.Stopwatch.StartNew();
         tree.Train(count);
         var result = tree.Finish();
@@ -104,6 +113,12 @@ internal static class ThreeChecks
         Near(nodes[sb.Id + "-r-c-r"].Facing, 27, 1e-10, "Cold call excludes direct 4-bet");
         Near(nodes[call.Id + "-r-r"].Facing, 28.1, 1e-10, "4-bet against squeeze keeps multiplier");
         Near(call.Choices.Single(c => c.Move == Move.Squeeze).To, 12.5, 1e-10, "BB squeeze");
+        var plus = new Squeeze(projection, rules, sizing, Seat.BTN, Seat.SB, null, null);
+        plus.Train(1);
+        var revised = plus.Finish().Spots.ToDictionary(n => n.Id);
+        Near(revised[fold.Id + "-r"].Facing, 13, 1e-10, "Unchanged direct BB amount");
+        Near(revised[call.Id + "-r"].Facing, 15.5, 1e-10, "Squeeze plus one full call");
+        Near(revised[call.Id + "-r-f"].Pot, 20.5, 1e-10, "SB facing new price after BTN folds");
         // Direct weighted sums over the BTN and folded SB. BB checkdown
         // equity must account for both hands and only the additional call.
         foreach (string name in new[] { "AA", "99", "A5s", "76o" })

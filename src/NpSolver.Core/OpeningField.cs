@@ -43,7 +43,7 @@ public sealed partial class Squeeze
         private bool finished;
         public static string Group(Seat opener) => opener + ".field";
 
-        public OpeningField(Projection projection, Rules rules, Sizing sizes, Seat opener, double squeezeMultiple)
+        public OpeningField(Projection projection, Rules rules, Sizing sizes, Seat opener, double? squeezeMultiple)
         {
             if (opener < Seat.UTG || opener > Seat.BTN) throw new ArgumentOutOfRangeException(nameof(opener));
             this.projection = projection;
