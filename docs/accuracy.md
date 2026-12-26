@@ -118,6 +118,23 @@ HJ・UTGでは手札を覚える利益が減るが、BTNでは増える。HJに�
 
 さらにAllでプリフロップから基本表を解き直した。HJに対するBBはコール一致が81.8→82.5%、レイズ一致が60.5→64.6%。54s〜T9sのレイズ率は0.1→19.2%に増えた。ただしA7oは91.9%フォールド、54oはほぼ全コールで、いずれも公開図と離れている。BTNに対してはコール一致85.0→83.4%、レイズ一致69.0→65.4%と逆に下がった。2並列でBTN約31分、HJ約44分、最大作業セット3,826MiB。他のバッチとも並行した実測である。
 
+### 同じ勝率で、どの強さの相手に勝っているか
+
+さらにリバーの分類を変え、相手の強さ別の勝ち・負けの分布を使った（Opponent）。自分が覚える状態数も、フロップ・ターンでの分類もAllと同じ。両手札が決まった状態で相手の強さを参照して行動することはできない。[分類と検証の方法](comparison.md#ポットに残ったレンジでの再分類)。
+
+表の左は学習1931→評価2701、右は学習2701→評価1931。BBが元の手札を覚えた場合の追加利益で、単位はそのポットに入った場合のbb。
+
+|相手|BBの行動|All|Opponent|
+|---|---|---:|---:|
+|BTN|コール|0.251 / 0.252|0.247 / 0.245|
+|HJ|コール|0.271 / 0.281|0.252 / 0.259|
+|UTG|コール|0.266 / 0.256|0.243 / 0.239|
+|BTN|3ベットにコール|1.119 / 1.128|0.989 / 0.964|
+|HJ|3ベットにコール|1.037 / 1.026|0.890 / 0.949|
+|UTG|3ベットにコール|0.995 / 0.973|0.796 / 0.810|
+
+2つの標本の役割を入れ替えても、6ポットすべてで追加利益が減った。特に3ベットがコールされた後の差が大きい。一方で依然0.8〜1bb程度の追加利益があり、この指標だけから個々のプリフロップの手の選択やサイズの精度は判断できない。
+
 ## ボード情報とベット候補
 
 3回抽選で条件を一つずつ変更した。ここでのボード分類は学習、採点ともに乱数1931。対戦する両レンジは固定したまま。
@@ -175,10 +192,11 @@ dotnet $solver recall library .local/cache 100 BTN.SB.BB.joint-o-f --table=$trai
 dotnet $solver recall library .local/cache 100 HJ-BB --table=$train --replay=$test A7o 54o 65o 54s
 dotnet $solver recall library .local/cache 100 UTG-BB --table=$train --replay=$test A7o 54o 65o 54s
 dotnet $solver recall library .local/cache 100 HJ-BB --table=$train --replay=$test --range-all A7o 54o 65s
+dotnet $solver recall library .local/cache 100 HJ-BB --table=$train --replay=$test --range-opponent A7o 54o 65s
 dotnet $solver recall library .local/cache 100 HJ-BB --table=$train --replay=$test --flop-bets=33,75 A7o 54o 65s
 node tools/bb.mjs library 100 BTN.SB.BB.joint-o-f --split A7o T9o
 ```
 
 均等分類のファイル名は `NP-FLOP-HIGH-1-4-16-3-8-1931.bin` と末尾が `2701.bin` のもの。後者は標準設定の `chance.seed` を2701にした設定で `cache` を実行する。8回抽選は `strengthDraws` を8に変更して前処理する。3回抽選・100bbの配札表は1つ約3.26GiB。別々の乱数、抽選数、ボードの分類で作った表はディスク上で別ファイルになる。
 
-`--range-all` を `--range-river` にするとリバーのみを再分類する。プリフロップから計算する場合は `focus.rangeGrouping` を `"All"` または `"River"` に設定する。ボード分類を替える場合は `focus.riverSignal` を `"Flush"` または `"FourStraight"` 、あるいは `focus.flopSignal` を `"Distribution"` とする。
+`--range-all` を `--range-river` にするとリバーのみを再分類する。プリフロップから計算する場合は `focus.rangeGrouping` を `"All"`、`"River"`、`"Opponent"` のいずれかに設定する。ボード分類を替える場合は `focus.riverSignal` を `"Flush"` または `"FourStraight"` 、あるいは `focus.flopSignal` を `"Distribution"` とする。
