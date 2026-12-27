@@ -5,6 +5,7 @@ import { gzipSync, gunzipSync } from "node:zlib";
 import config from "../viewer/boards-btn-bb.json" with { type: "json" };
 import { boardBytes, boardCatalog, digest, filename } from "./board-catalog.mjs";
 import { project, overview, startBoard } from "./board-pack.mjs";
+import { packProfiles } from "./horizon-profile.mjs";
 
 const [raw, library, ...ids] = process.argv.slice(2);
 if (!library) throw Error("node tools/boards.mjs <results> <library> [board IDs...]");
@@ -83,6 +84,10 @@ for (const example of selected) {
   book.boards.push({...example,file,equityFile,horizonFile,summary,flop:{...overview(packed),
     iterations:packed.iterations,gap:percent,ev:packed.ev,gain:packed.gain}});
   console.log(example.id,summary.map(s=>s.count+" streets, "+s.nodes+" decisions, "+s.above+" at limit").join(" / "));
+}
+for (const size of await packProfiles(library,book,files)) {
+  bytes+=size;
+  maxBytes=Math.max(maxBytes,size);
 }
 const temp = join(root,"index-"+process.pid+".tmp");
 await writeFile(temp,JSON.stringify({...book,files:[...files]}));

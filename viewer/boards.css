@@ -290,8 +290,23 @@ button.break-row span:first-child {padding-inline:8px 0;border-left:5px solid va
 #horizonList {margin:-6px 14px 6px}
 #horizonList[hidden],#qualityPanel .compare-link[hidden] {display:none}
 .horizon {font-variant-numeric:tabular-nums}
-.horizon .hz-boards {display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr))}
-.hz-boards button {display:flex;align-items:center;justify-content:center;gap:4px}
+.hz-boards,.hz-boards>.text-button,.hz-counts {display:flex;align-items:center;gap:6px}
+.hz-boards {justify-content:space-between;flex-wrap:wrap}
+.hz-boards .segments {flex:0 1 53%}
+.hz-boards>.candidate-hand {padding:6px}
+.hz-choices {display:grid;grid-template-columns:2fr 3fr;gap:8px}
+.hz-choices select {min-width:0;height:39px;color:var(--white);font:inherit;background:var(--panel);
+  padding:2px 4px;border-radius:7px;border:1px solid #526780}
+.hz-counts {gap:6px 14px;flex-wrap:wrap;font-size:.88em;color:var(--soft)}
+.hz-example {display:grid;gap:2px}
+.hz-example small {color:var(--soft);font-size:max(.76rem,.84em);font-weight:450}
+.hz-status {display:block;font-size:max(.76rem,.84em);margin-top:2px}
+.horizon .hz-overview .hz-row:not(.analysis-head) {padding-block:6px}
+.hz-single .hz-example small {overflow-wrap:anywhere}
+.hz-single .hz-row {padding-block:6px}
+.horizon .hz-overview button {min-height:52px}
+.hz-overview .hz-row[aria-pressed=true]>.hz-example {padding-left:3px}
+.hz-boards .text-button .candidate-hand {gap:0}
 .hz-row {display:grid;grid-template-columns:minmax(0,1fr) repeat(2,20%) 16%;width:100%;text-align:right;gap:6px;
   align-items:center;min-height:41px;border-bottom:1px solid var(--edge);padding:2px 4px}
 .hz-row>:first-child {text-align:left}
@@ -320,6 +335,10 @@ button.break-row span:first-child {padding-inline:8px 0;border-left:5px solid va
   .horizon .analysis-rate span:not(.mini-card) {font-size:.82rem}
 }
 @media(max-width:364px) {
+  .horizon .hz-choices select {font-size:.78rem}
+  .horizon .hz-boards .mini-card {font-size:.8rem}
+  .horizon .hz-boards button {padding-inline:3px}
+  .horizon .hz-counts {gap:4px 10px}
   .hz-row {font-size:.76rem;min-height:38px}
   .horizon .hz-row.analysis-head {font-size:.72rem}
   .horizon .analysis-rate,.horizon .analysis-rate span:not(.mini-card) {font-size:.76rem}

@@ -25,6 +25,8 @@ export async function boardCatalog(library, catalog, strict) {
   const names = new Set(files);
   assert.equal(names.size,files.length);
   assert(files.every(file=>boardFile.test(file)));
+  if (book.profilesFile) assert(names.has(book.profilesFile));
+  if (book.holdingsFile) assert(names.has(book.holdingsFile));
   for (const e of book.boards) {
     const b = spec.boards.find(b=>b.id===e.id);
     assert(names.has(e.file) && names.has(e.equityFile) && b && e.type===b.type);

@@ -80,7 +80,7 @@ async function refresh() {
   study.setAttribute("aria-busy","true");
   const wait=setTimeout(()=>{ $("#wait").hidden=false; },160);
   try {
-    const [id,section="",arg="",hand=""] = location.hash.slice(1).split("/");
+    const [id,section="",arg="",...detail] = location.hash.slice(1).split("/");
     const compare=section==="horizon";
     const [path,pick]=compare?["",""]:[section,arg];
     const chosen=id ? book.boards.find(b=>b.id===id) : book.boards[0];
@@ -98,7 +98,7 @@ async function refresh() {
     study.hidden=study.inert=false;
     study.setAttribute("aria-busy","false");
     window.scrollTo(0,0);
-    if (compare) openComparison(Number(arg),hand);
+    if (compare) openComparison(Number(arg),detail.join("/"));
   } catch (err) { if(token===request) failure(err); }
   finally { clearTimeout(wait); }
 }

@@ -3,6 +3,11 @@ setlocal
 cd /d "%~dp0"
 set "subjects=%*"
 if not defined subjects set "subjects=k-nine a-high"
+if /i "%subjects%"=="--all" (
+  set "subjects="
+  for /f "delims=" %%i in ('node tools/horizon.mjs --ids') do set "subjects=%%i"
+  if not defined subjects goto failed
+)
 set "points=120,240,480,720,960"
 node tools/horizon.mjs --check library %subjects%
 if errorlevel 1 goto failed

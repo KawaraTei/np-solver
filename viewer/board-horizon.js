@@ -1,4 +1,4 @@
-import { decodeRows, label, players } from "./board-data.js";
+import { decodeRows, label, players, rareReach } from "./board-data.js";
 import { cards } from "./river-cards.js";
 import { analyze, features, overlap } from "./board-study.js";
 
@@ -81,4 +81,27 @@ export function split(pairs,axis) {
 
 export function advantage(row,i) {
   return row.ev[i]-Math.max(...row.ev.filter((_,j)=>j!==i));
+}
+
+// Count each example once. Absence of a draw is distinct from choosing
+// the action with zero probability when the draw is available.
+export function across(profiles,index,axis,name) {
+  const tally={up:0,down:0,close:0,small:0,missing:0,pending:0};
+  const rows=profiles.map(p=>{
+    const move=p.moves[index];
+    const g=axis?move[axis][name]:move.all;
+    let status;
+    if (!g) status="missing";
+    else if (Math.min(...g.weight)<.01 || Math.min(...move.all.rate,...p.moves[0].all.rate)<rareReach)
+      status="small";
+    else if (!g.before) status="pending";
+    else {
+      const delta=g.rate[1]-g.rate[0];
+      const drift=sum(g.rate.map((x,i)=>Math.abs(x-g.before[i])),x=>x);
+      status=Math.abs(delta)<.01 || Math.abs(delta)<=drift?"close":delta>0?"up":"down";
+    }
+    tally[status]++;
+    return {id:p.id,status,group:g};
+  });
+  return {tally,rows};
 }

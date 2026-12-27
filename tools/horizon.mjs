@@ -7,8 +7,13 @@ import spec from "../viewer/boards-btn-bb.json" with {type:"json"};
 import { boardBytes, boardCatalog, filename } from "./board-catalog.mjs";
 import { startBoard, project } from "./board-pack.mjs";
 import { decodeRows } from "../viewer/board-data.js";
+import { packProfiles } from "./horizon-profile.mjs";
 
 const [raw, library, ...ids]=process.argv.slice(2);
+if (raw==="--ids") {
+  console.log(spec.boards.map(b=>b.id).join(" "));
+  process.exit(0);
+}
 if (!library || !ids.length || ids.length!==new Set(ids).size)
   throw Error("node tools/horizon.mjs <comparisons or --check> <library> <board IDs...>");
 const {entry,start,catalog}=await startBoard(library,spec);
@@ -72,6 +77,7 @@ for (const id of ids) {
   console.log(id,steps.join(" / "),bytes.length+" bytes");
 }
 for (const name of original) if (!book.boards.some(b=>b.horizonFile===name)) names.delete(name);
+console.log("comparison",await packProfiles(library,book,names),"bytes");
 const temp=join(folder,"horizon-"+process.pid+".tmp");
 await writeFile(temp,JSON.stringify({...book,files:[...names]}));
 await rename(temp,join(folder,"index.json"));
