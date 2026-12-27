@@ -10,10 +10,11 @@ BTN対BB・NL50・100bbのシングルレイズポットを、同じフロップ
 
 |フロップ|CB計|33%|75%|125%|
 |---|---:|---:|---:|---:|
-|[A♠7♦2♣](https://np-preflop.hiyoko-typing.chatgpt.site/boards.html#a-high/cb/0)|26.74 → 24.46%|8.10 → 22.05%|18.64 → 2.33%|<0.01 → 0.08%|
-|[7♠6♠5♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards.html#low-straight/cb/0)|28.18 → 41.56%|<0.01 → 19.38%|26.97 → 22.18%|1.21 → <0.01%|
+|[A♠7♦2♣](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-high/cb/0)|26.74 → 24.46%|8.10 → 22.05%|18.64 → 2.33%|<0.01 → 0.08%|
+|[7♠6♠5♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#low-straight/cb/0)|28.18 → 41.56%|<0.01 → 19.38%|26.97 → 22.18%|1.21 → <0.01%|
+|[J♠8♠3♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#monotone/cb/0)|29.30 → 34.57%|7.54 → 33.51%|21.23 → 1.05%|0.54 → 0.01%|
 |[K♣9♥4♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-rainbow/cb/0)|45.35 → 52.40%|0.11 → 29.76%|29.95 → 0.23%|15.29 → 22.40%|
-|[K♥9♥4♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards.html#k-nine/cb/10)|37.35 → 29.50%|4.29 → 0.09%|20.31 → 4.34%|12.75 → 25.06%|
+|[K♥9♥4♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-nine/cb/10)|37.35 → 29.50%|4.29 → 0.09%|20.31 → 4.34%|12.75 → 25.06%|
 
 ### 役・ドローごとに共通する変化を探す
 
@@ -50,6 +51,21 @@ T♦9♦で75%と33%のEVを比べると、75%の方が0.0024bb高かったの�
 同じ手での選択全体の変化は33.00ptです。同じ設定で720回から960回へ増やしたときは0.74ptと0.80ptで、最適応答による改善幅の合計は初期ポットの0.0032%と0.0090%でした。
 
 3サイズのリバーの賭けありで、A♠7♦2♣と7♠6♠5♦の計算時間は開発PCでそれぞれ約85分、50分でした。並行していた計算やソルバーの版が異なり、時間差をボードだけに帰属できません。ピークメモリはどちらも約5.5GiBです。
+
+### J♠8♠3♠でフラッシュの強さによって分かれた選択
+
+BTNのCB計は29.30%から34.57%に上がりますが、完成フラッシュに限るとほぼ100%から58.05%に下がります。トップペアのCBは8.40%から27.63%に上がり、セカンドペアも5.41%から19.79%に上がりました。
+
+|判断と手札|リバーの賭けなし|リバーの賭けあり|
+|---|---|---|
+|BTN [K♠4♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#monotone/cb/0/Ks4s)|75%に98.33%|33%に96.87%|
+|BTN [9♠6♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#monotone/cb/5/9s6s)|75%に99.94%|チェックが99.99%|
+|33%を受けたBB [A♠4♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#monotone/cb/3/As4s)|R100%に99.81%|R50%に78.62%|
+|33%を受けたBB [K♠9♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#monotone/cb/3/Ks9s)|R50%に99.38%|コールが99.9%超|
+
+リバーの賭けありで、BTNの9♠6♠はチェックのEVが33%より0.058bb高く、BBのK♠9♠はコールのEVがR50%より0.092bb高くなりました。BBのA♠4♠はR100%のEVがR50%より0.237bb低い一方、R50%とコールの差は0.001bb未満です。
+
+全CBに対するBBのレイズ計は6.17%から6.25%でほぼ同じです。内訳はR100%が4.80%から0.01%未満へ、R50%が1.37%から6.25%へ入れ替わりました。CBの額の構成だけをみるとレイズ計に+4.43pt、同じ額・手での選択は−4.34ptと逆向きに動いています。BTNの選択全体の変化は37.31pt、720回から960回の変動は0.82ptと2.38ptでした。
 
 ### K♣9♥4♠とK♥9♥4♠で逆に動くCB率
 
