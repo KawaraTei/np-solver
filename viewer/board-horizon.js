@@ -246,6 +246,23 @@ export function replyProfile(profile,offset=0,axis,name) {
   return {all,parts};
 }
 
+// Equal weight per eligible board. Include small changes in the median,
+// but never replace unavailable hands or unmeasured changes with zero.
+export function trend(profiles,select) {
+  const result={up:[],down:[],close:[],small:[],pending:[],missing:[]};
+  const deltas=[];
+  for (const p of profiles) {
+    const column=select(p), status=column?.status??"missing";
+    result[status].push(p.id);
+    if (status==="up" || status==="down" || status==="close") deltas.push(column.delta);
+  }
+  deltas.sort((a,b)=>a-b);
+  const n=deltas.length;
+  result.median=n?(deltas[(n-1)>>1]+deltas[n>>1])/2:null;
+  result.count=n;
+  return result;
+}
+
 // Count each example once. Absence of a draw is distinct from choosing
 // the action with zero probability when the draw is available.
 export function across(profiles,index,axis,name) {

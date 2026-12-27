@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { boardBytes, boardCatalog } from "./board-catalog.mjs";
 import { roundJson } from "./board-stats.mjs";
-import { actions, selection, split, improvement, advantage, across, experiments, replyProfile } from "../viewer/board-horizon.js";
+import { actions, selection, split, improvement, advantage, across, experiments, replyProfile, trend } from "../viewer/board-horizon.js";
 
 const args=process.argv.slice(2);
 const mode=experiments[Number(args.includes("--sizes"))];
@@ -212,7 +212,16 @@ const directions=profiles[0].moves.map((m,i)=>{
   const facing=reports[0].checkpoints[0].moves[i].cb;
   return {name:m.name,cb:facing,all:across(profiles,i).tally,made:groups("made"),draw:groups("draw")};
 });
-if (output) await writeFile(output,roundJson({source:book.source,config:book.config,
+const replyDirections=reports[0].replies?.map(({name,offset},i)=>{
+  const forGroup=(axis,key)=>trend(profiles,p=>replyProfile(p,offset,axis,key)?.all);
+  const byAxis=axis=>[...new Set(profiles.flatMap(p=>Object.keys(p.moves[1][axis])))]
+    .map(key=>({name:key,...forGroup(axis,key)}));
+  const all=forGroup();
+  const eligible=reports.map(r=>r.replies[i].all).filter(a=>["up","down","close"].includes(a.status));
+  assert.equal(eligible.length,all.count);
+  return {name,offset,all,made:byAxis("made"),draw:byAxis("draw")};
+});
+if (output) await writeFile(output,roundJson({source:book.source,config:book.config,replyDirections,
   arms:["turn","river"],groupColumns:["category","weight0","weight1","rate0","rate1","weightedAbsoluteChange",
     "priorRate0","priorRate1","overlap","withinGroupAbsoluteChange","drift0","drift1"],directions,
   pot:book.pot,behind:book.behind,rake:book.rake,cap:book.cap,cutoff:book.cutoff,reports}));

@@ -15,6 +15,16 @@ BTN対BB・NL50・100bbのシングルレイズポットを、同じフロップ
 |[K♣9♥4♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-rainbow/cb/0)|45.35 → 52.40%|0.11 → 29.76%|29.95 → 0.23%|15.29 → 22.40%|
 |[K♥9♥4♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards.html#k-nine/cb/10)|37.35 → 29.50%|4.29 → 0.09%|20.31 → 4.34%|12.75 → 25.06%|
 
+### 役・ドローごとに共通する変化を探す
+
+[BTNのCB計](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-nine/cb/0/boards//sizes/0)と[BBのレイズ計](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-nine/cb/0/boards//replies/0)の集計を開けます。CB計では33%、75%、125%にも切り替えられます。BBの応答は3つの額を受ける比率で重み付けし、レイズ計のほかに各レイズ額、コール、フォールドを選べます。役かドローの行を押すと、各ボードの頻度を確認できます。
+
+- **増・減**はリバーの賭けを入れたときの差の絶対値が1pt以上で、かつ両条件の720回から960回の変化幅の合計より大きい場合です。変化が小さい場合と反復変動内の場合は**保留**です。
+- **対象**は該当する手の重みが両条件で1%以上のボードです。BBではさらに、その分類の手でCBを受ける確率が両条件でフロップ全体の0.1%以上必要です。分類に該当する手がない例、少数の例、前回の測定がない例は除きます。
+- **中央値**は保留を含む対象の差を並べた中央の値です。偶数なら中央2つの平均です。一部のドローは特定のフロップにしか現れないので、分母も確認してください。典型例を1票ずつ数えており、全フロップの出現率で重み付けしたものではありません。
+
+再集計には `node tools/cbet-study.mjs library benchmarks/cbet-nl50-100.json` と `node tools/horizon-study.mjs library benchmarks/horizon-sizes-nl50-100.json --sizes` を使います。BTNは `directions`、BBは `replyDirections` に増減・保留・対象外のボードIDと中央値を保存します。
+
 ### A♠7♦2♣で合計が2.28ポイントしか変わらない理由
 
 トップペアでのCBは34.0%から17.8%に下がり、セカンドペアでは7.9%から37.4%に上がりました。セットはほぼ必ずCBのまま、33%を使う頻度が0.01%未満から78.1%に上がりました。

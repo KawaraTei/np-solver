@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { boardBytes, boardCatalog } from "./board-catalog.mjs";
 import { roundJson } from "./board-stats.mjs";
-import { across, cbChange, cbProfile, cbConditions, experiments, improvement } from "../viewer/board-horizon.js";
+import { across, cbChange, cbProfile, cbConditions, experiments, improvement, trend } from "../viewer/board-horizon.js";
 import { cards } from "../viewer/river-cards.js";
 import { features } from "../viewer/board-study.js";
 
@@ -113,13 +113,9 @@ assert.deepEqual(profiles.map(p=>p.id),reports.map(b=>b.id));
 // an unavailable draw as a check. A size can go from absent to frequent
 // even when the initial bet is too rare to compare its composition.
 function directionsFor(axis,name) {
-  const mixes=profiles.map(p=>cbProfile(p,axis,name));
-  const columns=mixes.find(Boolean).parts;
-  const tally=select=>{
-    const result={up:[],down:[],close:[],small:[],pending:[],missing:[]};
-    mixes.forEach((m,i)=>result[m?select(m).status:"missing"].push(profiles[i].id));
-    return result;
-  };
+  const mixes=new Map(profiles.map(p=>[p,cbProfile(p,axis,name)]));
+  const columns=[...mixes.values()].find(Boolean).parts;
+  const tally=select=>trend(profiles,p=>mixes.get(p) && select(mixes.get(p)));
   const parts=columns.map(({i},j)=>{
     const byStatus=tally(m=>m.parts[j]);
     for (const row of across(profiles,i,axis,name).rows)

@@ -307,6 +307,12 @@ button.break-row span:first-child {padding-inline:8px 0;border-left:5px solid va
 .hz-actions>div.hz-row:not(.analysis-head) {min-height:30px;color:var(--soft)}
 .hz-choices {display:grid;grid-template-columns:2fr 3fr;gap:8px}
 .hz-choices.hz-category {grid-template-columns:1fr}
+.hz-trends .hz-table {margin-top:10px}
+.hz-trends .hz-row {grid-template-columns:minmax(0,1fr) 9% 9% 12% 23%;gap:4px}
+.hz-trends .analysis-head>span:first-child {white-space:normal}
+.hz-trends button.hz-row {min-height:54px;font-variant-numeric:tabular-nums}
+.hz-trends small {display:block;color:var(--soft);margin-top:3px}
+.hz-trend-link {justify-self:start}
 .hz-boards .segments:has(button:nth-child(3)) {flex:1 0 auto}
 .hz-boards .segments:has(button:nth-child(4)) {flex:1 1 270px;min-width:0}
 .horizon .hz-totals .hz-row[aria-expanded] {scroll-margin-top:93px}

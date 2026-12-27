@@ -2,7 +2,7 @@ import { pct, bb } from "./strategy.js";
 import { label, rareReach } from "./board-data.js";
 import { blocks, cards } from "./river-cards.js";
 import { features } from "./board-study.js";
-import { actions, rates, selection, split, advantage, improvement, across, experiments, cbChange, cbProfile, cbConditions, replyProfile } from "./board-horizon.js";
+import { actions, rates, selection, split, advantage, improvement, across, experiments, cbChange, cbProfile, cbConditions, replyProfile, trend } from "./board-horizon.js";
 
 function signed(n,digits=1) {
   if (n==null) return "—";
@@ -12,6 +12,7 @@ function signed(n,digits=1) {
 const points=n=>n==null?"—":signed(n*100);
 const ev=n=>n.toFixed(3);
 const heads={made:"役",draw:"ドロー",combo:"手札"};
+const groupLabel=(axis,name)=>axis==="draw" && name==="該当なし"?"ドローなし":name;
 const frequency=n=>n>0 && n<rareReach?"<"+pct(rareReach):pct(n);
 
 export async function horizonPanel(ui,index,hand,experiment) {
@@ -114,11 +115,11 @@ export async function horizonPanel(ui,index,hand,experiment) {
     options=actions(stage.turn);
     changes=sizes().length>1?cbChange(stage.turn,stage.river):null;
     cache.clear();
-    const [view,key,display]=combo.split("/");
+    const [view,key,display,groupView]=combo.split("/");
     if (view==="boards") {
       setAction(index);
       mode=display==="replies" && changes?3:display==="sizes" && changes?2:display==="hands"?1:0;
-      await compare(decodeURIComponent(key??""),true);
+      await compare(decodeURIComponent(key??""),true,groupView);
     } else if (view==="group") {
       const category=decodeURIComponent(key??"");
       if (!/^(made|draw):.+$/.test(category)) throw Error("比較する分類を確認してください。");
@@ -225,7 +226,7 @@ export async function horizonPanel(ui,index,hand,experiment) {
     const {rate,joint,contribution:{mix:stakes,reach,play}}=mix.all;
     const both=values=>values.map(x=>x>0 && x<.0001?"<0.01%":(100*x).toFixed(2)+"%").join(" → ");
     const line=(name,amount)=>row("hz-explain",[name,el("strong","",signed(amount*100,2)+" pt")]);
-    section.append(el("strong","","BB "+replyName()+(filter?"・"+filter.split(":")[1]:"")),
+    section.append(el("strong","","BB "+replyName()+(filter?"・"+groupLabel(...filter.split(":")):"")),
       row("hz-explain",["CBを受けたとき",el("strong","",both(rate))]),
       row("hz-explain",["フロップ全体のうち",el("strong","",both(joint))]),
       note("CBを受けたときの差の内訳"),
@@ -242,11 +243,13 @@ export async function horizonPanel(ui,index,hand,experiment) {
     }
     return section;
   }
-  function totals(filter,replies) {
+  function totals(filter,replies,focus=false) {
     const [axis,name]=filter.split(":");
     const section=el("section","");
     const table=el("div","hz-table hz-totals");
-    table.append(row("hz-row analysis-head",[replies?replyName():"フロップ",replies?"全CB":"CB計",...sizes().map(p=>p+"%")]));
+    const header=row("hz-row analysis-head",[replies?replyName():"フロップ",replies?"全CB":"CB計",...sizes().map(p=>p+"%")]);
+    table.append(header);
+    if (focus) header.children[slots().indexOf(decision)+2].classList.add("positive");
     let small=false;
     const cell=c=>{
       const box=el("span","",frequency(c.rate[1]));
@@ -266,7 +269,7 @@ export async function horizonPanel(ui,index,hand,experiment) {
       }
       if (mix.thin) { first.append(el("small","","少数")); small=true; }
       const jump=()=>{
-        if (!replies) { index=mix.largest; load(b,"",filter); return; }
+        if (!replies) { index=focus?decision.slot:mix.largest; load(b,"",filter); return; }
         const open=item.getAttribute("aria-expanded")==="true";
         table.querySelector(".hz-breakdown")?.remove();
         table.querySelector('[aria-expanded="true"]')?.setAttribute("aria-expanded","false");
@@ -290,14 +293,48 @@ export async function horizonPanel(ui,index,hand,experiment) {
       section.append(note("BBの応答。上段はリバーで"+data.later.bets[0]+"%ベット可能なときの頻度、下段はなしからの差（pt）です。行を押すと内訳と手札を開けます。"),explain,table);
       return section;
     }
-    section.append(note("BBチェック後のBTN"+(filter?"（"+name+"）":"")+"。上段はリバーで"+data.later.bets[0]+"%ベット可能なときの使用率、下段はベットなしからの差（pt）です。"),
-      note("行を押すと差の絶対値が最大のCB額を開きます。"),
+    section.append(note("BBチェック後のBTN"+(filter?"（"+groupLabel(axis,name)+"）":"")+"。上段はリバーで"+data.later.bets[0]+"%ベット可能なときの使用率、下段はベットなしからの差（pt）です。"),
+      note(focus?"行を押すと"+decision.name+"の手札を開きます。":"行を押すと差の絶対値が最大のCB額を開きます。"),
       table,note("色付きは差が1pt以上で、両条件の反復変動の合計を超えたセルです。"+
         (small?"レンジの1%未満の分類（少数）は除きます。":"")));
     return section;
   }
-  async function compare(filter="",fromLink=false) {
-    if (!await summaries(()=>compare(filter,fromLink))) return;
+  function trends(replies,column) {
+    const section=el("section","hz-trends");
+    const title=replies?"BB "+replyName():column?"CB"+sizes()[column-1]+"%":"CB計";
+    section.append(note(title+"の変化。リバーのベットなしからありへの差を、フロップごとに1例として数えます。行を押すと各ボードを確認できます。"));
+    const explain=el("details");
+    explain.append(el("summary","","対象と増減の基準"),
+      note("頻度の差が1pt以上で、前回からの両条件の変動幅の合計を超えるときに増減を数えます。ほかは保留です。中央値には保留も含めます。"),
+      note("対象は全"+profiles.length+"例のうち、分類が両条件でレンジの1%以上の例です。該当する手や前回の結果がない例"+(replies?"、その手でCBを受ける確率が0.1%未満の例":"")+"は除きます。実戦での出現率による重み付けはありません。"));
+    section.append(explain);
+    for (const axis of ["made","draw"]) {
+      const list=el("div","hz-table");
+      list.append(row("hz-row analysis-head",[heads[axis]+" · "+(replies?replyName():title),"増","減","保留","中央値 pt"]));
+      const names=new Set(profiles.flatMap(p=>Object.keys(p.moves[replies?1:0][axis])));
+      for (const name of names) {
+        const counts=trend(profiles,p=>{
+          if (replies) return replyProfile(p,index-decision.slot,axis,name)?.all;
+          const mix=cbProfile(p,axis,name);
+          return column?mix?.parts[column-1]:mix?.all;
+        });
+        const {up,down,close,count,median}=counts;
+        const category=el("span","",groupLabel(axis,name));
+        category.append(el("small","","対象 "+count+" / "+profiles.length));
+        const countCell=(arr,cls)=>el("span",arr.length?cls:"",count?arr.length:"—");
+        const show=()=>{
+          if (column) setAction(slots()[column-1].slot);
+          compare(axis+":"+name,false,column?"focus":undefined);
+        };
+        list.append(row("hz-row",[category,countCell(up,"positive"),countCell(down,"decrease"),
+          countCell(close,""),points(median)],show));
+      }
+      section.append(list);
+    }
+    return section;
+  }
+  async function compare(filter="",fromLink=false,groupView) {
+    if (!await summaries(()=>compare(filter,fromLink,groupView))) return;
     const line=el("div","hz-boards");
     const back=button("‹ ",()=>choose(index),"text-button");
     back.append(flop(target));
@@ -329,13 +366,13 @@ export async function horizonPanel(ui,index,hand,experiment) {
       }
       parent.append(new Option(o.name,i,false,i===index));
     });
-    move.onchange=()=>{setAction(Number(move.value));compare(filter);};
+    move.onchange=()=>{setAction(Number(move.value));compare(filter,false,groupView);};
     category.add(new Option("全体",""));
     for (const key of ["made","draw"]) {
       const group=el("optgroup");
       group.label=heads[key];
       const names=new Set(profiles.flatMap(p=>Object.keys(p.moves[replies?1:mode===2?0:index][key])));
-      for (const n of names) group.append(new Option(n,key+":"+n));
+      for (const n of names) group.append(new Option(groupLabel(key,n),key+":"+n));
       category.append(group);
     }
     category.value=filter;
@@ -344,14 +381,33 @@ export async function horizonPanel(ui,index,hand,experiment) {
       if (filter && !fromLink) return compare();
       throw Error("比較する分類を確認してください。");
     }
-    category.onchange=()=>compare(category.value);
+    const focus=mode===2 && groupView==="focus" && !response();
+    category.onchange=()=>compare(category.value,false,focus?"focus":undefined);
     if (mode>=2) {
       if (!replies) {
         move.remove();
         choices.classList.add("hz-category");
       }
-      const detail="boards/"+encodeURIComponent(filter)+(replies?"/replies":"/sizes");
-      panel.replaceChildren(line,choices,totals(filter,replies));
+      let detail="boards/"+encodeURIComponent(filter)+(replies?"/replies":"/sizes");
+      if (groupView!=null && !focus) {
+        const column=Number(groupView);
+        if (!Number.isInteger(column) || column<0 || column>(replies?0:sizes().length))
+          throw Error("集計するCB額を確認してください。");
+        category.remove();
+        choices.classList.remove("hz-category");
+        if (!replies) {
+          const bet=select("集計するCB額");
+          ["CB計",...sizes().map(p=>"CB "+p+"%")].forEach((s,i)=>bet.add(new Option(s,i,false,column===i)));
+          bet.onchange=()=>compare(filter,false,bet.value);
+        }
+        choices.append(button("ボード別に戻る",()=>compare(filter),"text-button"));
+        detail+="/"+column;
+        panel.replaceChildren(line,choices,trends(replies,column));
+      } else {
+        if (focus) detail+="/focus";
+        const overview=button("役・ドロー別の増減を見る ›",()=>compare(filter,false,focus?slots().indexOf(decision)+1:0),"text-button hz-trend-link");
+        panel.replaceChildren(line,choices,overview,totals(filter,replies,focus));
+      }
       share(target.id,index,detail);
       dialog.scrollTop=0;
       return;
@@ -519,7 +575,7 @@ export async function horizonPanel(ui,index,hand,experiment) {
       const key=axis+":"+group.name;
       panel.append(row("analysis-context",[back,...data.board.map(c=>card(c,true)),decision.name]),experimentBar("",key));
       betPicker("",key);
-      panel.append(el("h3","",group.name+"で"+decision.name+"を選ぶ割合"));
+      panel.append(el("h3","",groupLabel(axis,group.name)+"で"+decision.name+"を選ぶ割合"));
       if (rare()) warning();
       if (subjects.length>1) panel.append(button("この分類のボード別の差 ›",()=>compare(axis+":"+group.name),"text-button"));
     } else {
@@ -555,7 +611,7 @@ export async function horizonPanel(ui,index,hand,experiment) {
     panel.append(tabs(),note("各分類の中で"+decision.name+"を選ぶ割合です。行を押すと手札を確認できます。"));
     const box=table(heads[axis],"hz-groups");
     for (const g of split(report.pairs,axis))
-      box.append(values(g.name,g.rate,()=>{position=dialog.scrollTop;group=g;limit=18;render();}));
+      box.append(values(groupLabel(axis,g.name),g.rate,()=>{position=dialog.scrollTop;group=g;limit=18;render();}));
     panel.append(box);
   }
   function handView() {
