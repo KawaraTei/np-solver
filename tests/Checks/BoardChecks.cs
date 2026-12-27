@@ -64,6 +64,17 @@ internal static class BoardChecks
         }
 
         var menu = new BoardMenu([33, 75, 125], [50, 100], true);
+        var limited = new BoardGame(cards[..3], weights, 5.5, new(97.5, .05, 4),
+            menu with { Flop = new([33], [33, 50, 75, 125], false) });
+        limited.Train(1);
+        var sample = limited.Finish();
+        Near(sample.Nodes[0].Actions.Length, 2);
+        var ip = sample.Nodes[sample.Nodes[0].Actions[0].Next!.Value];
+        Near(ip.Actions.Length, 5);
+        Near(ip.Actions[2].To, 2.75);
+        var response = sample.Nodes[ip.Actions[1].Next!.Value];
+        Near(response.Actions[4].To, 97.5);
+        Near(response.Actions[2].To, 6.39);
         var locked = BoardEquity.Build(["Qh","Jh","Th","2c"],
             [Range(("AhKh",1)),Range(("AsAd",1))],0);
         Near(locked.FlopDeals,990);

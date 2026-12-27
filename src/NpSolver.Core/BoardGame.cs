@@ -1,14 +1,22 @@
+using System.Text.Json.Serialization;
+
 namespace NpSolver;
+
+// A controlled comparison may restrict only the first bet on the flop.
+// Raises and the next betting round still use the same shared menu.
+public sealed record FlopBets(int[] Lead, int[] Cbet, bool Jam);
 
 // All amounts inside a betting round are centiblinds, including the
 // effective stack and the amount both players have already matched.
-public sealed record BoardMenu(int[] Bets, int[] RaisePot, bool Jam)
+public sealed record BoardMenu(int[] Bets, int[] RaisePot, bool Jam,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FlopBets? Flop = null)
 {
     internal void Check()
     {
         static bool Valid(int[] v) => v is { Length: <= 4 } && v.All(t => t is >= 1 and <= 500)
             && v.Distinct().Count() == v.Length;
-        if (!Valid(Bets) || !Valid(RaisePot)) throw new ArgumentException("Invalid postflop percentages.");
+        if (!Valid(Bets) || !Valid(RaisePot) || Flop is not null && (!Valid(Flop.Lead) || !Valid(Flop.Cbet)))
+            throw new ArgumentException("Invalid postflop percentages.");
     }
 }
 
@@ -19,7 +27,7 @@ internal sealed class BettingRound
     public readonly List<Node> Nodes = [];
     public readonly List<int> Matched = [];
 
-    public BettingRound(int pot, int stack, BoardMenu menu)
+    public BettingRound(int pot, int stack, BoardMenu menu, bool flop = false)
     {
         menu.Check();
         int Build(int actor, int paid, int facing, bool raised)
@@ -48,13 +56,15 @@ internal sealed class BettingRound
                 var amounts = new SortedSet<int>();
                 // To = call to the current bet, then add a fraction of
                 // the pot *after* that call. The min raise is one full bet.
-                foreach (int pct in opening ? menu.Bets : raised ? [] : menu.RaisePot)
+                var custom = opening && flop ? menu.Flop : null;
+                var bets = custom == null ? menu.Bets : actor == 0 ? custom.Lead : custom.Cbet;
+                foreach (int pct in opening ? bets : raised ? [] : menu.RaisePot)
                 {
                     int increment = checked(((pot + 2 * facing) * pct + 50) / 100);
                     int min = opening ? 100 : facing - paid;
                     amounts.Add(Math.Min(stack, facing + Math.Max(min, increment)));
                 }
-                if (menu.Jam) amounts.Add(stack);
+                if (custom?.Jam ?? menu.Jam) amounts.Add(stack);
                 foreach (int to in amounts)
                     edges.Add(new(to == stack ? "Jam" : opening ? "Bet" : "Raise",
                         to, Build(1 - actor, facing, to, !opening), null));
@@ -132,7 +142,7 @@ public sealed class BoardGame
         stack = rules.Stack;
         static int Chips(double n) => n > 0 && n <= 10000 && Math.Abs(n * 100 - Math.Round(n * 100)) < 1e-7
             ? (int)Math.Round(n * 100) : throw new ArgumentException("Use exact 0.01bb amounts.");
-        first = new BettingRound(Chips(pot), Chips(stack), menu);
+        first = new BettingRound(Chips(pot), Chips(stack), menu, board.Length == 3);
         this.pot = pot;
         this.rules = rules;
         deals = new BoardDeals(board, ranges, cutoff);

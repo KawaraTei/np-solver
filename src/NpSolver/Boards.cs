@@ -54,7 +54,7 @@ internal static partial class Batch
         var index = JsonSerializer.Deserialize<IndexFile>(File.ReadAllBytes(Path.Combine(data, "index.json")), Json)!;
         var (initial, source) = StartBoard(book, index, data);
         int probe = 0;
-        bool equityOnly = false;
+        bool equityOnly = false, flopOnly = false;
         var ids = new HashSet<string>();
         foreach (string arg in args)
         {
@@ -63,10 +63,13 @@ internal static partial class Batch
                 probe = int.Parse(arg[8..]);
                 if (probe <= 0) throw new ArgumentException("Invalid probe count.");
             }
-            else if (arg=="--equity-only") equityOnly=true;
+            else if (arg == "--equity-only") equityOnly = true;
+            else if (arg == "--flop-only") flopOnly = true;
             else ids.Add(arg);
         }
-        if ((probe>0 && equityOnly) || book.Iterations.Length != 3 || book.Iterations.Any(n => n < 1) || book.Boards.Length == 0 ||
+        if ((probe > 0 && (equityOnly || flopOnly)) || (flopOnly && equityOnly) || (book.Menu.Flop != null && !flopOnly))
+            throw new ArgumentException("Choose one diagnostic mode. A custom flop menu requires --flop-only.");
+        if (book.Iterations.Length != 3 || book.Iterations.Any(n => n < 1) || book.Boards.Length == 0 ||
             book.Interval.Length != 3 || book.Interval.Any(n => n < 1) ||
             book.TargetPercent.Length != 3 || book.TargetPercent.Any(x => x < 0 || x > 100) ||
             book.Boards.DistinctBy(b => b.Id).Count() != book.Boards.Length ||
@@ -139,6 +142,7 @@ internal static partial class Batch
                         $"({100 * result.Gain.Sum() / start.Pot:F3}% pot) {next.Length} paths");
                 }
                 count++;
+                if (flopOnly) return;
                 for (int i = 0; i < next.Length; i++)
                 {
                     if (next[i].Reach > 0) Solve(name + "-" + i, depth + 1, next[i], key);
