@@ -1,7 +1,7 @@
 import { Library, readJson, bb, rare, reaches } from "./strategy.js";
 import { cards, combos, byClass, parseRange, parseBoard, symbol, formatRange, blocks } from "./river-cards.js";
 import { transfer } from "./river-source.js";
-import { defaultTree, validate } from "./river-solver.js";
+import { defaultTree, withDefaults, validate } from "./river-solver.js";
 import { renderReport } from "./river-report.js";
 
 const $ = s => document.querySelector(s);
@@ -259,6 +259,16 @@ function accuracy() {
   $("#accuracy").textContent = $("#rake").value + "% / 上限" + $("#cap").value + "bb · 目標" + $("#target").value + "%";
 }
 for (const id of ["rake", "cap", "target"]) $("#" + id).oninput = accuracy;
+let raiseValues;
+function showRaises() {
+  const key = $("#raiseUnit").value;
+  $("#raises").value = raiseValues[key];
+  $("#raiseSuffix").textContent = key === "raisePot" ? "%" : "倍";
+  $("#raiseHint").textContent = key === "raisePot" ? "コール後のポットの指定割合を上乗せします。" :
+    "相手のベット額に倍率を掛けた総額まで上げます。";
+}
+$("#raises").oninput = () => { raiseValues[$("#raiseUnit").value] = $("#raises").value; };
+$("#raiseUnit").onchange = showRaises;
 function fill(s) {
   const parsed = [parseRange(s.oop), parseRange(s.ip)];
   const selected = s.board ? parseBoard(s.board) : Array(5).fill(null);
@@ -284,13 +294,18 @@ function fill(s) {
       ...source.line.map(t => el("span", "part", t)));
     if (typeof source.id === "string" && Number.isFinite(source.probability) && rare(source))
       chain.append(el("span", "caution", "プリフロップ到達率 " + reaches(source) + "（参考）"));
-    $("#carryNote").textContent = "引き継ぎ元はプリフロップ終了時です。フロップ・ターンの経過に合わせてレンジと金額を変更してください。" +
+    $("#carryNote").textContent = source.boardId ?
+      "リバー開始時のポットと両レンジです。頻度は各席で最大のコンボが100%になるよう換算しています。" :
+      "引き継ぎ元はプリフロップ終了時です。フロップ・ターンの経過に合わせてレンジと金額を変更してください。" +
       (source.field ? " 途中で降りた席による手札の偏りは省略します。" :
         source.three ? " 降りた3人目の手札による偏りは省略します。" : "");
   }
   for (const key of fields) $("#" + key).value = s[key] ?? "";
   $("#rake").value = +(s.rake * 100).toFixed(6);
-  for (const key of ["bets", "raises"]) $("#" + key).value = s[key].join(", ");
+  $("#bets").value = s.bets.join(", ");
+  raiseValues = {raisePot:(s.raisePot ?? defaultTree.raisePot).join(", "), raises:(s.raises ?? [3]).join(", ")};
+  $("#raiseUnit").value = s.raisePot === undefined ? "raises" : "raisePot";
+  showRaises();
   $("#jam").checked = s.jam;
   setBoard(selected);
   accuracy();
@@ -305,7 +320,7 @@ function setting() {
     return $("#" + key).value.trim().split(/[,\s、，]+/u).filter(Boolean).map(Number);
   }
   const s = { board: board.map(i => cards[i] ?? "").join(" "), oop: formatRange(ranges[0]), ip: formatRange(ranges[1]),
-    rake: numeric("rake") / 100, bets: sizes("bets"), raises: sizes("raises"), jam: $("#jam").checked, source, hand };
+    rake: numeric("rake") / 100, bets: sizes("bets"), [$("#raiseUnit").value]: sizes("raises"), jam: $("#jam").checked, source, hand };
   for (const key of fields) s[key] = numeric(key);
   parseBoard(s.board);
   validate(s);
@@ -365,7 +380,7 @@ function filePrompt() {
   try { saved = JSON.parse(localStorage.getItem(stash) || "[]"); }
   catch { saved = null; }
   const load = s => {
-    const input = {...defaultTree, ...s};
+    const input = withDefaults(s);
     validate(input);
     parseBoard(input.board);
     fill(input);
@@ -433,6 +448,7 @@ async function initialize() {
   const [d, id, move, hand] = location.hash.slice(1).split("/");
   const catalog = await readJson("./data/index.json");
   const library = new Library(catalog);
+  $("#toBoards").hidden=!catalog.boardCount;
   const pre = d && d !== "manual";
   const example = !d && library.has(100, "BTN");
   const manual = {...defaultTree, board:"", pot:null, stack:null, oop:"", ip:"", rake:catalog.rake, cap:catalog.cap};
@@ -442,7 +458,23 @@ async function initialize() {
     $("main").hidden = false;
     $("#files").disabled = false;
   };
-  if (pre || example) {
+  if (d==="boards") {
+    try {
+      const {follow,riverInput} = await import("./board-data.js");
+      const book = await readJson("./data/boards.json");
+      const b=book.boards.find(b=>b.id===id);
+      if (!b || !/^[0-7]{4,10}$/.test(move)) throw Error("ボードまたは手順を確認してください。");
+      const state = await follow(b,[...move].map(Number));
+      if (state.end || state.node!==state.street.nodes[0]) throw Error("リバーの開始時点を指定してください。");
+      $("#toBoards").href="./boards.html#"+id+"/"+move;
+      $("#toBoards").textContent="‹ ボード表";
+      $("#back").href="./#"+book.stack+"/"+book.opening+"-o-f/A5s";
+      open(withDefaults(riverInput(book,b,state,hand)));
+    } catch (err) {
+      open(manual);
+      fail($("#error"), "引き継ぎに失敗しました。"+err.message);
+    }
+  } else if (pre || example) {
     const origin = pre ? id : "BTN-BB", depth = pre ? Number(d) : 100;
     try {
       const s = await transfer(library, depth, origin, pre ? move : "Call");

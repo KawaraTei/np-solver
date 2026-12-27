@@ -10,11 +10,13 @@ import { groupKey as key, comboCount, comparisonSpots, directId, firstMix, Libra
 import { responseToThreeBet, threeBetReplies } from "./fold-response.mjs";
 import { continuationReader } from "./continuation.mjs";
 import { sizeReports, sizeGuide } from "./size-reports.mjs";
+import { boardCatalog, boardBytes, boardFile } from "./board-catalog.mjs";
 
 const ui = fileURLToPath(new URL("../viewer/", import.meta.url));
 const assets = ["index.html", "mark.svg", "app.js", "strategy.js", "defense.js", "sizes.js", "raise-hands.js", "theme.css",
   "river.html", "river.css", "river-ui.js", "river-report.js", "river-worker.js",
-  "river-cards.js", "river-solver.js", "river-source.js"];
+  "river-cards.js", "river-solver.js", "river-source.js", "boards-btn-bb.json",
+  "boards.html", "boards.css", "boards.js", "board-data.js", "board-study.js", "board-inspector.js"];
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml" };
 const [cmd, folder = "library", arg] = process.argv.slice(2);
 const data = resolve(folder, "data");
@@ -25,7 +27,7 @@ const encode = value => Buffer.from(JSON.stringify(value));
 
 // Benchmarks are annotations, never solver inputs. Ship a row only with
 // the precise strategy used to compute it, including in the local server.
-async function catalogBytes(catalog, sizes) {
+async function catalogBytes(catalog, sizes, boards) {
   const entries = catalog.entries.map(({stack, opener, caller, solveOpen, field, decisions}) =>
     ({stack, opener, caller, solveOpen, field, decisions}));
   const local = join(data, "..", "comparison.json");
@@ -47,7 +49,7 @@ async function catalogBytes(catalog, sizes) {
   }
   const studies = Object.fromEntries([...sizes].map(([seat, report]) =>
     [seat, ["opens","raises"].filter(k => report[k])]));
-  return encode({ ...catalog, entries, comparison, studies, sizeGuide:sizeGuide(sizes) });
+  return encode({ ...catalog, entries, comparison, studies, sizeGuide:sizeGuide(sizes), boardCount:boards?.book.boards.length });
 }
 
 // Include the control mix only in the requested hand table. In particular it
@@ -146,13 +148,21 @@ async function servePack(name) {
   const seat = packPattern.exec(name)?.[1];
   const sizing = /^(UTG|HJ|CO|BTN|SB)-sizes\.json$/.exec(name)?.[1];
   const ranges = /^ranges-[a-f0-9]{20}\.json$/.test(name);
-  if (!seat && !sizing && !ranges && name !== "index.json") throw new Error();
+  const postflop = name==="boards.json" || boardFile.test(name);
+  if (!seat && !sizing && !ranges && !postflop && name !== "index.json") throw new Error();
   const catalog = JSON.parse(await readFile(join(data, "index.json")));
+  if (postflop) {
+    const boards = await boardCatalog(folder,catalog,false);
+    if (!boards) return;
+    if (name==="boards.json") return encode(boards.book);
+    if (boards.names.has(name)) return boardBytes(folder,name);
+    return;
+  }
   if (!seat) {
     const rangeFiles = new Map();
     const sizes = await sizeReports(catalog, folder, false, rangeFiles);
     if (ranges) return rangeFiles.get(name);
-    return sizing ? encode(sizes.get(sizing)) : catalogBytes(catalog, sizes);
+    return sizing ? encode(sizes.get(sizing)) : catalogBytes(catalog, sizes, await boardCatalog(folder,catalog,false));
   }
   const entries = catalog.entries.filter(e => key(e) === seat);
   if (!entries.length) throw new Error();
@@ -173,7 +183,8 @@ async function inspect(writeTo) {
   const catalog = JSON.parse(index);
   const rangeFiles = new Map();
   const sizes = await sizeReports(catalog, folder, true, rangeFiles);
-  const packedIndex = await catalogBytes(catalog, sizes);
+  const boards = await boardCatalog(folder,catalog,true);
+  const packedIndex = await catalogBytes(catalog, sizes, boards);
   const prices = await priceStudies(catalog);
   let priceRows = 0;
   assert.equal(catalog.version, "pf-1");
@@ -287,6 +298,15 @@ async function inspect(writeTo) {
     }
   }
   assert.equal(priceRows, prices?.rows.size ?? 0, "Unknown decision in squeeze report");
+  if (boards) {
+    allowance.add("boards.json");
+    for (const name of boards.names) {
+      allowance.add(name);
+      const buf = await boardBytes(folder,name);
+      if (writeTo) await writeFile(join(writeTo,"data",name),buf);
+    }
+    if (writeTo) await writeFile(join(writeTo,"data","boards.json"),encode(boards.book));
+  }
   if (writeTo) {
     for (const item of await readdir(join(writeTo, "data")))
       assert(allowance.has(item), "Stale data present. Export into a new directory.");
@@ -314,7 +334,7 @@ if (cmd === "serve") {
       const buf = file.startsWith("data/") ? await servePack(file.slice(5)) :
         assets.includes(file) ? await readFile(join(ui, file)) : null;
       if (!buf) throw new Error();
-      res.writeHead(200, { "Content-Type": types[extname(file)] + "; charset=utf-8",
+      res.writeHead(200, { "Content-Type": file.endsWith(".bin") ? "application/octet-stream" : types[extname(file)] + "; charset=utf-8",
         "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" });
       res.end(req.method === "HEAD" ? null : buf);
     } catch { res.writeHead(404); res.end(); }

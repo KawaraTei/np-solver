@@ -18,6 +18,7 @@
     <h1>リバー解析</h1>
     <div class="tools">
       <a id="back" href="./">‹ プリフロップ</a>
+      <a id="toBoards" href="./boards.html" hidden>ボード別</a>
       <button id="files" aria-haspopup="dialog">保存・読込</button>
     </div>
   </div>
@@ -35,7 +36,16 @@
       </div>
       <div class="duo">
         <label>ベット<span class="box"><input id="bets" spellcheck="false"><b>%</b></span></label>
-        <label>レイズ<span class="box"><input id="raises" spellcheck="false"><b>倍</b></span></label>
+        <label>レイズ<span class="box"><input id="raises" spellcheck="false" aria-describedby="raiseHint"><b id="raiseSuffix"></b></span></label>
+      </div>
+      <div class="raise-unit">
+        <label>レイズの基準
+          <select id="raiseUnit">
+            <option value="raisePot">コール後のポット</option>
+            <option value="raises">相手のベット額</option>
+          </select>
+        </label>
+        <p id="raiseHint" class="secondary"></p>
       </div>
       <label class="checkline"><input type="checkbox" id="jam">オールインを追加</label>
       <details>

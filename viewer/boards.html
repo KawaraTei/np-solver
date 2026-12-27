@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d121c">
+  <meta name="color-scheme" content="dark">
+  <title>ボード別の戦略｜NP Solver</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./theme.css">
+  <link rel="stylesheet" href="./river.css">
+  <link rel="stylesheet" href="./boards.css">
+  <script type="module" src="./boards.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap topbar">
+    <a class="brand" href="./"><img src="./mark.svg" alt="">NP Solver</a>
+    <h1>ボード別</h1>
+    <div class="tools">
+      <a id="pre" href="./">プリフロップ</a>
+      <a href="./river.html">リバー解析</a>
+      <button id="info" aria-haspopup="dialog" disabled>計算条件</button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <p id="wait" role="status">ボードを読み込んでいます…</p>
+  <div id="failure" role="alert" hidden></div>
+  <div id="study" hidden>
+    <div class="heading">
+      <button id="picker" class="selector" aria-haspopup="dialog"><span></span><b>⌄</b></button>
+      <div id="context"></div>
+      <button id="copyLink" aria-label="この判断へのリンクをコピー">
+        <svg viewBox="0 0 24 24"><path d="m10 8 3-3a4.25 4.25 0 0 1 6 6l-3 3M14 16l-3 3a4.25 4.25 0 0 1-6-6l3-3m1 6 6-6"/></svg>
+        <span>リンク</span>
+      </button>
+    </div>
+    <div id="layout">
+      <aside id="shelf">
+        <div class="section-title"><h2>ボード一覧</h2><button id="compareBoards" aria-haspopup="dialog">頻度を比較</button></div>
+        <div id="examples"></div>
+      </aside>
+      <section id="play" aria-label="アクション表">
+        <div class="situation">
+          <div class="board" id="community"></div>
+          <div class="chips"><span>ポット</span><strong id="pot"></strong><span id="stackLabel"></span><strong id="left"></strong></div>
+        </div>
+        <div id="breadcrumb">
+          <button id="undoAction" aria-label="1つ前の判断に戻る">‹ 戻る</button>
+          <nav id="trail" aria-label="選んだアクション"></nav>
+        </div>
+        <div id="turn">
+          <div class="section-title">
+            <h2 id="actor" aria-live="polite"></h2>
+            <div class="segments small" id="mixMode" role="group" aria-label="表示する頻度">
+              <button id="rangeMix">全体</button><button id="pickMix"></button>
+            </div>
+            <div class="segments small">
+              <button id="strategy">戦略</button><button id="value">EV</button>
+            </div>
+          </div>
+          <div id="choices" aria-label="レンジ全体のアクション頻度"></div>
+          <div id="selectionTools">
+            <span id="raiseRule">R はコール後のポット比</span>
+            <button id="handsStudy" aria-haspopup="dialog">役・ドロー・ブロッカー ›</button>
+          </div>
+          <p id="rare" class="hint" hidden></p>
+          <div class="matrix" id="hands" role="group" aria-label="ハンド別の戦略"></div>
+          <div id="chartNote" class="secondary"></div>
+        </div>
+        <div id="end" class="panel" hidden></div>
+      </section>
+      <aside id="detail">
+        <section id="inspect" class="panel">
+          <div class="section-title"><h2 id="hand"></h2><div id="portion"></div></div>
+          <div id="suitsPanel" aria-label="スート別の内訳"></div>
+          <div id="selection"></div>
+          <div id="breakdown"></div>
+          <p class="secondary" id="amountNote"></p>
+        </section>
+        <a id="editRiver" hidden>このリバーのレンジを編集・再計算 ›</a>
+        <section id="qualityPanel" class="panel">
+          <div id="accuracyLine"></div>
+          <div id="scope" class="secondary"></div>
+          <button id="moreInfo" aria-haspopup="dialog">計算条件と精度</button>
+        </section>
+      </aside>
+    </div>
+  </div>
+</main>
+<dialog aria-labelledby="dialogTitle">
+  <div class="dialog-head">
+    <h2 id="dialogTitle"></h2><button id="close" aria-label="閉じる">×</button>
+  </div>
+  <div id="body"></div>
+</dialog>
+</body>
+</html>

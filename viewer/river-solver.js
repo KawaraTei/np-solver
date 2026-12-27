@@ -1,9 +1,16 @@
 import { combos, parseBoard, parseRange, blocks, clashes, strength } from "./river-cards.js";
+import book from "./boards-btn-bb.json" with { type: "json" };
 
 export const defaultTree = Object.freeze({
-  bets: Object.freeze([33, 75, 125]), raises: Object.freeze([3]), jam: true,
+  bets: Object.freeze(book.menu.bets), raisePot: Object.freeze(book.menu.raisePot), jam: book.menu.jam,
   target: .05, iterations: 2000,
 });
+
+export function withDefaults(input) {
+  const s = { ...defaultTree, ...input };
+  if (input.raises !== undefined && input.raisePot === undefined) delete s.raisePot;
+  return s;
+}
 
 export function validate(s) {
   const check = (ok, msg) => { if (!ok) throw Error(msg); };
@@ -16,7 +23,9 @@ export function validate(s) {
       values.every(v => Number.isFinite(v) && v >= min && v <= max), msg);
   }
   sizes(s.bets, 5, 1, 1000, "ベットは1～1,000%を重複なく5個まで指定できます");
-  sizes(s.raises, 3, 2, 100, "レイズは2～100倍を重複なく3個まで指定できます");
+  check((s.raisePot === undefined) !== (s.raises === undefined), "レイズの単位はポット比または倍率のどちらかを指定してください");
+  if (s.raisePot !== undefined) sizes(s.raisePot, 4, 1, 500, "レイズは1～500%を重複なく4個まで指定できます");
+  else sizes(s.raises, 3, 2, 100, "レイズは2～100倍を重複なく3個まで指定できます");
   check(typeof s.jam === "boolean", "オールインの設定を確認してください");
   check(Number.isInteger(s.iterations) && s.iterations >= 1 && s.iterations <= 100000, "反復上限は1～100,000回です");
   check(Number.isFinite(s.target) && s.target >= 0 && s.target <= 10, "目標はポットの0～10%です");
@@ -106,7 +115,7 @@ function dot(x, y) {
   return result;
 }
 
-// A bet can be raised once to a configured multiple, then only a shove is
+// A bet can be raised once using the pot after calling or a multiple, then only a shove is
 // available. Chips above the amount matched are always returned without rake.
 function game(s, count) {
   const nodes = [];
@@ -131,9 +140,10 @@ function game(s, count) {
     if (facing < s.stack) {
       const amounts = new Set();
       const min = bet ? 1 : 2 * facing - paid;
-      const sizes = bet ? s.bets : raised ? [] : s.raises;
+      const sizes = bet ? s.bets : raised ? [] : s.raisePot ?? s.raises;
       for (const size of sizes) {
-        const amount = bet ? size * s.pot / 100 : size * facing;
+        const amount = bet ? size * s.pot / 100 : s.raisePot ?
+          facing + size * (s.pot + 2 * facing) / 100 : size * facing;
         const to = Math.min(s.stack, Math.max(min, Math.round((amount + 1e-10) * 100) / 100));
         amounts.add(to);
       }
@@ -192,7 +202,7 @@ function averages(nodes) {
 
 export class RiverSolver {
   constructor(input) {
-    const s = this.input = { ...defaultTree, ...input };
+    const s = this.input = withDefaults(input);
     validate(s);
     const { hands, ranges, scales } = deals(s);
     this.hands = hands;

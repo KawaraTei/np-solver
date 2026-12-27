@@ -669,3 +669,20 @@ button.guide-row:hover {background:#223044}
   button.guide-row,.guide-head {font-size:.78rem}
   .guide-row small {font-size:.72rem}
 }
+#families #boards {color:var(--mint);border-left:1px solid var(--edge);border-radius:0}
+@media(max-width:1410px) {
+  #families:has(#boards:not([hidden])) .family-extra {display:none}
+  #families:has(#boards:not([hidden])) button {padding-inline:9px}
+}
+@media(max-width:1100px) {
+  .topbar:has(#boards:not([hidden])) #model span {display:none}
+}
+@media(max-width:600px) {
+  #families:has(#field:not([hidden])):has(#boards:not([hidden])) {grid-template-columns:1.34fr .67fr 1.18fr .98fr .82fr}
+  #families:has(#boards:not([hidden])) button {padding:0;min-width:0}
+  .topbar:has(#boards:not([hidden])) #model span {display:inline}
+}
+@media(max-width:364px) {
+  .topbar:has(#boards:not([hidden])) #model span {display:none}
+  #families:has(#boards:not([hidden])) button {font-size:.735rem}
+}

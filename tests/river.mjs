@@ -32,6 +32,17 @@ const split = solveRiver({...kuhn, board:"AsKsQsJsTs", jam:false, raises:[], bet
 near(split.status.ev[0], .95);
 near(split.status.ev[1], .95);
 
+function afterSmallBet(overrides) {
+  const {nodes} = solveRiver({...kuhn, pot:5.5, stack:97.5, iterations:1, ...overrides});
+  const first = nodes[0].actions[1];
+  near(first.to, 1.82);
+  return nodes[first.next].actions.slice(2).map(a => a.to);
+}
+assert.deepEqual(afterSmallBet({}), [6.39, 10.96, 97.5]);
+assert.deepEqual(afterSmallBet({raises:[3]}), [5.46, 97.5]);
+assert.deepEqual(afterSmallBet({raisePot:[1, 2, 100], stack:5}), [3.64, 5]);
+assert.throws(() => afterSmallBet({raises:[3], raisePot:[50]}));
+
 // A direct pair-by-pair calculation without the rank sweep verifies blockers,
 // split pots, chip accounting (including uncalled raises) and path probabilities.
 const sample = { ...kuhn, board:"Ac 7d 6d 5s 3c", stack:25, pot:8, rake:.05, cap:1.3,

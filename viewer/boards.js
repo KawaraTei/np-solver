@@ -1,0 +1,427 @@
+import { bb, pct, readJson } from "./strategy.js";
+import { cards, classes, combos, symbol } from "./river-cards.js";
+import { decodeRows, follow, handRows, label, loadGroup, players, streets, rareReach } from "./board-data.js";
+import { inspector } from "./board-inspector.js";
+
+const $ = s => document.querySelector(s);
+const dialog = $("dialog"), cache = new Map();
+const sizeColors = ["#c16539","#bc4151","#ac397e","#824da3"];
+const suitMap = new Map(combos.map(c=>[c.name,c]));
+const preferred = new Map();
+let book, example, moves, state, rows, selected, suit, colors;
+let valueMode=false, byHand=false, request=0;
+function el(tag,cls,text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text!=null) n.textContent = text;
+  return n;
+}
+function button(text,on,cls) {
+  const b = el("button",cls,text);
+  b.onclick = on;
+  return b;
+}
+function press(b,on) { b.setAttribute("aria-pressed",on); return b; }
+function card(name,compact=false) {
+  if (compact) return el("span","mini-card card-"+name[1],symbol(name));
+  const c = el("span","playing-card card-"+name[1],name[0]);
+  c.append(el("span","",symbol(name).slice(1)));
+  return c;
+}
+function pair(combo) {
+  return [card(cards[combo.a],true),card(cards[combo.b],true)];
+}
+function modal(title,...content) {
+  $("#dialogTitle").textContent=title;
+  $("#body").replaceChildren(...content);
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop=0;
+}
+$("#close").onclick=()=>dialog.close();
+dialog.onclick=e=>{ if (e.target===dialog && (e.clientX<dialog.getBoundingClientRect().left ||
+  e.clientX>dialog.getBoundingClientRect().right || e.clientY<dialog.getBoundingClientRect().top ||
+  e.clientY>dialog.getBoundingClientRect().bottom)) dialog.close(); };
+
+function route(id, path, pick="") { return "#"+id+"/"+path.join("")+(pick ? "/"+pick : ""); }
+function go(path,id=example.id,pick="") {
+  if (dialog.open) dialog.close();
+  const hash = route(id,path,pick);
+  if (hash !== location.hash) location.hash=hash;
+  else refresh();
+}
+function recall() {
+  if (state.end) return;
+  const pick = suit?.combo.name || selected.name;
+  preferred.set(state.node.actor,pick);
+  history.replaceState(null,"",route(example.id,moves,pick));
+}
+function read(name) {
+  if (!cache.has(name)) {
+    if (cache.size>=6) cache.delete(cache.keys().next().value);
+    cache.set(name,loadGroup(name).catch(err=>{cache.delete(name); throw err;}));
+  }
+  return cache.get(name);
+}
+function failure(error) {
+  console.error(error);
+  $("#study").hidden=$("#wait").hidden=true;
+  const block=$("#failure");
+  block.hidden=false;
+  block.replaceChildren(el("p","","ボードを開けませんでした。"+error.message),
+    button("再読み込み",()=>location.reload()),book ? button("最初のボード",()=>go([],book.boards[0].id)) : "");
+}
+async function refresh() {
+  const token=++request;
+  $("#failure").hidden=true;
+  if (dialog.open) dialog.close();
+  const study=$("#study");
+  study.inert=true;
+  study.setAttribute("aria-busy","true");
+  const wait=setTimeout(()=>{ $("#wait").hidden=false; },160);
+  try {
+    const [id,path="",pick=""] = location.hash.slice(1).split("/");
+    const chosen=id ? book.boards.find(b=>b.id===id) : book.boards[0];
+    if (!chosen || !/^[0-7]{0,15}$/.test(path)) throw Error("リンク先のボードや手順を確認してください。");
+    const steps=[...path].map(Number);
+    const result=await follow(chosen,steps,read);
+    if (token!==request) return;
+    example=chosen;
+    moves=steps;
+    state=result;
+    if (!state.street.board.every((c,i)=>example.cards[i]===c)) throw Error("カードが一致しません。");
+    render(pick);
+    $("#wait").hidden=true;
+    study.hidden=study.inert=false;
+    study.setAttribute("aria-busy","false");
+    window.scrollTo(0,0);
+  } catch (err) { if(token===request) failure(err); }
+  finally { clearTimeout(wait); }
+}
+
+function list(compare) {
+  const table=el("div",compare?"book-list rates":"book-list");
+  if (compare) {
+    const head=el("div","book-line book-header");
+    head.append(el("span","","フロップ"),el("span","",compare.vsCbet?"CB計":"先打ち計"),
+      ...book.menu.raisePot.map(p=>el("span","","R"+p+"%")));
+    table.append(head);
+  }
+  for (const b of book.boards) {
+    const line=button("",()=>go([],b.id),"book-line");
+    if (b.id===example.id) line.setAttribute("aria-current","true");
+    const hand=el("span","sample");
+    hand.append(...b.cards.slice(0,compare?3:5).map(c=>card(c,true)));
+    const name=el("span","book-title");
+    name.append(el("span","",b.type),hand);
+    const stat=b.flop;
+    const cb=1-stat.ip.find(a=>a.move==="Check").frequency;
+    line.append(name);
+    if (compare) {
+      const reply = (compare.vsCbet ? stat.facingCbet : stat.facingLead).find(x=>x.pct===compare.pct);
+      const bet = compare.vsCbet ? cb : 1-stat.lead.find(a=>a.move==="Check").frequency;
+      line.append(el("span","",pct(bet)));
+      for (const p of book.menu.raisePot) {
+        const raise=reply?.actions.find(a=>a.pct===p);
+        line.append(el("strong","",raise ? pct(raise.frequency) : "—"));
+      }
+      if (!reply) line.disabled=true;
+      else {
+        if (reply.reach<rareReach) name.firstChild.append(el("span","caution"," ※"));
+        line.onclick=()=>go(compare.vsCbet ? [stat.lead.findIndex(a=>a.move==="Check"),reply.move] : [reply.move],b.id);
+      }
+    } else line.append(el("span","cb","CB "+pct(cb)));
+    table.append(line);
+  }
+  return table;
+}
+function compareBoards() {
+  const compare={vsCbet:true,pct:book.menu.bets[0]};
+  const controls=el("div","compare-controls"), table=el("div"), hint=el("p","secondary");
+  const position=el("div","segments small"), size=el("div","segments small");
+  controls.append(position,size);
+  function update() {
+    for (const [i,b] of [...position.children].entries()) press(b,compare.vsCbet===(i===0));
+    for (const [i,b] of [...size.children].entries()) press(b,compare.pct===book.menu.bets[i]);
+    const who=compare.vsCbet?"BTNのCB計":"BBの先打ち計";
+    const actor=compare.vsCbet?"BB":"BTN";
+    hint.textContent=who+"は全サイズの合計です。右の2列は"+compare.pct+"%ベットに対する"+actor+
+      "のレイズ率です。行を押すとその判断を開きます。";
+    table.replaceChildren(list(compare));
+    if (table.querySelector(".caution")) hint.append(" ※ 到達率0.1%未満");
+  }
+  for (const [i,text] of ["BTNのCB","BBの先打ち"].entries())
+    position.append(button(text,()=>{compare.vsCbet=i===0;update();}));
+  for (const p of book.menu.bets) size.append(button(p+"%",()=>{compare.pct=p;update();}));
+  update();
+  modal("フロップの頻度",controls,hint,table);
+}
+function picker() {
+  modal("ボード一覧",button("CBとチェックレイズの頻度を比較 ›",compareBoards,"compare-link"),list());
+}
+$("#picker").onclick=picker;
+$("#compareBoards").onclick=compareBoards;
+$("#copyLink").onclick=async()=>{
+  const url=location.href;
+  try {
+    await navigator.clipboard.writeText(url);
+    $("#copyLink").classList.add("copied");
+    $("#copyLink span").textContent="コピー済";
+    setTimeout(()=>{ $("#copyLink span").textContent="リンク"; $("#copyLink").classList.remove("copied"); },1500);
+  } catch {
+    const field=el("input");
+    field.readOnly=true;
+    field.value=url;
+    modal("この判断へのリンク",field);
+    field.select();
+  }
+};
+
+function accuracy() {
+  const {street:s,depth,node}=state;
+  const gap=s.gain[0]+s.gain[1], percent=100*gap/s.pot, goal=book.targetPercent[depth];
+  const limit=percent>goal;
+  const scope=depth===0 ? "ターンの賭けまで計算。リバーは残り全カードの勝敗で評価。" :
+    depth===1 ? "ターン開始時のレンジから、全リバーでの賭けまで再計算。" :
+      "ターンの選択を反映したレンジでリバーを再計算。";
+  $("#scope").textContent=scope;
+  const rate=percent.toFixed(3)+"%";
+  $("#accuracyLine").replaceChildren(el("strong",limit?"caution":"","改善幅 "+rate),el("span","",
+    s.iterations.toLocaleString("ja")+"回"+(limit?" · 反復上限":"")));
+  const p=text=>el("p","secondary",text);
+  $("#moreInfo").onclick=$("#info").onclick=()=>modal("計算条件と精度",
+    el("h3","",streets[depth]+"開始時の計算"),p(scope),
+    p("両者の最適応答による改善幅の合計 "+gap.toFixed(5)+"bb（"+rate+"）。目標 "+goal+
+      "%、上限 "+book.iterations[depth].toLocaleString("ja")+"回。"+(limit?"目標に届く前に上限に達しました。":"目標以下です。")),
+    ...players.map((seat,i)=>p(seat+"　EV "+s.ev[i].toFixed(3)+"bb ／ 改善幅 "+s.gain[i].toFixed(5)+"bb")),
+    p("このストリート開始から判断までの到達率 "+pct(node.reach)+"。EVはその判断で追加する額を差し引いた値です。"),
+    el("h3","","BTN 対 BB · SRP"),
+    p("6人卓・NL50・"+bb(book.stack)+"。BTNが"+bb(book.open)+"にオープン、SBフォールド、BBコール。ポット"+
+      bb(book.pot)+"、残り"+bb(book.behind)+"。レーキ "+ +(book.rake*100).toFixed(3)+"%、上限"+bb(book.cap)+"。"),
+    p("ベットはポットの"+book.menu.bets.join("・")+"%。レイズはコールした後のポットの"+book.menu.raisePot.join("・")+
+      "%を上乗せします。オールインも選択でき、再レイズはオールインのみです。金額は0.01bb単位です。"),
+    el("h3","","レンジと近似"),
+    p("100bb詳細の両レンジを使用し、SBの手札による偏りを省略します。ボードと両者の手札の重複は除外します。"),
+    p("各ストリートはそれまでのアクションを掛けたレンジで解き直します。例として選んだ次のカードは、その前の判断に使いません。"),
+    p("各席の最大の重みに対して "+ +(book.cutoff*100).toFixed(4)+"%未満のコンボを計算から除外。今回除いた重みは"+
+      players.map((seat,i)=>seat+" "+(100*s.removed[i]).toFixed(4)+"%").join("、")+"。"),
+    p("表の頻度は相手のレンジとカードの重複を考慮して集計。極めて軽い組は表から省き、頻度は約1/65,535、EVは0.01bb単位で記録します。改善幅はこの近似の範囲での値です。"));
+}
+
+function pathBar() {
+  const {trail,depth}=state;
+  const path=$("#trail");
+  const undo=$("#undoAction");
+  undo.disabled=!moves.length;
+  undo.onclick=()=>go(moves.slice(0,-1));
+  path.replaceChildren();
+  for (let d=0;d<=depth;d++) {
+    const group=trail.filter(t=>t.depth===d);
+    const i=group[0]?.i ?? moves.length;
+    const row=el("div","street-line");
+    const start=button(streets[d],()=>go(moves.slice(0,i)),"phase");
+    start.disabled=i===moves.length;
+    row.append(start);
+    for (const t of group) {
+      const text=players[t.actor]+" "+label(t.action,t,true);
+      const control=button(text,()=>go(moves.slice(0,t.i)));
+      control.title="この判断に戻る";
+      row.append(control);
+    }
+    if (d===depth && group.length===0 && d<2) {
+      const next=button("両者チェックで"+streets[d+1]+"へ ›",()=>go([...moves,0,0]),"skip");
+      row.append(next);
+    }
+    path.append(row);
+  }
+}
+
+function colorBar(r) {
+  let p=0;
+  const stops=[];
+  for (const [i,x] of r.mix.entries()) {
+    if (x>0) stops.push(colors[i]+" "+(p*100)+"% "+((p+x)*100)+"%");
+    p+=x;
+  }
+  return "linear-gradient(270deg,"+stops.join(",")+")";
+}
+const fixed=x=>Math.abs(x)<.005?"0.00":x.toFixed(2).replace("-","−");
+function grid() {
+  const top=Math.max(.01,...Array.from(rows.values(),r=>r.value));
+  press($("#strategy"),!valueMode);
+  press($("#value"),valueMode);
+  $("#hands").classList.toggle("numeric",valueMode);
+  $("#hands").replaceChildren(...classes.map(name=>{
+    const r=rows.get(name);
+    const b=button(name,()=>{
+      selected=r;
+      suit=null;
+      byHand=true;
+      press($('#hands [aria-pressed="true"]'),false);
+      press(b,true);
+      details();
+      recall();
+    });
+    b.disabled=!r;
+    if (!r) return b;
+    press(b,selected===r);
+    const intensity=8+92*Math.sqrt(Math.max(0,r.value)/top);
+    b.classList.toggle("faint",r.weight<.0001);
+    b.style.background=valueMode ? "color-mix(in srgb,var(--empty),var(--profit) "+intensity+"%)" : colorBar(r);
+    b.title=name+"　"+r.mix.map((p,i)=>label(state.node.actions[i],state.node,true)+" "+pct(p)).join(" ／ ");
+    if(valueMode) {
+      const text=Math.abs(r.value)<10 ? fixed(r.value) : r.value.toFixed(Math.abs(r.value)<100?1:0);
+      b.append(el("span","",text));
+    }
+    return b;
+  }));
+  $("#chartNote").textContent=(valueMode ? "平均EV（bb）" : "色の幅はハンド別の頻度")+
+    ($("#hands .faint")?" · 薄い色はレンジの0.01%未満":"");
+}
+$("#strategy").onclick=()=>{valueMode=false;grid();};
+$("#value").onclick=()=>{valueMode=true;grid();};
+
+function details() {
+  const node=state.node, r=suit||selected;
+  actions();
+  $("#hand").textContent=selected.name+" · "+selected.mixes.length+"通り";
+  $("#portion").textContent="レンジの"+pct(selected.weight);
+  const sleeves=selected.mixes.map(m=>{
+    const b=button("",()=>{suit=suit===m?null:m; byHand=true; details(); recall();});
+    const bar=el("i");
+    bar.style.background=colorBar(m);
+    b.append(...pair(m.combo),bar);
+    b.title=m.combo.name+"　"+pct(m.weight/selected.weight);
+    return press(b,m===suit);
+  });
+  $("#suitsPanel").replaceChildren(...sleeves);
+  const sel=$("#selection");
+  sel.replaceChildren();
+  if(suit) sel.append(...pair(suit.combo),button("全スート",()=>{suit=null;byHand=true;details();recall();}));
+  else sel.append(el("strong","",selected.name+" 全体"));
+  const mean=suit ? r.mix.reduce((sum,p,i)=>sum+p*r.ev[i],0) : r.value;
+  sel.append(el("span","","EV "+fixed(mean)+"bb"));
+  const table=$("#breakdown");
+  const head=el("div","break-row break-head");
+  head.append(...["アクション","頻度","EV (bb)"].map(t=>el("span","",t)));
+  table.replaceChildren(head);
+  const highest=Math.max(...r.ev);
+  for (const [i,a] of node.actions.entries()) {
+    const row=button("",()=>go([...moves,i]),"break-row");
+    const name=el("span","",label(a,node));
+    row.style.setProperty("--action",colors[i]);
+    const freq=el("strong","",pct(r.mix[i]));
+    freq.style.setProperty("--portion",100*r.mix[i]+"%");
+    row.append(name,freq,el("span",r.ev[i]>=highest-.005?"best":"",fixed(r.ev[i])));
+    table.append(row);
+  }
+  const faint=r.weight<.0001 || state.rare;
+  $("#amountNote").textContent=(faint?"到達の少ない組み合わせです。頻度とEVは参考値です。":"")+
+    (node.actions.some(a=>a.move==="Raise")?"レイズはコール後のポットに対する割合です。":"");
+  $("#amountNote").hidden=!$("#amountNote").textContent;
+}
+$("#rangeMix").onclick=()=>{byHand=false;actions();};
+$("#pickMix").onclick=()=>{byHand=true;actions();};
+function actions() {
+  const {node}=state;
+  let index=0;
+  colors=node.actions.map(a=>a.move==="Fold" ? "var(--fold)" :
+    a.move==="Check" || a.move==="Call" ? "var(--call)" :
+      a.move==="Jam" ? "var(--jam)" : sizeColors[index++]);
+  $("#actor").textContent=players[node.actor]+" の判断";
+  press($("#rangeMix"),!byHand);
+  press($("#pickMix"),byHand).replaceChildren(...(suit?pair(suit.combo):[selected.name]));
+  const all=$("#choices");
+  const facing=node.facing>node.paid;
+  all.style.setProperty("--count",node.actions.length);
+  all.replaceChildren(...node.actions.map((a,i)=>{
+    const b=button("",()=>go([...moves,i]));
+    b.style.setProperty("--action",colors[i]);
+    const short=label(a,node,true);
+    const amount=a.move==="Call"?"+"+bb(a.to-node.paid):
+      a.move==="Check"||a.move==="Fold"?"":(facing?"計":"")+bb(a.to);
+    const freq=pct(byHand?(suit||selected).mix[i]:a.frequency);
+    b.append(el("span","",short),el("strong","",freq),el("small","",amount));
+    const long=label(a,node)+(a.pct?" "+bb(a.to):"");
+    b.setAttribute("aria-label",long+"　"+(byHand?$("#pickMix").textContent:"全体")+" "+freq);
+    b.title=long;
+    return b;
+  }));
+  $("#raiseRule").hidden=!node.actions.some(a=>a.move==="Raise");
+  $("#selectionTools").hidden=!node.actions.some(a=>a.move==="Bet" || a.move==="Raise" || a.move==="Jam");
+  $("#handsStudy").onclick=()=>inspector({
+    state, example, pick:suit?.combo.name || selected.name, colors,
+    dialog, modal, read, card, pair, el, button, press,
+    select:name=>go(moves,example.id,name),
+  });
+  const rare=$("#rare");
+  rare.hidden=!state.rare;
+  if (!rare.hidden) rare.textContent="到達率が0.1%未満の分岐を含みます。頻度とEVは参考値です。";
+  all.setAttribute("aria-label",(byHand?$("#pickMix").textContent:"レンジ全体")+(facing?"の応答頻度":"のアクション頻度"));
+}
+function ending() {
+  const {end,street:s,node}=state;
+  const folded=end==="Fold";
+  const win=1-node.actor;
+  const matched=folded?node.paid:state.trail.at(-1).action.to;
+  const pot=s.pot+2*matched;
+  const title=folded?players[node.actor]+" フォールド":end==="All-in"?"オールイン成立":"ショーダウン";
+  const fee=Math.min(book.cap,pot*book.rake);
+  const box=$("#end");
+  box.replaceChildren(el("h2","",title),
+    el("p","secondary","ポット "+bb(pot)+" · レーキ "+bb(fee)),
+    el("p","",(folded?players[win]+" の受取額 ":"分配額 ")+bb(pot-fee)));
+  if (folded) box.append(el("p","secondary","未コール分 "+bb(node.facing-node.paid)+" は "+players[win]+" に戻ります。"));
+  if (!folded && state.depth<2) {
+    const future=el("p","secondary","残りのボード例　");
+    future.append(...example.cards.slice(s.board.length).map(c=>card(c,true)));
+    box.append(future);
+  }
+  box.append(button("フロップに戻る",()=>go([]),"selector"));
+}
+
+function render(pick) {
+  const {street:s,node,depth,end}=state;
+  const hero=players[node.actor];
+  const contest=end==="Fold" ? s.pot+2*node.paid : end ? s.pot+2*state.trail.at(-1).action.to : s.pot+node.paid+node.facing;
+  $("#community").replaceChildren(...Array.from({length:5},(_,i)=>
+    i<s.board.length?card(s.board[i]):el("span","undealt",i===3?"ターン":"リバー")));
+  $("#pot").textContent=bb(contest);
+  $("#stackLabel").textContent=end ? "状態" : hero+" 残り";
+  $("#left").textContent=end ? "終了" : bb(s.stack-node.paid);
+  $("#context").textContent="BTN vs BB · "+bb(book.stack)+" SRP";
+  $("#picker span").textContent=example.type;
+  $("#picker").setAttribute("aria-label",example.type+"　ボードを選択");
+  $("#examples").replaceChildren(list());
+  document.title=example.type+"｜"+streets[depth]+" "+(end?"終了":hero)+"｜NP Solver";
+  $("#pre").href="./#"+book.stack+"/"+book.opening+"-o-f/A5s";
+  pathBar();
+  $("#turn").hidden=$("#inspect").hidden=!!end;
+  $("#end").hidden=!end;
+  $("#editRiver").hidden=depth!==2;
+  if (depth===2) {
+    const start=state.trail.find(t=>t.depth===2)?.i ?? moves.length;
+    $("#editRiver").href="./river.html#boards/"+example.id+"/"+moves.slice(0,start).join("");
+  }
+  accuracy();
+  $("#info").disabled=false;
+  if (end) ending();
+  else {
+    rows=handRows(decodeRows(s,node));
+    if (!rows.size) throw Error("この判断まで到達する手札がありません。");
+    const name=pick || preferred.get(node.actor);
+    selected=rows.get(suitMap.get(name)?.hand??name) ??
+      [...rows.values()].sort((a,b)=>b.weight-a.weight)[0];
+    suit=selected.mixes.find(r=>r.combo.name===name);
+    byHand=!!suit;
+    details();
+    grid();
+    recall();
+  }
+}
+async function init() {
+  book=await readJson("./data/boards.json");
+  if (book.version!==1 || !book.boards.length) throw Error("ボードのデータを確認してください。");
+  addEventListener("hashchange",refresh);
+  await refresh();
+}
+init().catch(failure);

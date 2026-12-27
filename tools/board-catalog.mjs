@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { groupKey } from "../viewer/strategy.js";
+import spec from "../viewer/boards-btn-bb.json" with { type: "json" };
+
+export const boardFile = /^b-[0-9a-f]{24}\.bin$/;
+export const digest = bytes => createHash("sha256").update(bytes).digest("hex");
+export const filename = bytes => "b-" + digest(bytes).slice(0,24) + ".bin";
+export const boardSource = (catalog,book) => catalog.entries.find(e =>
+  e.stack===book.stack && groupKey(e)===book.opening && e.opener==="BTN" && e.caller==="SB" && e.solveOpen);
+
+export async function boardCatalog(library, catalog, strict) {
+  const path = join(library,"boards","index.json");
+  if (!existsSync(path)) return;
+  const {files, ...book} = JSON.parse(await readFile(path));
+  if (book.source!==boardSource(catalog,book)?.digest || book.rake!==catalog.rake || book.cap!==catalog.cap ||
+      book.config !== digest(JSON.stringify(spec))) {
+    if (strict) throw Error("Stale postflop book. Rebuild it from the current BTN / BB library and board menu.");
+    return;
+  }
+  assert(book.version===1 && book.boards.length>0);
+  const names = new Set(files);
+  assert.equal(names.size,files.length);
+  assert(files.every(file=>boardFile.test(file)));
+  for (const e of book.boards) {
+    const b = spec.boards.find(b=>b.id===e.id);
+    assert(names.has(e.file) && names.has(e.equityFile) && b && e.type===b.type);
+    assert.deepEqual(e.cards,b.cards);
+  }
+  return {book, names};
+}
+
+export async function boardBytes(library,name) {
+  assert(boardFile.test(name));
+  const bytes = await readFile(join(library,"boards",name));
+  assert.equal(filename(bytes),name,"Corrupt board data");
+  return bytes;
+}

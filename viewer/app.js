@@ -511,6 +511,7 @@ function controls() {
   const opening = tree.opener;
   const list = study;
   $("#guide").hidden = !lib.data.sizeGuide;
+  $("#boards").hidden = !lib.data.boardCount;
   $("#stack span").textContent = list ? "局面一覧" : bb(tree.stack);
   $("#stack").querySelector("use").setAttribute("href", list ? "#i-bars" : "#i-stack");
   const available = lib.data.entries.filter(e => e.caller && e.stack === tree.stack &&
@@ -595,6 +596,7 @@ $("#guide").onclick = () => {
   });
   showModal(title,panel);
 };
+$("#boards").onclick = () => { location.href = "./boards.html"; };
 $("#river").onclick = async () => {
   const list = el("div", "option-list river-list");
   const manual = button("レンジと金額を自分で入力", () => location.href = "./river.html#manual", "text-button");
