@@ -5,6 +5,20 @@ export const streets = ["フロップ", "ターン", "リバー"];
 export const players = ["BB", "BTN"];
 export const rareReach = .001;
 
+// The rate of a size is conditional on the bettor's decision. Its reach
+// also includes the preceding BB check in the CB table.
+export function comparedBet(flop,vsCbet,pct) {
+  const actions=vsCbet?flop.ip:flop.lead;
+  const replies=vsCbet?flop.facingCbet:flop.facingLead;
+  let choice;
+  for (const reply of replies) {
+    if (pct!=null && reply.pct!==pct) continue;
+    const frequency=actions[reply.move].frequency;
+    if (!choice || frequency>choice.frequency) choice={...reply,frequency};
+  }
+  return choice;
+}
+
 export async function loadGroup(name) {
   if (!/^b-[0-9a-f]{24}\.bin$/.test(name)) throw Error("計算ファイル名を確認してください");
   const res = await fetch("./data/" + name);

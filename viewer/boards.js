@@ -1,6 +1,6 @@
 import { bb, pct, readJson } from "./strategy.js";
 import { cards, classes, combos, symbol } from "./river-cards.js";
-import { decodeRows, follow, handRows, label, loadGroup, players, streets, rareReach } from "./board-data.js";
+import { comparedBet, decodeRows, follow, handRows, label, loadGroup, players, streets, rareReach } from "./board-data.js";
 import { inspector } from "./board-inspector.js";
 import { horizonPanel } from "./board-compare.js";
 import { experiments } from "./board-horizon.js";
@@ -112,6 +112,7 @@ function list(compare) {
   if (compare) {
     const head=el("div","book-line book-header");
     head.append(el("span","","フロップ"),el("span","",compare.vsCbet?"CB計":"先打ち計"),
+      el("span","",compare.pct==null?"最多額・率":compare.pct+"%分"),
       ...book.menu.raisePot.map(p=>el("span","","R"+p+"%")));
     table.append(head);
   }
@@ -121,14 +122,19 @@ function list(compare) {
     const hand=el("span","sample");
     hand.append(...b.cards.slice(0,compare?3:5).map(c=>card(c,true)));
     const name=el("span","book-title");
-    name.append(el("span","",b.type),hand);
+    const title=el("span","",b.type);
+    if (compare) title.replaceChildren(...b.type.split("・").map(t=>el("span","",t)));
+    name.append(title,hand);
     const stat=b.flop;
     const cb=1-stat.ip.find(a=>a.move==="Check").frequency;
     line.append(name);
     if (compare) {
-      const reply = (compare.vsCbet ? stat.facingCbet : stat.facingLead).find(x=>x.pct===compare.pct);
+      const reply=comparedBet(stat,compare.vsCbet,compare.pct);
       const bet = compare.vsCbet ? cb : 1-stat.lead.find(a=>a.move==="Check").frequency;
-      line.append(el("span","",pct(bet)));
+      const use=el("span","bet-rate");
+      if (reply && compare.pct==null) use.append(el("small","",reply.pct+"%ポット"));
+      use.append(reply?pct(reply.frequency):"—");
+      line.append(el("span","",pct(bet)),use);
       for (const p of book.menu.raisePot) {
         const raise=reply?.actions.find(a=>a.pct===p);
         line.append(el("strong","",raise ? pct(raise.frequency) : "—"));
@@ -145,22 +151,23 @@ function list(compare) {
 }
 function compareBoards() {
   const compare={vsCbet:true,pct:book.menu.bets[0]};
+  const options=[...book.menu.bets,null];
   const controls=el("div","compare-controls"), table=el("div"), hint=el("p","secondary");
   const position=el("div","segments small"), size=el("div","segments small");
   controls.append(position,size);
   function update() {
     for (const [i,b] of [...position.children].entries()) press(b,compare.vsCbet===(i===0));
-    for (const [i,b] of [...size.children].entries()) press(b,compare.pct===book.menu.bets[i]);
+    for (const [i,b] of [...size.children].entries()) press(b,compare.pct===options[i]);
     const who=compare.vsCbet?"BTNのCB計":"BBの先打ち計";
     const actor=compare.vsCbet?"BB":"BTN";
-    hint.textContent=who+"は全サイズの合計です。右の2列は"+compare.pct+"%ベットに対する"+actor+
-      "のレイズ率です。行を押すとその判断を開きます。";
+    const amount=compare.pct==null?"各ボードで最も多く打つ額（オールインを除く）":compare.pct+"%ポット";
+    hint.textContent=who+"の右は、"+amount+"を打つ頻度です。Rはその額に対する"+actor+"のレイズ率です。行を押すと応答を開きます。";
     table.replaceChildren(list(compare));
     if (table.querySelector(".caution")) hint.append(" ※ 到達率0.1%未満");
   }
   for (const [i,text] of ["BTNのCB","BBの先打ち"].entries())
     position.append(button(text,()=>{compare.vsCbet=i===0;update();}));
-  for (const p of book.menu.bets) size.append(button(p+"%",()=>{compare.pct=p;update();}));
+  for (const p of options) size.append(button(p==null?"最多額":p+"%",()=>{compare.pct=p;update();}));
   update();
   modal("フロップの頻度",controls,hint,table);
 }
