@@ -3,7 +3,7 @@ import { label, rareReach } from "./board-data.js";
 import { blocks, cards } from "./river-cards.js";
 import { features } from "./board-study.js";
 import { blockerTable } from "./board-blockers.js";
-import { actions, rates, selection, split, advantage, improvement, across, experiments, cbChange, cbProfile, cbConditions, replyProfile, trend } from "./board-horizon.js";
+import { actions, rates, selection, split, advantage, improvement, across, experiments, cbChange, cbProfile, cbConditions, replyProfile, trend, firstAction } from "./board-horizon.js";
 
 function signed(n,digits=1) {
   if (n==null) return "—";
@@ -525,8 +525,36 @@ export async function horizonPanel(ui,index,hand,experiment) {
     const copy=decision.name+(report.views[0].rivals?" · "+bb(decision.to):"");
     panel.append(row("analysis-rate",[el("strong","",copy),"手札の重なり "+(report.overlap==null?"—":pct(report.overlap))]));
     if (rare()) warning();
-    if (changes) panel.append(betBreakdown(),ordinaryComparison());
+    if (changes) panel.append(betBreakdown(),initialValue(),ordinaryComparison());
     panel.append(history());
+  }
+  function initialValue() {
+    const info=el("details","hz-first");
+    info.append(el("summary","","BTNの初手だけを変えたときのEV差"));
+    info.ontoggle=()=>{
+      if (!info.open || info.children.length>1) return;
+      const stats=firstAction(stage,changes);
+      const base=previous && firstAction(previous);
+      const delta=x=>signed(x,4)+"bb";
+      info.append(note("BTNの最初のチェックと3サイズの選び方だけを入れ替えます。初手以外は両者ともリバーの賭けありでの戦略に固定します。"));
+      const value=(text,n)=>row("analysis-rate",[text,el("strong","",n)]);
+      info.append(value("賭けなしの初手",stats.swapped.toFixed(4)+"bb"),
+        value("賭けありの初手",stats.native.toFixed(4)+"bb"),
+        value("差（あり − なし）",delta(stats.gap)));
+      if (base) info.append(value(previous.steps+"回時点の差",delta(base.gap)));
+      info.append(note("相手が対応を変えると結果も変わります。特にその手でほとんど使わない額は、その後の戦略が十分に定まっていない可能性があります。"));
+      if (stats.gross>0) info.append(note("EV差のプラス分のうち"+pct(stats.rareHand/stats.gross)+
+        "は、賭けありでその手が選ぶ頻度が"+pct(rareReach)+"未満の行動を減らした分です。"));
+      const box=el("div","hz-table");
+      box.append(row("hz-row analysis-head",["手札","なし","あり","差 bb"]));
+      for (const h of stats.rows.sort((x,y)=>y.weight*y.gap-x.weight*x.gap).slice(0,5)) {
+        const slot=slots().map((o,i)=>({i:o.slot,change:Math.abs(h.change[i+1])}))
+          .sort((x,y)=>y.change-x.change)[0].i;
+        box.append(row("hz-row",[holder(h.combo),ev(h.swapped),ev(h.native),signed(h.gap,3)],()=>choose(slot,h.combo.name)));
+      }
+      info.append(el("h3","","全体の差への寄与が大きい手"),note("手札を持つ確率で重み付けした順です。表の値はその手を持ったときのEVです。行を押すと頻度が最も動いたCB額を開きます。"),box);
+    };
+    return info;
   }
   function ordinaryComparison() {
     const info=el("details","hz-ordinary");

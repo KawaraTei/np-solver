@@ -353,6 +353,9 @@ button.break-row span:first-child {padding-inline:8px 0;border-left:5px solid va
 .hz-single .hz-example small {overflow-wrap:anywhere}
 .hz-single .hz-row {padding-block:6px}
 .horizon .hz-overview button {min-height:52px}
+.hz-first .analysis-rate {min-height:28px}
+.hz-first .hz-row {grid-template-columns:minmax(0,1fr) repeat(3,22%);font-variant-numeric:tabular-nums}
+.hz-first .hz-row span {white-space:nowrap}
 .hz-overview .hz-row[aria-pressed=true]>.hz-example {padding-left:3px}
 .hz-boards .text-button .candidate-hand {gap:0}
 .hz-row {display:grid;grid-template-columns:minmax(0,1fr) repeat(2,20%) 16%;width:100%;text-align:right;gap:6px;

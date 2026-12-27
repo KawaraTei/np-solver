@@ -68,6 +68,34 @@ export function cbChange(left,right) {
   return {labels,rate,hands,toCheck,toBet,resized,total:toCheck+toBet+resized};
 }
 
+// Change only BTN's first mix. The value of every action, including all
+// later play by both players, always comes from the river-betting solve.
+export function firstAction({turn,river},changes=cbChange(turn,river)) {
+  const games=[turn,river];
+  const menus=games.map(g=>g.nodes[g.nodes[0].actions[0].next].actions);
+  if (games.some(g=>g.nodes[0].actions[0].move!=="Check" || g.nodes[0].actions[0].frequency!==1) ||
+      turn.stack!==river.stack || turn.pot!==river.pot || turn.ranges[0]!==river.ranges[0] ||
+      changes.labels.length!==4 || menus.some(m=>m.length!==4 || m.some((a,i)=>
+        a.move!==(i?"Bet":"Check") || a.to!==menus[0][i].to || a.pct!==menus[0][i].pct)))
+    throw Error("同じ3サイズを使った先読み比較を確認してください。");
+  const rows=changes.hands.map(h=>{
+    const values=h.ev[1];
+    const best=Math.max(...values);
+    const [swapped,native]=h.mix.map(m=>sum(m.map((p,i)=>p*values[i]),v=>v));
+    // Relative to the best action for this hand, positive terms measure
+    // moving *into* inferior actions when we revert to the shorter policy.
+    const terms=h.change.map((v,i)=>-v*(best-values[i]));
+    const positive=terms.map(v=>Math.max(0,v));
+    const rare=weights=>sum(positive.map((v,i)=>weights[i]<rareReach?v:0),v=>v);
+    return {...h,native,swapped,gap:native-swapped,best,terms,
+      gross:sum(positive,v=>v),rareHand:rare(h.mix[1]),rareAction:rare(changes.rate[1])};
+  });
+  const average=key=>sum(rows,r=>r.weight*r[key]);
+  return {rows,native:average("native"),swapped:average("swapped"),gap:average("gap"),
+    gross:average("gross"),rareHand:average("rareHand"),rareAction:average("rareAction"),
+    gain:average("best")-average("native")};
+}
+
 // In the ordinary tree BB can lead. Its checks change which BTN hands
 // reach the decision through card removal. Separate that small reweighting
 // from changes in BTN play. Only the last two columns isolate the horizon.
