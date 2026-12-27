@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using System.Text.Json.Serialization;
 
 namespace NpSolver;
@@ -203,6 +205,50 @@ public sealed class BoardGame
         return sum;
     }
 
+    // BoardRange pads every hand buffer to a multiple of eight. Only
+    // operate across hands: summing deals or actions in a different order
+    // can change the policies of hands that are nearly indifferent.
+    private static Span<Vector512<double>> Vectors(double[] row) =>
+        MemoryMarshal.Cast<double, Vector512<double>>(row.AsSpan());
+
+    private static void Add(double[] dst, double[] src)
+    {
+        if (Vector512.IsHardwareAccelerated)
+        {
+            var d = Vectors(dst);
+            var s = Vectors(src);
+            for (int i = 0; i < d.Length; i++) d[i] += s[i];
+        }
+        else for (int i = 0; i < dst.Length; i++) dst[i] += src[i];
+    }
+
+    private static void Weight(double[] dst, double[] hand, double[] play, bool accumulate)
+    {
+        if (Vector512.IsHardwareAccelerated)
+        {
+            var d = Vectors(dst);
+            var v = Vectors(hand);
+            var p = Vectors(play);
+            if (accumulate) for (int i = 0; i < d.Length; i++) d[i] += v[i] * p[i];
+            else for (int i = 0; i < d.Length; i++) d[i] = v[i] * p[i];
+        }
+        else if (accumulate) for (int i = 0; i < dst.Length; i++) dst[i] += hand[i] * play[i];
+        else for (int i = 0; i < dst.Length; i++) dst[i] = hand[i] * play[i];
+    }
+
+    private static void Settle(double[] value, double[] mass, double half, double payoff)
+    {
+        if (Vector512.IsHardwareAccelerated)
+        {
+            var v = Vectors(value);
+            var m = Vectors(mass);
+            if (half == 0) for (int i = 0; i < v.Length; i++) v[i] = payoff * m[i];
+            else for (int i = 0; i < v.Length; i++) v[i] = half * v[i] + payoff * m[i];
+        }
+        else if (half == 0) for (int i = 0; i < value.Length; i++) value[i] = payoff * mass[i];
+        else for (int i = 0; i < value.Length; i++) value[i] = half * value[i] + payoff * mass[i];
+    }
+
     private void Visit(BettingRound graph, Policy state, int id, Showdown chance, int spent, int depth,
         int hero, double[] own, double[] opp, double[] output, bool best, Child[]? children, int turn)
     {
@@ -224,10 +270,7 @@ public sealed class BoardGame
             var value = acting && !readValue ? s.Value[a] : frame.Scratch[hero];
             bool deal = e.Advance != null && children is { Length: > 0 };
             if (!acting || e.Child != null || deal)
-            {
-                var weights = acting ? own : opp;
-                for (int i = 0; i < weights.Length; i++) scaled[i] = weights[i] * p[i];
-            }
+                Weight(scaled, acting ? own : opp, p, false);
             var x = acting ? scaled : own;
             var y = acting ? opp : scaled;
             if (e.Child is int next)
@@ -243,7 +286,7 @@ public sealed class BoardGame
                 {
                     Visit(child.Graph, child.States[offset + c], 0, nextDeals[c], child.Spent, depth + 1, hero,
                         x, y, tmp, best, child.Rivers, turn == BeforeDraw ? c : AfterSecondDraw);
-                    for (int i = 0; i < tmp.Length; i++) value[i] += tmp[i];
+                    Add(value, tmp);
                 }
                 // A fixed, compatible pair blocks four more public cards.
                 for (int i = 0; i < value.Length; ++i) value[i] /= nextDeals.Length - 4;
@@ -257,20 +300,19 @@ public sealed class BoardGame
                 if (e.Move == "Fold")
                 {
                     double payoff = acting ? -matched : prize - matched;
-                    for (int i = 0; i < value.Length; i++) value[i] = payoff * mass[i];
+                    Settle(value, mass, 0, payoff);
                 }
                 else
                 {
                     chance.Difference(hero, y, mass, value);
                     double half = prize * .5;
-                    for (int i = 0; i < value.Length; i++)
-                        value[i] = half * value[i] + (half - matched) * mass[i];
+                    Settle(value, mass, half, half - matched);
                 }
             }
 
-            if (!acting) for (int i = 0; i < output.Length; i++) output[i] += value[i];
+            if (!acting) Add(output, value);
             else if (best) for (int i = 0; i < output.Length; i++) output[i] = Math.Max(output[i], value[i]);
-            else for (int i = 0; i < output.Length; i++) output[i] += p[i] * value[i];
+            else Weight(output, p, value, true);
         }
         if (acting && phase == Phase.Train) s.DiscountedUpdate(own, output, step, stableTies:stableTies);
     }
