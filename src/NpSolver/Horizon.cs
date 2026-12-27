@@ -10,7 +10,7 @@ internal static partial class Batch
     // A controlled experiment, kept outside the ordinary street library.
     // Both arms use identical first two rounds, card removal and rake.
     public static void Horizon(string file, string library, string output, string mode, string id,
-        string stages, bool allSizes, Action<string> log, CancellationToken cancel)
+        string stages, bool allSizes, string? probe, Action<string> log, CancellationToken cancel)
     {
         if (mode is not ("turn" or "river")) throw new ArgumentException("Choose turn or river.");
         var book = JsonSerializer.Deserialize<Book>(File.ReadAllBytes(file), Json)!;
@@ -35,10 +35,23 @@ internal static partial class Batch
         var bets = allSizes ? custom?.Cbet ?? book.Menu.Bets : [book.Menu.Bets[0]];
         var first = new BoardMenu([], book.Menu.RaisePot, false, new([], bets, false));
         var betting = new BoardMenu([book.Menu.Bets[1]], [], false);
+        // Turn-only control: leave every flop action unchanged.
+        if (probe != null)
+        {
+            if (mode != "turn" || !allSizes || custom != null || bets.Length < 3)
+                throw new ArgumentException("Use a standard multi-size menu with turn --sizes for a probe.");
+            betting = probe switch
+            {
+                "turn-bets" => book.Menu with { RaisePot = [], Jam = false },
+                "turn-raises" => book.Menu with { Jam = false },
+                _ => throw new ArgumentException("Unknown menu probe.")
+            };
+        }
         var horizon = new BoardHorizon(betting, mode == "river" ? betting : null);
         var rules = new Rules(initial.Stack, index.Rake, index.Cap);
         string folder = Path.Combine(output, id);
         if (allSizes) folder = Path.Combine(folder, "sizes");
+        if (probe != null) folder = Path.Combine(folder, probe);
         Directory.CreateDirectory(folder);
         string Sample(int n) => Path.Combine(folder, $"{mode}-{n}.json.gz");
         Limits SettingsAt(int n) => new(first, cutoff, index.Rake, index.Cap, n, n, 0);
@@ -79,7 +92,8 @@ internal static partial class Batch
             log($"{id} {mode} resuming after {game.Iterations}/{points[^1]} in {clock.Elapsed.TotalSeconds:F1}s");
         }
         double CpuTime() => priorCpu + (process.TotalProcessorTime - cpuStart).TotalSeconds;
-        log($"{id} {mode} CB {string.Join("/", bets)} ready, working set {Environment.WorkingSet / 1048576} MiB");
+        string variant = probe == null ? "" : $" {probe}";
+        log($"{id} {mode}{variant} CB {string.Join("/", bets)} ready, working set {Environment.WorkingSet / 1048576} MiB");
         foreach (int end in points)
         {
             if (end <= game.Iterations) continue;
