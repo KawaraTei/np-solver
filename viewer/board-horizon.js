@@ -221,6 +221,53 @@ export function cbProfile(profile,axis,name) {
   return {all,parts,thin,largest:largest.i};
 }
 
+// Each part's mass is P(this CB and this subset of BB hands). Keep the
+// two solves separate, including when the dominant CB changes completely.
+function poolResponses(parts,key="rate",massKey="mass") {
+  const arms=[0,1];
+  const mass=arms.map(j=>sum(parts,p=>p[massKey][j]));
+  const joint=arms.map(j=>sum(parts,p=>p[massKey][j]*p[key][j]));
+  const rate=arms.map(j=>mass[j]?joint[j]/mass[j]:null);
+  return {mass,joint,rate};
+}
+
+// Resolve only the displayed combos from this board. The node contains
+// BB's posterior range including card removal, not the starting range.
+export function handReplies(stage,names) {
+  const options=actions(stage.turn), stages=arms(stage);
+  const stakes=options.flatMap((o,slot)=>{
+    if (slot!==o.slot) return [];
+    const branches=stages.map(s=>{
+      const bet=s.nodes[o.id].actions[o.i], node=s.nodes[bet.next];
+      return {bet,hands:new Map(decodeRows(s,node).map(r=>[r.combo.name,r]))};
+    });
+    const raises=options.flatMap((a,index)=>a.slot===slot && index!==slot &&
+      stage.turn.nodes[a.id].actions[a.i].move==="Raise"?[{...a,index}]:[]);
+    return [{slot,branches,raises,title:o.title}];
+  });
+  return names.map(name=>{
+    let combo;
+    const parts=stakes.map(({slot,branches,raises,title})=>{
+      const rows=branches.map(b=>b.hands.get(name));
+      if (rows.some(r=>!r)) throw Error("このBBの手札は比較できません。");
+      combo=rows[0].combo;
+      const mass=branches.map(({bet},j)=>bet.frequency*rows[j].weight);
+      const rate=rows.map(r=>sum(raises,a=>r.mix[a.i]));
+      const moves=raises.map(a=>({index:a.index,title:a.title,rate:rows.map(r=>r.mix[a.i])}));
+      return {slot,title,mass,rate,moves,frequency:branches.map(b=>b.bet.frequency)};
+    });
+    const all=poolResponses(parts);
+    if (Math.min(...all.mass)<=0) throw Error("この手札でCBを受けた記録がありません。");
+    for (const p of parts) {
+      p.share=p.mass.map((m,j)=>m/all.mass[j]);
+      p.rare=p.share.map((share,j)=>Math.min(p.frequency[j],share)<rareReach);
+    }
+    const moves=parts[0].moves.map(({title},i)=>({title,
+      rate:poolResponses(parts.map(p=>({mass:p.mass,rate:p.moves[i].rate}))).rate}));
+    return {combo,all,parts,moves};
+  });
+}
+
 // P(BB move | a CB, category). Each stake is faced by a different BB
 // range. Its mass is P(BTN bets this amount) * P(category | amount).
 // Offset zero pools the two raises within a response node only.
@@ -248,15 +295,9 @@ export function replyProfile(profile,offset=0,axis,name) {
     parts.push({slot,replies,mass,beforeMass,rate,before,delta:diff(rate),play,reach,
       status:direction(rate,before,thin)});
   }
-  const combine=(key,massKey)=>{
-    const mass=arms.map(j=>sum(parts,p=>p[massKey][j]));
-    const joint=arms.map(j=>sum(parts,p=>p[massKey][j]*p[key][j]));
-    const rate=arms.map(j=>joint[j]/mass[j]);
-    return {mass,joint,rate};
-  };
-  const {mass,joint,rate}=combine("rate","mass");
+  const {mass,joint,rate}=poolResponses(parts);
   if (Math.min(...mass)<=0) return null;
-  const old=prior && combine("before","beforeMass");
+  const old=prior && poolResponses(parts,"before","beforeMass");
   const before=old && Math.min(...old.mass)>0?old.rate:null;
   const thin=arms.some(j=>mass[j]<.01*sum(slots,i=>moves[i].all.rate[j]) || mass[j]<rareReach);
   const all={rate,before,mass,joint,delta:diff(rate),status:direction(rate,before,thin)};

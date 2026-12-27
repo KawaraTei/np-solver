@@ -384,6 +384,9 @@ dialog:has(.horizon) .dialog-head {z-index:2}
 .guide-summary span {font-size:.85rem;color:var(--soft)}
 .guide-summary b {font-size:1rem;padding-left:4px}
 .guide-nav button {min-height:38px}
+.guide-seats {display:flex;width:100%}
+.guide-stakes .hz-row:not(.analysis-head)>span:first-child {white-space:normal}
+.guide-stakes button.hz-row>span:first-child {color:var(--mint)}
 #dialogTitle:has(.guide-heading) {display:flex;align-items:center;gap:12px}
 #dialogTitle .guide-heading .candidate-hand {display:flex;gap:4px}
 .guide-heading .mini-card {font-size:1rem}
