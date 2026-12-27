@@ -2,6 +2,7 @@ import { bb, pct, readJson } from "./strategy.js";
 import { cards, classes, combos, symbol } from "./river-cards.js";
 import { decodeRows, follow, handRows, label, loadGroup, players, streets, rareReach } from "./board-data.js";
 import { inspector } from "./board-inspector.js";
+import { horizonPanel } from "./board-compare.js";
 
 const $ = s => document.querySelector(s);
 const dialog = $("dialog"), cache = new Map();
@@ -79,8 +80,11 @@ async function refresh() {
   study.setAttribute("aria-busy","true");
   const wait=setTimeout(()=>{ $("#wait").hidden=false; },160);
   try {
-    const [id,path="",pick=""] = location.hash.slice(1).split("/");
+    const [id,section="",arg="",hand=""] = location.hash.slice(1).split("/");
+    const compare=section==="horizon";
+    const [path,pick]=compare?["",""]:[section,arg];
     const chosen=id ? book.boards.find(b=>b.id===id) : book.boards[0];
+    if (compare && !chosen?.horizonFile) throw Error("このボードには先読みの比較表がありません。");
     if (!chosen || !/^[0-7]{0,15}$/.test(path)) throw Error("リンク先のボードや手順を確認してください。");
     const steps=[...path].map(Number);
     const result=await follow(chosen,steps,read);
@@ -94,6 +98,7 @@ async function refresh() {
     study.hidden=study.inert=false;
     study.setAttribute("aria-busy","false");
     window.scrollTo(0,0);
+    if (compare) openComparison(Number(arg),hand);
   } catch (err) { if(token===request) failure(err); }
   finally { clearTimeout(wait); }
 }
@@ -156,8 +161,24 @@ function compareBoards() {
   modal("フロップの頻度",controls,hint,table);
 }
 function picker() {
-  modal("ボード一覧",button("CBとチェックレイズの頻度を比較 ›",compareBoards,"compare-link"),list());
+  const controls=[button("CBとチェックレイズの頻度を比較 ›",compareBoards,"compare-link")];
+  if (!$("#horizonList").hidden) controls.push(button("リバーの先読み比較 ›",()=>openComparison(),"compare-link"));
+  modal("ボード一覧",...controls,list());
 }
+function openComparison(index=0,hand="") {
+  const back=location.hash;
+  let last;
+  function share(id,move,combo) {
+    last="#"+id+"/horizon/"+move+(combo?"/"+combo:"");
+    history.replaceState(null,"",last);
+  }
+  dialog.addEventListener("close",()=>{
+    if (!dialog.open && location.hash===last) history.replaceState(null,"",back);
+  },{once:true});
+  horizonPanel({book,example,dialog,modal,read,card,pair,el,button,press,share},index,hand)
+    .catch(error=>modal("リバーの先読み比較",el("p","caution",error.message)));
+}
+$("#horizonList").onclick=$("#horizon").onclick=()=>openComparison();
 $("#picker").onclick=picker;
 $("#compareBoards").onclick=compareBoards;
 $("#copyLink").onclick=async()=>{
@@ -184,15 +205,16 @@ function accuracy() {
     depth===1 ? "ターン開始時のレンジから、全リバーでの賭けまで再計算。" :
       "ターンの選択を反映したレンジでリバーを再計算。";
   $("#scope").textContent=scope;
-  const rate=percent.toFixed(3)+"%";
+  const precision=(v,d)=>v>0 && v<10**-d?"<"+(10**-d).toFixed(d):Math.max(0,v).toFixed(d);
+  const rate=precision(percent,3)+"%";
   $("#accuracyLine").replaceChildren(el("strong",limit?"caution":"","改善幅 "+rate),el("span","",
     s.iterations.toLocaleString("ja")+"回"+(limit?" · 反復上限":"")));
   const p=text=>el("p","secondary",text);
   $("#moreInfo").onclick=$("#info").onclick=()=>modal("計算条件と精度",
     el("h3","",streets[depth]+"開始時の計算"),p(scope),
-    p("両者の最適応答による改善幅の合計 "+gap.toFixed(5)+"bb（"+rate+"）。目標 "+goal+
+    p("両者の最適応答による改善幅の合計 "+precision(gap,5)+"bb（"+rate+"）。目標 "+goal+
       "%、上限 "+book.iterations[depth].toLocaleString("ja")+"回。"+(limit?"目標に届く前に上限に達しました。":"目標以下です。")),
-    ...players.map((seat,i)=>p(seat+"　EV "+s.ev[i].toFixed(3)+"bb ／ 改善幅 "+s.gain[i].toFixed(5)+"bb")),
+    ...players.map((seat,i)=>p(seat+"　EV "+s.ev[i].toFixed(3)+"bb ／ 改善幅 "+precision(s.gain[i],5)+"bb")),
     p("このストリート開始から判断までの到達率 "+pct(node.reach)+"。EVはその判断で追加する額を差し引いた値です。"),
     el("h3","","BTN 対 BB · SRP"),
     p("6人卓・NL50・"+bb(book.stack)+"。BTNが"+bb(book.open)+"にオープン、SBフォールド、BBコール。ポット"+
@@ -202,8 +224,10 @@ function accuracy() {
     el("h3","","レンジと近似"),
     p("100bb詳細の両レンジを使用し、SBの手札による偏りを省略します。ボードと両者の手札の重複は除外します。"),
     p("各ストリートはそれまでのアクションを掛けたレンジで解き直します。例として選んだ次のカードは、その前の判断に使いません。"),
-    p("各席の最大の重みに対して "+ +(book.cutoff*100).toFixed(4)+"%未満のコンボを計算から除外。今回除いた重みは"+
-      players.map((seat,i)=>seat+" "+(100*s.removed[i]).toFixed(4)+"%").join("、")+"。"),
+    p("各席の最大の重みの "+(s.cutoff*100).toLocaleString("ja",{maximumSignificantDigits:3})+"%未満を除外。省いた重みは"+
+      players.map((seat,i)=>seat+" "+precision(100*s.removed[i],4)+"%").join("、")+"。"+
+      "両者に配れる組では "+precision(s.pairLoss*100,4)+"%（上限 "+ +(book.maxPairLoss*100).toFixed(4)+"%）。"+
+      (s.cutoff<book.cutoff?"重複しない手を残すため、この局面では除外の基準を下げています。":"")),
     p("表の頻度は相手のレンジとカードの重複を考慮して集計。極めて軽い組は表から省き、頻度は約1/65,535、EVは0.01bb単位で記録します。改善幅はこの近似の範囲での値です。"));
 }
 
@@ -392,6 +416,8 @@ function render(pick) {
   $("#picker span").textContent=example.type;
   $("#picker").setAttribute("aria-label",example.type+"　ボードを選択");
   $("#examples").replaceChildren(list());
+  $("#horizonList").hidden=!book.boards.some(b=>b.horizonFile);
+  $("#horizon").hidden=!example.horizonFile || depth!==0;
   document.title=example.type+"｜"+streets[depth]+" "+(end?"終了":hero)+"｜NP Solver";
   $("#pre").href="./#"+book.stack+"/"+book.opening+"-o-f/A5s";
   pathBar();

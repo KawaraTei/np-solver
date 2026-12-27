@@ -189,3 +189,17 @@ export function compareRaises(views,axis) {
       share:weights.map((w,i)=>views[i].total?w/views[i].total:null)};
   }).sort((a,b)=>b.chosen-a.chosen || b.weight-a.weight);
 }
+
+// Intersection of two normalized distributions over the actual two-card
+// combinations. This describes composition, independently of action volume.
+export function overlap(a,b,lowOnly=false) {
+  const distribution=v=>{
+    const rows=v.rows.filter(r=>!lowOnly || r.low);
+    const total=rows.reduce((s,r)=>s+r.chosen,0);
+    if (!total) return null;
+    return new Map(rows.map(r=>[r.combo.id,r.chosen/total]));
+  };
+  const x=distribution(a), y=distribution(b);
+  if (!x || !y) return null;
+  return [...x].reduce((s,[id,value])=>s+Math.min(value,y.get(id)??0),0);
+}

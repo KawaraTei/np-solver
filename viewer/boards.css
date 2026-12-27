@@ -285,3 +285,43 @@ button.break-row span:first-child {padding-inline:8px 0;border-left:5px solid va
   .analysis .analysis-find .segments:not(.filter) button {min-width:45px;padding-inline:7px}
   .analysis .fold-change {gap:3px}
 }
+
+#qualityPanel .compare-link,#horizonList {margin:4px 0 0;display:block}
+#horizonList {margin:-6px 14px 6px}
+#horizonList[hidden],#qualityPanel .compare-link[hidden] {display:none}
+.horizon {font-variant-numeric:tabular-nums}
+.horizon .hz-boards {display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr))}
+.hz-boards button {display:flex;align-items:center;justify-content:center;gap:4px}
+.hz-row {display:grid;grid-template-columns:minmax(0,1fr) repeat(2,20%) 16%;width:100%;text-align:right;gap:6px;
+  align-items:center;min-height:41px;border-bottom:1px solid var(--edge);padding:2px 4px}
+.hz-row>:first-child {text-align:left}
+.horizon .hz-row.analysis-head {z-index:1;white-space:nowrap}
+.horizon .hz-row.analysis-head span:first-child {padding-left:0}
+.hz-row[aria-pressed=true] {background:#273c4c;box-shadow:inset 3px 0 var(--mint)}
+.hz-row[aria-pressed=true]>:first-child {color:var(--mint);padding-left:4px;font-weight:650}
+.horizon .decrease {color:#ffaf97}
+.hz-caption {padding:7px 4px 2px;color:var(--soft);font-size:.8rem}
+.horizon .analysis-rate {flex-wrap:wrap;font-size:.93rem}
+.horizon .analysis-rate span:not(.mini-card) {font-size:.88rem;color:var(--soft)}
+.horizon details {padding-top:6px}
+.horizon .hz-detail .hz-row {grid-template-columns:minmax(0,1fr) 27% 27%}
+.horizon .emphasis {font-weight:bold}
+.horizon input {min-width:0;padding:8px 12px;border-radius:7px}
+.horizon .kinds .mini-card {font-size:1rem}
+.horizon .hz-boards .mini-card {font-size:.95rem}
+.horizon .kinds .candidate-hand {flex-shrink:0}
+@media(hover:hover) {
+  button.hz-row:hover {background:#253b4d}
+}
+@media(max-width:430px) {
+  .hz-row {font-size:.84rem;gap:4px;padding-inline:3px}
+  .horizon .hz-row .mini-card {font-size:.84rem}
+  .horizon .analysis-rate {font-size:.87rem}
+  .horizon .analysis-rate span:not(.mini-card) {font-size:.82rem}
+}
+@media(max-width:364px) {
+  .hz-row {font-size:.76rem;min-height:38px}
+  .horizon .hz-row.analysis-head {font-size:.72rem}
+  .horizon .analysis-rate,.horizon .analysis-rate span:not(.mini-card) {font-size:.76rem}
+  .hz-row[aria-pressed=true]>:first-child {font-weight:550}
+}

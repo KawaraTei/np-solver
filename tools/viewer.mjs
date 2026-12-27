@@ -16,7 +16,8 @@ const ui = fileURLToPath(new URL("../viewer/", import.meta.url));
 const assets = ["index.html", "mark.svg", "app.js", "strategy.js", "defense.js", "sizes.js", "raise-hands.js", "theme.css",
   "river.html", "river.css", "river-ui.js", "river-report.js", "river-worker.js",
   "river-cards.js", "river-solver.js", "river-source.js", "boards-btn-bb.json",
-  "boards.html", "boards.css", "boards.js", "board-data.js", "board-study.js", "board-inspector.js"];
+  "boards.html", "boards.css", "boards.js", "board-data.js", "board-study.js", "board-inspector.js",
+  "board-horizon.js", "board-compare.js"];
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml" };
 const [cmd, folder = "library", arg] = process.argv.slice(2);
 const data = resolve(folder, "data");

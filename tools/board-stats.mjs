@@ -34,16 +34,4 @@ export function study(street,node,i,counts) {
   return {summary,view};
 }
 
-// Intersection of two normalized distributions over the actual two-card
-// combinations. This describes composition, independently of action volume.
-export function overlap(a,b,lowOnly=false) {
-  const distribution=v=>{
-    const rows=v.rows.filter(r=>!lowOnly || r.low);
-    const total=sum(rows,r=>r.chosen);
-    if (!total) return null;
-    return new Map(rows.map(r=>[r.combo.id,r.chosen/total]));
-  };
-  const x=distribution(a), y=distribution(b);
-  if (!x || !y) return null;
-  return sum([...x],([id,value])=>Math.min(value,y.get(id)??0));
-}
+export { overlap } from "../viewer/board-study.js";
