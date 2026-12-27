@@ -200,7 +200,7 @@ export async function horizonPanel(ui,index,hand,experiment) {
       modal(title,panel);
       compare("",false,column??0);
     };
-    renderGuide({panel,el,button,press,dialog,flop,holder,note,table,values,profiles,subjects,target,stage,options,
+    renderGuide({panel,el,button,press,dialog,flop,holder,note,table,values,points,profiles,subjects,target,stage,options,
       metrics:guideMetrics(sizes(),data.menu.raisePot),later:data.later.bets[0],stack:book.stack,
       open,detail:guide,hand,trends,ordinaryLink:ui.ordinaryLink,
       overview:()=>{modal(title,panel);choose(cbProfile(profiles.find(p=>p.id===target.id)).largest);},

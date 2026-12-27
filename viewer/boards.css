@@ -379,10 +379,18 @@ dialog:has(.horizon) .dialog-head {z-index:2}
 .guide-nav.hz-choices {display:grid;grid-template-columns:1fr 1fr}
 .guide-nav select {width:100%;min-width:0}
 .guide-summary,.guide-heading,.guide-pages,.guide-related {display:flex;align-items:center;gap:10px}
-.guide-summary {justify-content:space-around;flex-wrap:wrap;background:#101b29;padding:9px 6px;border-radius:7px;width:100%}
+.guide-summary {justify-content:space-around;flex-wrap:wrap;gap:8px 5px;background:#101b29;padding:9px 6px;border-radius:7px;width:100%}
 .guide-summary small {width:100%;text-align:center;color:var(--mint);font-size:.86rem}
 .guide-summary span {font-size:.85rem;color:var(--soft)}
 .guide-summary b {font-size:1rem;padding-left:4px}
+.guide-summary .guide-median {white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:360px) {
+  .guide-summary span {font-size:.76rem}
+  .guide-summary b {font-size:.9rem;padding-left:1px}
+}
+.guide-example {display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;width:100%;padding:3px;min-height:40px;color:var(--soft);font-size:.86rem;text-align:left;line-height:1.5}
+.guide-example .next {color:var(--mint);font-size:1.15rem}
+.guide-example:hover {background:#223044}
 .guide-nav button {min-height:38px}
 .guide-seats {display:flex;width:100%}
 .guide-ordinary {display:grid;justify-items:center;gap:5px;padding:11px 6px;background:#1c2b3c;border-radius:7px;text-decoration:none}

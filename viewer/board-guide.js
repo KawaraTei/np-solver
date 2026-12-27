@@ -29,6 +29,18 @@ export function guideMetrics(bets,raises) {
   ];
 }
 
+// One example per action, tied to the same paired results as the chapters.
+// The counts and median always come from the whole selection above the list.
+const examples={
+  cb:["k-rainbow","K94のCB計はK♣で増え、K♥で減ります。"],
+  cb33:["a-high","33%が増えても、トップペアはチェックが増えます。"],
+  cb75:["middle","75%のCBが増加。ストレートでは減少。"],
+  cb125:["k-nine","125%が増えても、CB計は下がります。"],
+  raise:["middle","CBへのレイズ率は下がりますが、CBが増えるため、このフロップでBBがレイズに至る率は上がります。"],
+  r50:["high-pair","受けるCBが主に75%から33%に替わり、R50%が増えます。"],
+  r100:["two-high","主に125%を受けます。R100%が増えても、レイズ計は下がります。"]
+};
+
 export function guideExamples(stage,options,chapter) {
   return chapter.hands.map(([name,bet,raise])=>{
     const i=options.findIndex((d,i)=>options[d.slot].title===bet+"%" &&
@@ -88,7 +100,7 @@ export function renderGuide(ui,state,list,restore) {
   if (state.sorted) rows.sort((a,b)=>Math.abs(b.v.delta)-Math.abs(a.v.delta));
   const at=rows.findIndex(x=>x.b===target);
   state.key=metric[0];
-  const jump=b=>{state.listTop=dialog.scrollTop;state.fromSummary=false;open(b);};
+  const jump=(b,source="row")=>{state.listTop=dialog.scrollTop;state.listSource=source;open(b);};
   const controls=el("div","hz-boards guide-nav");
   const warning=el("details","guide-rules");
   const limit=stage.turn.nodes[options[0].id].actions.slice(1).map(a=>a.pct+"%").join("・");
@@ -115,7 +127,7 @@ export function renderGuide(ui,state,list,restore) {
     const stats=trend(rows.map(r=>r.p),metric[2]);
     const explain=button("",()=>{
       state.listTop=dialog.scrollTop;
-      state.fromSummary=true;
+      state.listSource="summary";
       ui.trends(metric[3]);
     },"guide-summary");
     for(const [label,n,cls] of [["増加",stats.up.length,"positive"],["減少",stats.down.length,"decrease"],
@@ -123,8 +135,9 @@ export function renderGuide(ui,state,list,restore) {
       if (!n && label==="対象外") continue;
       const part=el("span","",label+" ");part.append(el("b",cls,n));explain.append(part);
     }
+    if (stats.count) explain.append(el("span","guide-median","差の中央値 "+ui.points(stats.median)+"pt"));
     explain.append(el("small","","役・ドロー別の増減を見る ›"));
-    warning.append(note("差が1pt以上で、両条件の直近の反復変動を合わせた幅を超える場合に増減として数えます。残りは保留です。1ボードを1例とし、実際の出現率では重み付けしていません。"));
+    warning.append(note("差が1pt以上で、両条件の直近の反復変動を合わせた幅を超える場合に増減として数えます。残りは保留です。差の中央値には保留も含めます。1ボードを1例とし、実際の出現率では重み付けしていません。"));
     const box=table(metric[1],"guide-list");
     for(const {b,v} of rows) {
       const item=values(flop(b),v.rate,()=>jump(b));
@@ -135,12 +148,25 @@ export function renderGuide(ui,state,list,restore) {
       item.append(line);box.append(item);
     }
     const denominator=replies?"BBがCBを受けたときのレイズ率です。":"BTNの全レンジに対する割合です。";
-    panel.append(note("通常表とは別に、BBの初手をチェックに固定。リバーでベットできる場合とできない場合を比べます。"),
-      controls,note(denominator),explain,warning,box);
+    panel.append(note("通常表とは別に、BBの初手をチェックに固定。リバーの"+ui.later+"%ベットを許すとどう変わるかを比べます。"),
+      controls,note(denominator),explain);
+    const [id,text]=examples[state.key]??[];
+    const example=rows.length===profiles.length && rows.find(r=>r.b.id===id)?.b;
+    let link;
+    if (example && (state.key!=="cb" || rows.some(r=>r.b.id==="k-nine"))) {
+      link=button("",()=>jump(example,"example"),"guide-example");
+      link.append(flop(example),el("span","",text),el("span","next","›"));
+      panel.append(link);
+    }
+    panel.append(warning,box);
     share("guide/list"+guidePath(state,true));
     dialog.scrollTop=restore?state.listTop??0:0;
-    if (restore && state.fromSummary) {
+    if (restore && state.listSource==="summary") {
       explain.focus({preventScroll:true});
+      return;
+    }
+    if (restore && state.listSource==="example" && link && example===target) {
+      link.focus({preventScroll:true});
       return;
     }
     if (restore && state.listTop!=null) {
