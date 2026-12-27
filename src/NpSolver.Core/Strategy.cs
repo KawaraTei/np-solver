@@ -17,14 +17,44 @@ internal sealed class Strategy
     private readonly double[] total;
     public int Count => Play.Length;
 
-    public Strategy(int actions, int hands = Classes)
+    public Strategy(int actions, int hands = Classes, Strategy? scratch = null)
     {
-        Play = Matrix(actions, hands);
-        Value = Matrix(actions, hands);
+        Play = scratch?.Play ?? Matrix(actions, hands);
+        Value = scratch?.Value ?? Matrix(actions, hands);
         regret = Matrix(actions, hands);
         sum = Matrix(actions, hands);
         total = new double[hands];
-        foreach (var row in Play) Array.Fill(row, 1.0 / actions);
+        if (scratch == null) foreach (var row in Play) Array.Fill(row, 1.0 / actions);
+    }
+
+    // The last round of the small three-street comparison has one decision
+    // per player at a time. Only regrets and reach averages persist for each
+    // public history. Recreate play in shared buffers before traversing it.
+    public void RestoreBinaryPlay(bool average)
+    {
+        if (Count == 1) { Array.Fill(Play[0], 1); return; }
+        if (Count != 2) throw new InvalidOperationException("Expected two river actions.");
+        var first = Play[0];
+        var second = Play[1];
+        var x = regret[0];
+        var y = regret[1];
+        for (int i = 0; i < total.Length; ++i)
+        {
+            if (average && total[i] > 0)
+            {
+                first[i] = sum[0][i] / total[i];
+                second[i] = sum[1][i] / total[i];
+                continue;
+            }
+            double a = Math.Max(0, x[i]), b = Math.Max(0, y[i]);
+            if (a + b > 0)
+            {
+                double inv = 1 / (a + b);
+                first[i] = a * inv;
+                second[i] = b * inv;
+            }
+            else first[i] = second[i] = .5;
+        }
     }
 
     private static double[][] Matrix(int actions, int hands)
@@ -103,13 +133,17 @@ internal sealed class Strategy
     // DCFR (Brown & Sandholm): positive regret exponent 1.5, negative
     // exponent 0, quadratic averaging. Used in the three-player preflop
     // game and in the deeper heads-up tree with a turn.
-    public void DiscountedUpdate(double[] reach, double[] expected, int step, double[]? prior = null)
+    // Summing individual river payoffs or integrating them first can
+    // create a ~1e-15 positive regret for an exactly tied option. In
+    // paired horizon runs, prevent it from taking 100% of the play.
+    private const double TieThreshold = 1e-12;
+    public void DiscountedUpdate(double[] reach, double[] expected, int step, double[]? prior = null, bool stableTies = false)
     {
         double t = step, power = t * Math.Sqrt(t);
         double discount = power / (power + 1);
         if (prior == null && Vector512.IsHardwareAccelerated && (total.Length & 7) == 0)
         {
-            UpdateEight(reach, expected, t * t, Vector512.Create(discount));
+            UpdateEight(reach, expected, t * t, Vector512.Create(discount), stableTies);
             return;
         }
         for (int i = 0; i < total.Length; ++i)
@@ -119,7 +153,9 @@ internal sealed class Strategy
             for (int a = 0; a < Count; ++a)
             {
                 sum[a][i] += scale * Play[a][i];
-                double r = regret[a][i] + (Value[a][i] - expected[i]) * (prior?[i] ?? 1);
+                double delta = Value[a][i] - expected[i];
+                if (stableTies && Math.Abs(delta) <= TieThreshold * Math.Max(1, Math.Abs(expected[i]))) delta = 0;
+                double r = regret[a][i] + delta * (prior?[i] ?? 1);
                 regret[a][i] = r * (r > 0 ? discount : .5);
                 positive += Math.Max(0, regret[a][i]);
             }
@@ -131,7 +167,7 @@ internal sealed class Strategy
 
     // Process independent hands together. Regret signs and the action
     // summation order match the generic update, including all-zero regrets.
-    private void UpdateEight(double[] reach, double[] expected, double squaredStep, Vector512<double> discount)
+    private void UpdateEight(double[] reach, double[] expected, double squaredStep, Vector512<double> discount, bool stableTies)
     {
         var half = Vector512.Create(.5);
         var weight = Vector512.Create(squaredStep);
@@ -148,7 +184,13 @@ internal sealed class Strategy
                 ref double s = ref sum[a][i];
                 (Vector512.LoadUnsafe(ref s) + scale * Vector512.LoadUnsafe(ref Play[a][i])).StoreUnsafe(ref s);
                 ref double old = ref regret[a][i];
-                var r = Vector512.LoadUnsafe(ref old) + (Vector512.LoadUnsafe(ref Value[a][i]) - baseline);
+                var delta = Vector512.LoadUnsafe(ref Value[a][i]) - baseline;
+                if (stableTies)
+                {
+                    var threshold = Vector512.Max(Vector512<double>.One, Vector512.Abs(baseline)) * TieThreshold;
+                    delta = Vector512.ConditionalSelect(Vector512.LessThanOrEqual(Vector512.Abs(delta), threshold), zero, delta);
+                }
+                var r = Vector512.LoadUnsafe(ref old) + delta;
                 var mask = Vector512.GreaterThan(r, zero);
                 r *= Vector512.ConditionalSelect(mask, discount, half);
                 r.StoreUnsafe(ref old);

@@ -86,6 +86,10 @@ internal static class BoardChecks
         game.Measure();
         game.Train(10);
         var measured = game.Measure();
+        var handSnapshot = game.Snapshot();
+        foreach (var node in handSnapshot.Nodes)
+        foreach (var action in node.Actions)
+            Near(action.Mix.Zip(node.Mass, (p, m) => p * m).Sum(), action.Frequency * node.Reach);
         var r = game.Finish();
         var control = new BoardGame(cards[..4], weights, 5.5, new(97.5, .05, 4), menu);
         control.Train(15);
@@ -127,6 +131,10 @@ internal static class BoardChecks
             if (node.Actions[0].Move == "Fold")
                 foreach (double value in node.Actions[0].Ev) Near(value, 0);
         }
+        foreach (var (saved, final) in handSnapshot.Nodes.Zip(r.Nodes))
+        foreach (var (x, y) in saved.Actions.Zip(final.Actions))
+            if (!x.Mix.SequenceEqual(y.Mix) || !x.Ev.SequenceEqual(y.Ev))
+                throw new Exception("Snapshot differs from a final measurement.");
 
         var shortRound = new BettingRound(550, 480, menu);
         var small = shortRound.Nodes[shortRound.Nodes[0].Edges[1].Child!.Value];
@@ -138,6 +146,68 @@ internal static class BoardChecks
         Near(tinyResult.Nodes[0].Actions.Length, 2);
         Near(tinyResult.Nodes[0].Actions[1].To, .75);
         Near(tinyResult.Ev.Sum(), 195);
-        Console.WriteLine("Postflop checks passed (runouts, blockers, sizes, rake, ranges).");
+        Horizon(cards[..3], weights);
+        Console.WriteLine("Postflop checks passed (runouts, blockers, sizes, rake, ranges, horizon).");
+    }
+
+    private static void Horizon(string[] flop, double[][] weights)
+    {
+        var rules = new Rules(97.5, .05, 4);
+        var checks = new BoardMenu([], [], false);
+        var bet = new BoardMenu([75], [], false);
+        // If the river has no bets, dealing it explicitly must agree with
+        // integrating out the remaining cards at the end of the turn.
+        var shortcut = new BoardGame(flop, weights, 5.5, rules, checks, 0, new(bet, null));
+        var explicitCards = new BoardGame(flop, weights, 5.5, rules, checks, 0, new(bet, checks));
+        shortcut.Train(4);
+        explicitCards.Train(4);
+        var a = shortcut.Finish();
+        var b = explicitCards.Finish();
+        for (int s = 0; s < 2; ++s)
+        {
+            Near(a.Ev[s], b.Ev[s]);
+            Near(a.Gain[s], b.Gain[s]);
+        }
+
+        // When the flop is forced check/check, the three-street result is
+        // the weighted sum of independent turn solves with river betting.
+        var deep = new BoardGame(flop, weights, 5.5, rules, checks, 0, new(bet, bet));
+        deep.Train(2);
+        deep.Snapshot();
+        deep.Train(2);
+        var snapshot = deep.Snapshot();
+        var result = deep.Finish();
+        double[] ev = new double[2], gain = new double[2];
+        double total = 0;
+        foreach (char rank in "AKQJT98765432")
+        foreach (char suit in "shdc")
+        {
+            string card = $"{rank}{suit}";
+            if (flop.Contains(card)) continue;
+            string[] board = [.. flop, card];
+            ulong mask = BoardCards.Mask(board);
+            double mass = 0;
+            foreach (var x in Cards.All.Where(h => weights[0][BoardCards.ComboId(h)] > 0))
+            foreach (var y in Cards.All.Where(h => weights[1][BoardCards.ComboId(h)] > 0))
+                if ((x.Mask & y.Mask) == 0 && (mask & (x.Mask | y.Mask)) == 0)
+                    mass += weights[0][BoardCards.ComboId(x)] * weights[1][BoardCards.ComboId(y)];
+            if (mass == 0) continue;
+            var known = new BoardGame(board, weights, 5.5, rules, bet, stableTies:true);
+            known.Train(4);
+            var turn = known.Finish();
+            total += mass;
+            for (int s = 0; s < 2; ++s)
+            {
+                ev[s] += mass * turn.Ev[s];
+                gain[s] += mass * turn.Gain[s];
+            }
+        }
+        for (int s = 0; s < 2; ++s)
+        {
+            Near(snapshot.Ev[s], result.Ev[s]);
+            Near(snapshot.Gain[s], result.Gain[s]);
+            Near(result.Ev[s], ev[s] / total);
+            Near(result.Gain[s], gain[s] / total);
+        }
     }
 }

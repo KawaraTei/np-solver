@@ -25,6 +25,8 @@ try
         Batch.Solve(Batch.ReadSettings(config), output, cache, Log, stop.Token, targets);
     else if (args is ["boards", var book, var lib, var result, .. var boards])
         Batch.Boards(book, lib, result, boards, Log, stop.Token);
+    else if (args is ["horizon", var specFile, var libPath, var studyFolder, var mode, var flop, var stages])
+        Batch.Horizon(specFile, libPath, studyFolder, mode, flop, stages, Log, stop.Token);
     else if (args is ["cache", var spec, var directory, var stack])
         Batch.Prepare(Batch.ReadSettings(spec), directory, int.Parse(stack), Log, stop.Token);
     else if (args is ["sizes", var cfg, var source, var tab, var plan, var dest])
@@ -37,6 +39,7 @@ try
     {
         Console.Error.WriteLine("NpSolver solve <config.json> <output folder> <cache folder> [stack or stack-tree] ...");
         Console.Error.WriteLine("NpSolver boards <config.json> <library> <result folder> [board IDs...] [--probe=n|--equity-only|--flop-only]");
+        Console.Error.WriteLine("NpSolver horizon <boards.json> <library> <result folder> turn|river <board ID> <steps,steps,...>");
         Console.Error.WriteLine("NpSolver cache <config.json> <cache folder> <stack>");
         Console.Error.WriteLine("NpSolver sizes <config.json> <library> <cache folder> <scan.json> <results folder>");
         Console.Error.WriteLine("NpSolver audit <config.json> <cache folder> <stack> <decision ID> <hand> ...");

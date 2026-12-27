@@ -73,10 +73,11 @@ internal sealed class BoardDeals
     public readonly BoardRange[] Ranges;
     public readonly Showdown Here;
     public readonly Showdown[] Next;
+    public readonly Showdown[][] Rivers = [];
     public readonly double Mass;
     public readonly int Draws;
 
-    public BoardDeals(string[] board, double[][] ranges, double cutoff)
+    public BoardDeals(string[] board, double[][] ranges, double cutoff, bool dealRivers = false)
     {
         if (board.Length is < 3 or > 5 || !(cutoff >= 0 && cutoff < 1) || ranges.Length != 2)
             throw new ArgumentException("Invalid board or range cutoff.");
@@ -113,6 +114,7 @@ internal sealed class BoardDeals
         }
         else
         {
+            if (dealRivers) Rivers = Array.ConvertAll(available, _ => new Showdown[available.Length - 1]);
             for (int i = 0; i < available.Length; ++i)
                 Next[i] = new Showdown(Ranges, overlap, 1UL << available[i], null);
             // The two orders have identical showdown ordering, but their
@@ -120,7 +122,11 @@ internal sealed class BoardDeals
             for (int i = 0; i < available.Length; ++i)
             for (int j = 0; j < i; ++j)
             {
-                var ranks = Rank(mask | (1UL << available[i]) | (1UL << available[j]));
+                ulong pair = (1UL << available[i]) | (1UL << available[j]);
+                var ranks = Rank(mask | pair);
+                // Showdown order can be shared, but the two orders of public
+                // observations will always have separate regret tables.
+                if (dealRivers) Rivers[i][j] = Rivers[j][i - 1] = new Showdown(Ranges, overlap, pair, ranks);
                 Next[i].Accumulate(ranks);
                 Next[j].Accumulate(ranks);
             }

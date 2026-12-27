@@ -5,6 +5,7 @@ namespace NpSolver;
 // A controlled comparison may restrict only the first bet on the flop.
 // Raises and the next betting round still use the same shared menu.
 public sealed record FlopBets(int[] Lead, int[] Cbet, bool Jam);
+public sealed record BoardHorizon(BoardMenu Turn, BoardMenu? River);
 
 // All amounts inside a betting round are centiblinds, including the
 // effective stack and the amount both players have already matched.
@@ -101,21 +102,22 @@ public sealed record BoardEquity(int[][] Combos, int FlopDeals, byte[] Flop, int
 public sealed record BoardResult(int Iterations, double[] Ev, double[] Gain, double[] Removed,
     int[][] Combos, BoardDecision[] Nodes, BoardPass[] Continuations);
 
-// One additional street of betting, with every legal public card and both
-// players' private cards retained. On a known turn this reaches showdown.
+// By default one additional street of betting, with every legal public
+// card and both players' private cards retained. A reduced flop game can
+// instead branch to every ordered turn/river and play a final bet.
 // The example turn and river are supplied by the caller only AFTER solving.
 public sealed class BoardGame
 {
-    private sealed class Policy(BettingRound graph, BoardRange[] ranges)
+    private sealed class Policy(BettingRound graph, BoardRange[] ranges, Policy? scratch = null)
     {
-        public readonly Strategy[] Nodes = graph.Nodes.Select(n => new Strategy(n.Edges.Length,
-            ranges[n.Actor].Width)).ToArray();
+        public readonly Strategy[] Nodes = graph.Nodes.Select((n,i) => new Strategy(n.Edges.Length,
+            ranges[n.Actor].Width, scratch?.Nodes[i])).ToArray();
         public void Average(bool final)
         {
             foreach (var s in Nodes) s.CopyAverageTo(final ? s.Play : s.Value);
         }
     }
-    private sealed record Child(int Spent, BettingRound Graph, Policy[] States);
+    private sealed record Child(int Spent, BettingRound Graph, Policy[] States, Child[]? Rivers = null);
     private sealed class Frame(BoardRange[] ranges)
     {
         public readonly double[][] Scaled = Array.ConvertAll(ranges, r => new double[r.Width]);
@@ -125,35 +127,52 @@ public sealed class BoardGame
     }
 
     private readonly double pot, stack;
+    private readonly bool stableTies;
     private readonly Rules rules;
     private readonly BoardDeals deals;
     private readonly BettingRound first;
     private readonly Policy policy;
     private readonly Child[] later;
     private readonly Frame[] frames;
+    // Otherwise the index of the first public draw, needed for river removal.
+    private const int BeforeDraw = -1, AfterSecondDraw = -2;
     private int step;
-    private enum Phase { Train, Measure, Final }
+    private enum Phase { Train, Measure, Snapshot, Final }
     private Phase phase;
 
     public BoardGame(string[] board, double[][] ranges, double pot, Rules rules, BoardMenu menu,
-        double cutoff = 0)
+        double cutoff = 0, BoardHorizon? horizon = null, bool stableTies = false)
     {
         rules.Check(postflop: true);
+        this.stableTies = stableTies || horizon != null;
         stack = rules.Stack;
         static int Chips(double n) => n > 0 && n <= 10000 && Math.Abs(n * 100 - Math.Round(n * 100)) < 1e-7
             ? (int)Math.Round(n * 100) : throw new ArgumentException("Use exact 0.01bb amounts.");
+        if (horizon != null && board.Length != 3) throw new ArgumentException("A horizon comparison starts on the flop.");
         first = new BettingRound(Chips(pot), Chips(stack), menu, board.Length == 3);
         this.pot = pot;
         this.rules = rules;
-        deals = new BoardDeals(board, ranges, cutoff);
+        deals = new BoardDeals(board, ranges, cutoff, horizon?.River != null);
         var hands = deals.Ranges;
         policy = new Policy(first, hands);
+        Child LastRound(int total)
+        {
+            var graph = new BettingRound(Chips(pot) + 2 * total, Chips(stack) - total, horizon!.River!);
+            if (graph.Nodes.Any(n => n.Edges.Length > 2))
+                throw new ArgumentException("The last round must be binary for the horizon comparison.");
+            var scratch = new Policy(graph, hands);
+            int count = deals.Next.Length * deals.Rivers[0].Length;
+            var states = new Policy[count];
+            for (int i = 0; i < count; i++) states[i] = new Policy(graph, hands, scratch);
+            return new Child(total, graph, states);
+        }
         later = board.Length == 5 ? [] : first.Matched.Select(spent =>
         {
-            var graph = new BettingRound(Chips(pot) + 2 * spent, Chips(stack) - spent, menu);
-            return new Child(spent, graph, Array.ConvertAll(deals.Next, _ => new Policy(graph, hands)));
+            var graph = new BettingRound(Chips(pot) + 2 * spent, Chips(stack) - spent, horizon?.Turn ?? menu);
+            var rivers = horizon?.River == null ? null : graph.Matched.Select(x => LastRound(spent + x)).ToArray();
+            return new Child(spent, graph, Array.ConvertAll(deals.Next, _ => new Policy(graph, hands)), rivers);
         }).ToArray();
-        frames = Enumerable.Range(0, 12).Select(_ => new Frame(hands)).ToArray();
+        frames = Enumerable.Range(0, horizon?.River == null ? 12 : 16).Select(_ => new Frame(hands)).ToArray();
     }
 
     public void Train(int iterations, CancellationToken cancel = default)
@@ -173,7 +192,7 @@ public sealed class BoardGame
         var own = deals.Ranges[hero].Weights;
         var opp = deals.Ranges[1 - hero].Weights;
         var output = new double[own.Length];
-        Visit(first, policy, 0, deals.Here, 0, 0, hero, own, opp, output, best);
+        Visit(first, policy, 0, deals.Here, 0, 0, hero, own, opp, output, best, later, BeforeDraw);
         return Dot(own, output) / deals.Mass;
     }
 
@@ -185,10 +204,13 @@ public sealed class BoardGame
     }
 
     private void Visit(BettingRound graph, Policy state, int id, Showdown chance, int spent, int depth,
-        int hero, double[] own, double[] opp, double[] output, bool best)
+        int hero, double[] own, double[] opp, double[] output, bool best, Child[]? children, int turn)
     {
         var node = graph.Nodes[id];
         var s = state.Nodes[id];
+        bool last = turn == AfterSecondDraw;
+        if (last) s.RestoreBinaryPlay(phase != Phase.Train);
+        bool readValue = !last && (phase == Phase.Measure || phase == Phase.Snapshot && graph != first);
         var frame = frames[depth];
         bool acting = node.Actor == hero;
         var scaled = frame.Scaled[node.Actor];
@@ -198,9 +220,9 @@ public sealed class BoardGame
         for (int a = 0; a < node.Edges.Length; a++)
         {
             var e = node.Edges[a];
-            var p = phase == Phase.Measure ? s.Value[a] : s.Play[a];
-            var value = acting && phase != Phase.Measure ? s.Value[a] : frame.Scratch[hero];
-            bool deal = e.Advance != null && graph == first && later.Length != 0;
+            var p = readValue ? s.Value[a] : s.Play[a];
+            var value = acting && !readValue ? s.Value[a] : frame.Scratch[hero];
+            bool deal = e.Advance != null && children is { Length: > 0 };
             if (!acting || e.Child != null || deal)
             {
                 var weights = acting ? own : opp;
@@ -209,19 +231,22 @@ public sealed class BoardGame
             var x = acting ? scaled : own;
             var y = acting ? opp : scaled;
             if (e.Child is int next)
-                Visit(graph, state, next, chance, spent, depth + 1, hero, x, y, value, best);
+                Visit(graph, state, next, chance, spent, depth + 1, hero, x, y, value, best, children, turn);
             else if (deal)
             {
-                var child = later[e.Advance!.Value];
+                var child = children![e.Advance!.Value];
                 var tmp = frame.Draw[hero];
+                var nextDeals = turn == BeforeDraw ? deals.Next : deals.Rivers[turn];
+                int offset = turn == BeforeDraw ? 0 : turn * nextDeals.Length;
                 Array.Clear(value);
-                for (int c = 0; c < deals.Next.Length; c++)
+                for (int c = 0; c < nextDeals.Length; c++)
                 {
-                    Visit(child.Graph, child.States[c], 0, deals.Next[c], child.Spent, depth + 1, hero, x, y, tmp, best);
+                    Visit(child.Graph, child.States[offset + c], 0, nextDeals[c], child.Spent, depth + 1, hero,
+                        x, y, tmp, best, child.Rivers, turn == BeforeDraw ? c : AfterSecondDraw);
                     for (int i = 0; i < tmp.Length; i++) value[i] += tmp[i];
                 }
                 // A fixed, compatible pair blocks four more public cards.
-                for (int i = 0; i < value.Length; ++i) value[i] /= deals.Draws;
+                for (int i = 0; i < value.Length; ++i) value[i] /= nextDeals.Length - 4;
             }
             else
             {
@@ -247,19 +272,19 @@ public sealed class BoardGame
             else if (best) for (int i = 0; i < output.Length; i++) output[i] = Math.Max(output[i], value[i]);
             else for (int i = 0; i < output.Length; i++) output[i] += p[i] * value[i];
         }
-        if (acting && phase == Phase.Train) s.DiscountedUpdate(own, output, step);
+        if (acting && phase == Phase.Train) s.DiscountedUpdate(own, output, step, stableTies:stableTies);
     }
 
     // During a probe the unused value matrices hold the average policies.
     // Regrets, reach averages and the current play remain bit-for-bit intact.
-    public BoardMeasure Measure() => Evaluate(false);
+    public BoardMeasure Measure() => Evaluate(Phase.Measure);
 
-    private BoardMeasure Evaluate(bool final)
+    private BoardMeasure Evaluate(Phase mode)
     {
         if (phase != Phase.Train || step == 0) throw new InvalidOperationException("Train a fresh board game first.");
-        phase = final ? Phase.Final : Phase.Measure;
-        policy.Average(final);
-        foreach (var child in later) foreach (var state in child.States) state.Average(final);
+        phase = mode;
+        policy.Average(mode != Phase.Measure);
+        foreach (var child in later) foreach (var state in child.States) state.Average(mode == Phase.Final);
         double[] best = [Run(0, true), Run(1, true)];
         // The last two traversals retain the values under the average policies.
         double[] value = [Run(0, false), Run(1, false)];
@@ -267,13 +292,26 @@ public sealed class BoardGame
         if (gain.Any(g => !(g >= -1e-7)) || value.Sum() > pot + 1e-6 ||
             value.Sum() < pot - rules.Cap - 1e-6)
             throw new InvalidOperationException("Board value, rake or best response is inconsistent.");
-        if (!final) phase = Phase.Train;
+        if (mode == Phase.Measure) phase = Phase.Train;
         return new(value, gain);
     }
 
-    public BoardResult Finish()
+    public BoardResult Finish() => Record(Evaluate(Phase.Final));
+
+    // Keep the root action values as well as both response gains for the
+    // comparison. The larger continuation policies stay in their buffers.
+    public BoardResult Snapshot()
     {
-        var (value, gain) = Evaluate(true);
+        var plays = Array.ConvertAll(policy.Nodes, n => Array.ConvertAll(n.Play, a => (double[])a.Clone()));
+        var result = Record(Evaluate(Phase.Snapshot));
+        for (int i = 0; i < plays.Length; i++) policy.Nodes[i].SetPlay(plays[i]);
+        phase = Phase.Train;
+        return result;
+    }
+
+    private BoardResult Record(BoardMeasure measurement)
+    {
+        var (value, gain) = measurement;
         var rows = new BoardDecision[first.Nodes.Count];
         var passes = new BoardPass[later.Length];
         void Record(int id, double[][] weights)
@@ -299,7 +337,10 @@ public sealed class BoardGame
                 }
                 double freq = reach > 0 ? Dot(scaled, mass) / (reach * deals.Mass) : 0;
                 int? advance = later.Length == 0 ? null : edge.Advance;
-                actions[i] = new BoardAction(edge.Move, edge.To / 100d, edge.Child, advance, freq, p, ev);
+                // Restoring live play after a snapshot must not replace its
+                // averaged combo frequencies with the final iteration.
+                var mix = phase == Phase.Snapshot ? (double[])p.Clone() : p;
+                actions[i] = new BoardAction(edge.Move, edge.To / 100d, edge.Child, advance, freq, mix, ev);
                 if (edge.Child == null && advance == null) continue;
 
                 var updated = (double[][])weights.Clone();
