@@ -13,6 +13,15 @@ internal static partial class Batch
         int Iterations, int Interval, double TargetPercent);
     private sealed record Street(string Key, string Source, string? Parent, string[] Board, double Pot,
         double Stack, double Reach, Limits Limits, BoardResult Result);
+    private sealed record Showdowns(string Source, string[] Cards, double Cutoff, BoardEquity Counts);
+
+    private static void SaveGzip<T>(string path, T value)
+    {
+        using var buffer = new MemoryStream();
+        using (var gz = new GZipStream(buffer, CompressionLevel.Fastest, true))
+            JsonSerializer.Serialize(gz, value, Json);
+        Write(path, buffer.ToArray());
+    }
 
     private static (BoardPass, string) StartBoard(Book book, IndexFile index, string data)
     {
@@ -45,6 +54,7 @@ internal static partial class Batch
         var index = JsonSerializer.Deserialize<IndexFile>(File.ReadAllBytes(Path.Combine(data, "index.json")), Json)!;
         var (initial, source) = StartBoard(book, index, data);
         int probe = 0;
+        bool equityOnly = false;
         var ids = new HashSet<string>();
         foreach (string arg in args)
         {
@@ -53,9 +63,10 @@ internal static partial class Batch
                 probe = int.Parse(arg[8..]);
                 if (probe <= 0) throw new ArgumentException("Invalid probe count.");
             }
+            else if (arg=="--equity-only") equityOnly=true;
             else ids.Add(arg);
         }
-        if (book.Iterations.Length != 3 || book.Iterations.Any(n => n < 1) || book.Boards.Length == 0 ||
+        if ((probe>0 && equityOnly) || book.Iterations.Length != 3 || book.Iterations.Any(n => n < 1) || book.Boards.Length == 0 ||
             book.Interval.Length != 3 || book.Interval.Any(n => n < 1) ||
             book.TargetPercent.Length != 3 || book.TargetPercent.Any(x => x < 0 || x > 100) ||
             book.Boards.DistinctBy(b => b.Id).Count() != book.Boards.Length ||
@@ -71,7 +82,27 @@ internal static partial class Batch
         foreach (var b in book.Boards.Where(b => ids.Count == 0 || ids.Contains(b.Id)))
         {
             string path = Path.Combine(output, b.Id);
-            if (probe == 0) Directory.CreateDirectory(path);
+            if (probe == 0)
+            {
+                Directory.CreateDirectory(path);
+                string study = Path.Combine(path, "equity.json.gz");
+                string[] board = b.Cards[..4];
+                Showdowns? old = null;
+                if (File.Exists(study))
+                {
+                    using var input = File.OpenRead(study);
+                    using var gz = new GZipStream(input, CompressionMode.Decompress);
+                    old = JsonSerializer.Deserialize<Showdowns>(gz, Json);
+                }
+                if (old?.Source != source || old.Cutoff != book.Cutoff || !board.SequenceEqual(old.Cards))
+                {
+                    cancel.ThrowIfCancellationRequested();
+                    var counts = BoardEquity.Build(board, initial.Ranges, book.Cutoff);
+                    SaveGzip(study, new Showdowns(source,board,book.Cutoff,counts));
+                    log($"{b.Id} showdown counts saved");
+                }
+                if (equityOnly) continue;
+            }
             int count = 0;
             void Solve(string name, int depth, BoardPass start, string? parent)
             {
@@ -99,10 +130,7 @@ internal static partial class Batch
                     if (probe == 0)
                     {
                         var street = new Street(key, source, parent, board, start.Pot, start.Stack, start.Reach, limits, result);
-                        using var buffer = new MemoryStream();
-                        using (var gz = new GZipStream(buffer, CompressionLevel.Fastest, true))
-                            JsonSerializer.Serialize(gz, street, Json);
-                        Write(target, buffer.ToArray());
+                        SaveGzip(target, street);
                     }
                     next = result.Continuations;
                     log($"{b.Id}/{name} {string.Join("", board)} {result.Iterations} it {clock.Elapsed.TotalSeconds:F2}s " +

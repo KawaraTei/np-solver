@@ -72,6 +72,22 @@ public sealed record BoardDecision(int Actor, double Paid, double Facing, double
     BoardAction[] Actions);
 public sealed record BoardPass(double Pot, double Stack, double Reach, double[][] Ranges);
 public sealed record BoardMeasure(double[] Ev, double[] Gain);
+public sealed record BoardEquity(int[][] Combos, int FlopDeals, byte[] Flop, int TurnDeals, byte[] Turn)
+{
+    public static BoardEquity Build(string[] cards, double[][] ranges, double cutoff)
+    {
+        if (cards.Length != 4) throw new ArgumentException("Supply just the flop and example turn.");
+        BoardCards.Mask(cards);
+        var deals = new BoardDeals(cards[..3], ranges, cutoff);
+        ulong mask = BoardCards.Mask(cards[..3]);
+        int turn = Enumerable.Range(0, BoardCards.Card(cards[3])).Count(i => (mask & (1UL << i)) == 0);
+        int rivers = deals.Draws - 1;
+        // The two orders are equivalent for showdown; keep one count per pair.
+        int flops = deals.Draws * rivers / 2;
+        return new(Array.ConvertAll(deals.Ranges, r => Array.ConvertAll(r.Hands, BoardCards.ComboId)),
+            flops, deals.Here.Counts(flops), rivers, deals.Next[turn].Counts(rivers));
+    }
+}
 public sealed record BoardResult(int Iterations, double[] Ev, double[] Gain, double[] Removed,
     int[][] Combos, BoardDecision[] Nodes, BoardPass[] Continuations);
 

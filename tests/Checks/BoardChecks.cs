@@ -64,6 +64,12 @@ internal static class BoardChecks
         }
 
         var menu = new BoardMenu([33, 75, 125], [50, 100], true);
+        var locked = BoardEquity.Build(["Qh","Jh","Th","2c"],
+            [Range(("AhKh",1)),Range(("AsAd",1))],0);
+        Near(locked.FlopDeals,990);
+        Near(locked.TurnDeals,44);
+        Near(System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(locked.Flop),990);
+        Near(locked.Turn.Single(),44);
         var game = new BoardGame(cards[..4], weights, 5.5, new(97.5, .05, 4), menu);
         game.Train(5);
         game.Measure();

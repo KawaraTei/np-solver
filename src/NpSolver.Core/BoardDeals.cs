@@ -288,4 +288,26 @@ internal sealed class Showdown
             }
         }
     }
+
+    // Row major BB x BTN. Serialize signed showdown counts, not a strategy.
+    // An illegal matchup is masked by the caller before looking up this cell.
+    public byte[] Counts(int runouts)
+    {
+        var a = ranges[0];
+        var b = ranges[1];
+        var bytes = new byte[a.Hands.Length * b.Hands.Length * (runouts > 127 ? 2 : 1)];
+        for (int i = 0; i < a.Hands.Length; i++)
+        for (int j = 0; j < b.Hands.Length; j++)
+        {
+            double count = advantage![0][j * a.Width + i] * runouts;
+            int n = (int)Math.Round(count);
+            if (Math.Abs(count - n) > 1e-6 || Math.Abs(n) > runouts)
+                throw new InvalidDataException("Invalid showdown counts.");
+            int k = i * b.Hands.Length + j;
+            if (runouts > 127)
+                System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(bytes.AsSpan(2*k), checked((short)n));
+            else bytes[k] = unchecked((byte)(sbyte)n);
+        }
+        return bytes;
+    }
 }
