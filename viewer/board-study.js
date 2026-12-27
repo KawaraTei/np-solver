@@ -5,6 +5,17 @@ const rank = c => 14 - (c >> 2);
 const suit = c => c & 3;
 const holdingRanks = c => [rank(c.a),rank(c.b)];
 const rankName = r => "  23456789TJQKA"[r];
+export const blockerThreshold=.01;
+export const blockerBand=d=>d>=blockerThreshold?"more":d<=-blockerThreshold?"less":"neutral";
+const bandPoints=blockerThreshold*100+"pt";
+function blockerLabel(d) {
+  if (d==null) return "不明";
+  switch (blockerBand(d)) {
+    case "more": return "+"+bandPoints+"以上";
+    case "less": return "−"+bandPoints+"以下";
+    default: return d>.00001?"0〜+"+bandPoints+"未満":d<-.00001?"−"+bandPoints+"未満":"ほぼ不変";
+  }
+}
 
 function made(board, combo, score) {
   const cat=score>>20;
@@ -150,7 +161,7 @@ export function analyze(street,node,i,counts) {
     const {equity:e,delta:d}=info;
     return {...r,...info,...features(board,r.combo),frequency:r.mix[i],chosen:r.weight*r.mix[i],
       equityGroup:e==null?"続行なし":e<.1?"10%未満":e<.25?"10〜25%未満":e<.5?"25〜50%未満":e<.75?"50〜75%未満":"75%以上",
-      blocker:d==null?"不明":d>=.01?"+1pt以上":d<=-.01?"−1pt以下":d>.00001?"0〜+1pt未満":d<-.00001?"−1〜0pt未満":"ほぼ不変",
+      blocker:blockerLabel(d),
       low:e!=null && e<.25};
   }).sort((a,b)=>b.chosen-a.chosen || b.weight-a.weight);
   const total=rows.reduce((s,r)=>s+r.chosen,0);

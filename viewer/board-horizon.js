@@ -165,7 +165,7 @@ export function advantage(row,i) {
   return row.ev[i]-Math.max(...row.ev.filter((_,j)=>j!==i));
 }
 
-function direction(rate,before,small) {
+export function direction(rate,before,small) {
   if (small) return "small";
   if (!before) return "pending";
   const delta=rate[1]-rate[0];
