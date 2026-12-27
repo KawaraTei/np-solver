@@ -1,6 +1,8 @@
 # NP Solver
 
-NLテキサスホールデムの局面をPCで計算し、[ブラウザで閲覧](https://np-preflop.hiyoko-typing.chatgpt.site/)できます。プリフロップの戦略・EVと、[BTN対BBのボード別アクション表](docs/postflop.md)を収録できます。両者のレンジを引き継いで[リバーを解析](docs/river.md)することもできます。
+NLテキサスホールデムの局面をPCで計算し、[ブラウザで閲覧](https://np-preflop.hiyoko-typing.chatgpt.site/)できます。公開版にはプリフロップの戦略・EVと、[BTN対BBの13ボード](https://np-preflop.hiyoko-typing.chatgpt.site/boards.html)を収録しています。フロップからリバーまで進み、双方のレンジを手直しして[リバーを解析](docs/river.md)できます。
+
+フロップで使う手を調べるには、[CBの3サイズ比較](https://np-preflop.hiyoko-typing.chatgpt.site/boards.html#a-high/cb/0/boards//sizes)で役やドローを選びます。リバーでのベットの有無だけを変えてフロップから解き直しました。[通常のアクション表](docs/postflop.md)と[比較用の計算](docs/horizon.md)では、使えるベットと先読みの範囲が異なります。
 
 標準の6人卓NL50は、17スタック × 9種類と100bbの詳細4種類で157条件です。初回の共通キャッシュは約3.72GiBです。100bbの詳細は1条件でも数時間かかる場合があります。短時間で試すなら[計算対象を絞れます](#コマンドと再計算)。
 

@@ -306,6 +306,13 @@ button.break-row span:first-child {padding-inline:8px 0;border-left:5px solid va
 .hz-facing>:first-child {color:var(--mint)}
 .hz-actions>div.hz-row:not(.analysis-head) {min-height:30px;color:var(--soft)}
 .hz-choices {display:grid;grid-template-columns:2fr 3fr;gap:8px}
+.hz-choices.hz-category {grid-template-columns:1fr}
+.hz-boards .segments:has(button:nth-child(3)) {flex:1 0 auto}
+.horizon .hz-totals .hz-row {grid-template-columns:minmax(0,1fr) repeat(4,18%);gap:3px;padding-inline:3px;font-variant-numeric:tabular-nums}
+.horizon .hz-totals button {min-height:52px}
+.hz-totals small {display:block;font-size:.94em;margin-top:2px}
+.hz-totals .hz-example .candidate-hand {gap:0}
+.hz-totals .hz-row span {white-space:nowrap}
 .hz-choices select {min-width:0;height:39px;color:var(--white);font:inherit;background:var(--panel);
   padding:2px 4px;border-radius:7px;border:1px solid #526780}
 .hz-counts {gap:6px 14px;flex-wrap:wrap;font-size:.88em;color:var(--soft)}
@@ -331,6 +338,8 @@ dialog:has(.horizon) .dialog-head {z-index:2}
 .horizon .analysis-rate {flex-wrap:wrap;font-size:.93rem}
 .horizon .analysis-rate span:not(.mini-card) {font-size:.88rem;color:var(--soft)}
 .horizon details {padding-top:6px}
+#body .hz-ordinary h3 {margin:10px 0 3px;font-size:.95em}
+.hz-ordinary .hz-table {margin:6px 0}
 .horizon .hz-detail .hz-row {grid-template-columns:minmax(0,1fr) 27% 27%}
 .horizon .emphasis {font-weight:bold}
 .horizon input {min-width:0;padding:8px 12px;border-radius:7px}

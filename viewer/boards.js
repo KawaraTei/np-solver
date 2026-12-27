@@ -198,8 +198,8 @@ function openCosts(arm="",all=false,detail=[]) {
   costPanel({book,example,dialog,modal,read,card,pair,el,button,press,share:dialogLink()},arm,all,detail)
     .catch(error=>modal(costTitle,el("p","caution",error.message)));
 }
-function openComparison(index=0,hand="",experiment=experiments.find(e=>example[e.file]) ??
-    experiments.find(e=>book.boards.some(b=>b[e.file]))) {
+function openComparison(index=0,hand="",experiment=experiments.findLast(e=>example[e.file]) ??
+    experiments.findLast(e=>book.boards.some(b=>b[e.file]))) {
   horizonPanel({book,example,dialog,modal,read,card,pair,el,button,press,share:dialogLink()},index,hand,experiment)
     .catch(error=>modal("リバーの先読み比較",el("p","caution",error.message)));
 }

@@ -67,6 +67,42 @@ export function cbChange(left,right) {
   return {labels,rate,hands,toCheck,toBet,resized,total:toCheck+toBet+resized};
 }
 
+// In the ordinary tree BB can lead. Its checks change which BTN hands
+// reach the decision through card removal. Separate that small reweighting
+// from changes in BTN play. Only the last two columns isolate the horizon.
+export function cbConditions(normal,{turn,river}) {
+  const games=[normal,turn,river];
+  const checks=games.map(s=>s.nodes[0].actions.find(a=>a.move==="Check"));
+  const nodes=games.map((s,i)=>s.nodes[checks[i]?.next]);
+  if (nodes.some(n=>n?.actor!==1 || n.actions[0].move!=="Check") ||
+      games.some(s=>s.board.join("")!==normal.board.join("") || s.pot!==normal.pot || s.stack!==normal.stack ||
+        s.ranges.some((r,i)=>r!==normal.ranges[i])) ||
+      checks.slice(1).some(a=>a.frequency!==1)) throw Error("通常表と先読み比較の条件を確認してください。");
+  const rows=nodes.slice(0,2).map((n,i)=>byHand(decodeRows(games[i],n)));
+  if (rows[0].size!==rows[1].size) throw Error("通常表と先読み比較で手札の数が異なります。");
+  const column=(name,indices,total=false)=>{
+    const rate=nodes.map((n,i)=>total?1-n.actions[0].frequency:n.actions[indices[i]]?.frequency??null);
+    let play=0,reach=0;
+    for (const a of rows[0].values()) {
+      const b=rows[1].get(a.combo.id);
+      if (!b) throw Error("通常表と先読み比較で手札が異なります。");
+      const x=total?1-a.mix[0]:a.mix[indices[0]]??0;
+      const y=total?1-b.mix[0]:b.mix[indices[1]]??0;
+      play+=(a.weight+b.weight)*(y-x)/2;
+      reach+=(x+y)*(b.weight-a.weight)/2;
+    }
+    return {name,rate,play,reach};
+  };
+  const parts=nodes[0].actions.slice(1).map((a,j)=>{
+    const indices=nodes.map(n=>n.actions.findIndex(x=>x.move===a.move && x.to===a.to));
+    if (indices[0]!==j+1 || (a.move!=="Jam" && indices.includes(-1)))
+      throw Error("通常表と先読み比較でCB額が一致しません。");
+    return column(label(a,nodes[0],true),indices);
+  });
+  return {check:checks[0].frequency,iterations:games.map(s=>s.iterations),
+    total:column("CB計",null,true),parts};
+}
+
 function view(street,{id,i},counts) {
   const node=street.nodes[id], action=node.actions[i];
   if (counts && action.next!=null) return analyze(street,node,i,counts);
@@ -128,6 +164,34 @@ export function advantage(row,i) {
   return row.ev[i]-Math.max(...row.ev.filter((_,j)=>j!==i));
 }
 
+function direction(rate,before,small) {
+  if (small) return "small";
+  if (!before) return "pending";
+  const delta=rate[1]-rate[0];
+  const drift=sum(rate.map((r,i)=>Math.abs(r-before[i])),v=>v);
+  return Math.abs(delta)<.01 || Math.abs(delta)<=drift?"close":delta>0?"up":"down";
+}
+
+// All the CB actions are taken at the same BTN node, so the frequencies
+// within a category can be added directly. The replies cannot be pooled
+// this way because they are conditioned on different betting ranges.
+export function cbProfile(profile,axis,name) {
+  const bets=profile.moves.flatMap((m,i)=>m.slot===i?[{i,g:axis?m[axis][name]:m.all}]:[]);
+  if (!bets[0]?.g) return null;
+  const total=key=>[0,1].map(j=>Math.min(1,sum(bets,b=>b.g[key][j])));
+  const thin=Math.min(...bets[0].g.weight)<.01;
+  function column(rate,before) {
+    // This view has a fixed denominator, including the hands that check.
+    // A size increasing from near zero is informative here. Its old
+    // conditional hand distribution and BB's replies can still be rare.
+    return {rate,delta:rate[1]-rate[0],status:direction(rate,before,thin)};
+  }
+  const all=column(total("rate"),bets[0].g.before && total("before"));
+  const parts=bets.map(({i,g})=>({...column(g.rate,g.before),i}));
+  const largest=parts.reduce((a,b)=>Math.abs(b.delta)>Math.abs(a.delta)?b:a);
+  return {all,parts,thin,largest:largest.i};
+}
+
 // Count each example once. Absence of a draw is distinct from choosing
 // the action with zero probability when the draw is available.
 export function across(profiles,index,axis,name) {
@@ -135,16 +199,8 @@ export function across(profiles,index,axis,name) {
   const rows=profiles.map(p=>{
     const move=p.moves[index];
     const g=axis?move[axis][name]:move.all;
-    let status;
-    if (!g) status="missing";
-    else if (Math.min(...g.weight)<.01 || Math.min(...move.all.rate,...p.moves[move.slot].all.rate)<rareReach)
-      status="small";
-    else if (!g.before) status="pending";
-    else {
-      const delta=g.rate[1]-g.rate[0];
-      const drift=sum(g.rate.map((x,i)=>Math.abs(x-g.before[i])),x=>x);
-      status=Math.abs(delta)<.01 || Math.abs(delta)<=drift?"close":delta>0?"up":"down";
-    }
+    const status=g?direction(g.rate,g.before,Math.min(...g.weight)<.01 ||
+      Math.min(...move.all.rate,...p.moves[move.slot].all.rate)<rareReach):"missing";
     tally[status]++;
     return {id:p.id,status,group:g};
   });
