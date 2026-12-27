@@ -13,6 +13,14 @@ export const filename = bytes => "b-" + digest(bytes).slice(0,24) + ".bin";
 export const boardSource = (catalog,book) => catalog.entries.find(e =>
   e.stack===book.stack && groupKey(e)===book.opening && e.opener==="BTN" && e.caller==="SB" && e.solveOpen);
 
+export function horizonMenus(sizes) {
+  const {bets,raisePot}=spec.menu;
+  return {
+    menu:{bets:[],raisePot,jam:false,flop:{lead:[],cbet:sizes?bets:[bets[0]],jam:false}},
+    later:{bets:[bets[1]],raisePot:[],jam:false}
+  };
+}
+
 export async function boardCatalog(library, catalog, strict) {
   const path = join(library,"boards","index.json");
   if (!existsSync(path)) return;
