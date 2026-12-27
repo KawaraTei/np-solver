@@ -15,7 +15,8 @@ export function actions(street) {
   const result=[];
   function describe(id,i,slot) {
     const node=street.nodes[id], a=node.actions[i];
-    return {id,i,slot,name:players[node.actor]+" "+(a.move==="Bet"?"CB":"")+label(a,node,true),to:a.to};
+    const title=label(a,node,true);
+    return {id,i,slot,title,name:players[node.actor]+" "+(a.move==="Bet"?"CB":"")+title,to:a.to};
   }
   for (const [i,bet] of street.nodes[btn].actions.entries()) {
     if (bet.move!=="Bet") continue;
@@ -190,6 +191,59 @@ export function cbProfile(profile,axis,name) {
   const parts=bets.map(({i,g})=>({...column(g.rate,g.before),i}));
   const largest=parts.reduce((a,b)=>Math.abs(b.delta)>Math.abs(a.delta)?b:a);
   return {all,parts,thin,largest:largest.i};
+}
+
+// P(BB move | a CB, category). Each stake is faced by a different BB
+// range. Its mass is P(BTN bets this amount) * P(category | amount).
+// Offset zero pools the two raises within a response node only.
+export function replyProfile(profile,offset=0,axis,name) {
+  const arms=[0,1], {moves}=profile;
+  const slots=moves.flatMap((m,i)=>m.slot===i?[i]:[]);
+  const mean=([a,b])=>(a+b)/2;
+  const diff=([a,b])=>b-a;
+  const prior=!!moves[0].all.before;
+  const parts=[];
+  for (const slot of slots) {
+    const bet=moves[slot].all;
+    const replies=moves.flatMap((m,i)=>m.slot===slot && i!==slot &&
+      (offset?i===slot+offset:m.move==="Raise")?[i]:[]);
+    if (!replies.length) throw Error("BBの応答を確認してください。");
+    const groups=replies.map(i=>axis?moves[i][axis][name]:moves[i].all);
+    if (!groups[0]) return null;
+    const {weight,beforeWeight}=groups[0];
+    const mass=arms.map(j=>bet.rate[j]*weight[j]);
+    const beforeMass=prior && arms.map(j=>bet.before[j]*beforeWeight[j]);
+    const total=key=>arms.map(j=>Math.min(1,sum(groups,g=>g[key][j])));
+    const rate=total("rate"), before=prior && total("before");
+    const play=sum(groups,g=>g.play), reach=sum(groups,g=>g.reach);
+    const thin=Math.min(...mass)<rareReach || Math.min(...weight)<.01;
+    parts.push({slot,replies,mass,beforeMass,rate,before,delta:diff(rate),play,reach,
+      status:direction(rate,before,thin)});
+  }
+  const combine=(key,massKey)=>{
+    const mass=arms.map(j=>sum(parts,p=>p[massKey][j]));
+    const joint=arms.map(j=>sum(parts,p=>p[massKey][j]*p[key][j]));
+    const rate=arms.map(j=>joint[j]/mass[j]);
+    return {mass,joint,rate};
+  };
+  const {mass,joint,rate}=combine("rate","mass");
+  if (Math.min(...mass)<=0) return null;
+  const old=prior && combine("before","beforeMass");
+  const before=old && Math.min(...old.mass)>0?old.rate:null;
+  const thin=arms.some(j=>mass[j]<.01*sum(slots,i=>moves[i].all.rate[j]) || mass[j]<rareReach);
+  const all={rate,before,mass,joint,delta:diff(rate),status:direction(rate,before,thin)};
+  // Symmetric product rule. Splitting each amount's contribution this
+  // way adds back to the overall rate change, including near-zero bets.
+  for (const p of parts) {
+    const share=arms.map(j=>p.mass[j]/mass[j]);
+    p.contribution={mix:diff(share)*mean(p.rate),reach:mean(share)*p.reach,play:mean(share)*p.play};
+    p.share=share;
+  }
+  all.contribution=Object.fromEntries(["mix","reach","play"].map(k=>[k,sum(parts,p=>p.contribution[k])]));
+  // The solver's node rate is stored independently of its quantized
+  // private-hand rows. Don't count a rounding residual as card removal.
+  all.rounding=all.delta-sum(Object.values(all.contribution),x=>x);
+  return {all,parts};
 }
 
 // Count each example once. Absence of a draw is distinct from choosing

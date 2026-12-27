@@ -2,7 +2,7 @@ import { pct, bb } from "./strategy.js";
 import { label, rareReach } from "./board-data.js";
 import { blocks, cards } from "./river-cards.js";
 import { features } from "./board-study.js";
-import { actions, rates, selection, split, advantage, improvement, across, experiments, cbChange, cbProfile, cbConditions } from "./board-horizon.js";
+import { actions, rates, selection, split, advantage, improvement, across, experiments, cbChange, cbProfile, cbConditions, replyProfile } from "./board-horizon.js";
 
 function signed(n,digits=1) {
   if (n==null) return "—";
@@ -74,7 +74,7 @@ export async function horizonPanel(ui,index,hand,experiment) {
         if (e===experiment) return;
         if (fixed) {
           lastSize=decision.slot;
-          if (mode===2) mode=0;
+          if (mode>=2) mode=0;
         }
         // Keep the same response or bet, at the remembered size when
         // returning to the wider tree. Recompute both conditional ranges.
@@ -117,7 +117,7 @@ export async function horizonPanel(ui,index,hand,experiment) {
     const [view,key,display]=combo.split("/");
     if (view==="boards") {
       setAction(index);
-      mode=display==="sizes" && changes?2:display==="hands"?1:0;
+      mode=display==="replies" && changes?3:display==="sizes" && changes?2:display==="hands"?1:0;
       await compare(decodeURIComponent(key??""),true);
     } else if (view==="group") {
       const category=decodeURIComponent(key??"");
@@ -219,31 +219,76 @@ export async function horizonPanel(ui,index,hand,experiment) {
     share(target.id,index,detail);
     dialog.scrollTop=0;
   }
-  function cbTotals(filter) {
+  const replyName=()=>response()?decision.title:"レイズ計";
+  function replyBreakdown(b,mix,filter) {
+    const section=el("div","hz-breakdown");
+    const {rate,joint,contribution:{mix:stakes,reach,play}}=mix.all;
+    const both=values=>values.map(x=>x>0 && x<.0001?"<0.01%":(100*x).toFixed(2)+"%").join(" → ");
+    const line=(name,amount)=>row("hz-explain",[name,el("strong","",signed(amount*100,2)+" pt")]);
+    section.append(el("strong","","BB "+replyName()+(filter?"・"+filter.split(":")[1]:"")),
+      row("hz-explain",["CBを受けたとき",el("strong","",both(rate))]),
+      row("hz-explain",["フロップ全体のうち",el("strong","",both(joint))]),
+      note("CBを受けたときの差の内訳"),
+      line("受けたCB額の構成",stakes),line("同じ額を受ける手の構成",reach),line("同じ額・同じ手での選択",play));
+    for (const [j,p] of mix.parts.entries()) {
+      const label=sizes()[j]+"%";
+      const info=row("hz-explain",[label+"の割合",both(p.share)]);
+      const actions=el("div","hz-response-links");
+      for (const i of p.replies) {
+        const jump=()=>{index=i; load(b,"",filter);};
+        actions.append(button(label+" → "+options[i].title+" ›",jump,"text-button"));
+      }
+      section.append(info,actions);
+    }
+    return section;
+  }
+  function totals(filter,replies) {
     const [axis,name]=filter.split(":");
     const section=el("section","");
     const table=el("div","hz-table hz-totals");
-    table.append(row("hz-row analysis-head",["フロップ","CB計",...sizes().map(p=>p+"%")]));
+    table.append(row("hz-row analysis-head",[replies?replyName():"フロップ",replies?"全CB":"CB計",...sizes().map(p=>p+"%")]));
     let small=false;
     const cell=c=>{
       const box=el("span","",frequency(c.rate[1]));
-      box.append(el("small",c.status==="up"?"positive":c.status==="down"?"decrease":"",points(c.delta)));
+      const rare=replies && c.status==="small";
+      box.append(el("small",c.status==="up"?"positive":c.status==="down"?"decrease":"",rare?"少数":points(c.delta)));
       return box;
     };
     for (const p of profiles) {
       const b=subjects.find(x=>x.id===p.id);
       const first=el("span","hz-example");
       first.append(flop(b));
-      const mix=cbProfile(p,axis,name);
+      const mix=replies?replyProfile(p,index-decision.slot,axis,name):cbProfile(p,axis,name);
       if (!mix) {
         first.append(el("small","","該当なし"));
         table.append(row("hz-row",[first,"—",...sizes().map(()=>"—")]));
         continue;
       }
       if (mix.thin) { first.append(el("small","","少数")); small=true; }
-      const jump=()=>{index=mix.largest; load(b,"",filter);};
+      const jump=()=>{
+        if (!replies) { index=mix.largest; load(b,"",filter); return; }
+        const open=item.getAttribute("aria-expanded")==="true";
+        table.querySelector(".hz-breakdown")?.remove();
+        table.querySelector('[aria-expanded="true"]')?.setAttribute("aria-expanded","false");
+        if (!open) {
+          item.setAttribute("aria-expanded","true");
+          item.after(replyBreakdown(b,mix,filter));
+          item.scrollIntoView({block:"start"});
+        }
+      };
       const item=row("hz-row",[first,cell(mix.all),...mix.parts.map(cell)],jump);
-      table.append(press(item,b===target));
+      if (replies) item.setAttribute("aria-expanded","false");
+      else press(item,b===target);
+      table.append(item);
+    }
+    if (replies) {
+      const explain=el("details");
+      explain.append(el("summary","","分母と集計方法"),
+        note("全CBは、BBが実際に受ける各額の割合で重み付けします。分類を選ぶと、その役・ドローを持つときの割合に変わります。"),
+        note("行を開くと上段はCBを受けたときの頻度、下段はフロップ全体でその手がCBを受け、選んだ応答に至る確率です。矢印はリバーのベットなしからありへの変化です。"),
+        note("差の内訳には両条件の平均の重みを使います。差が1pt以上で前回からの変化幅の合計を超えると色が付きます。分類が1%未満、各CBの頻度や分類を含む到達率が0.1%未満のときは「少数」と表示します。"));
+      section.append(note("BBの応答。上段はリバーで"+data.later.bets[0]+"%ベット可能なときの頻度、下段はなしからの差（pt）です。行を押すと内訳と手札を開けます。"),explain,table);
+      return section;
     }
     section.append(note("BBチェック後のBTN"+(filter?"（"+name+"）":"")+"。上段はリバーで"+data.later.bets[0]+"%ベット可能なときの使用率、下段はベットなしからの差（pt）です。"),
       note("行を押すと差の絶対値が最大のCB額を開きます。"),
@@ -258,7 +303,7 @@ export async function horizonPanel(ui,index,hand,experiment) {
     back.append(flop(target));
     const toggles=el("div","segments small");
     const tabs=["使用率","手の変化"];
-    if (changes) tabs.push("CB内訳");
+    if (changes) tabs.push("CB内訳","BB応答");
     for (const [i,t] of tabs.entries())
       toggles.append(press(button(t,()=>{mode=i;compare(filter);}),i===mode));
     line.append(back,toggles);
@@ -269,9 +314,14 @@ export async function horizonPanel(ui,index,hand,experiment) {
       choices.append(select);
       return select;
     }
-    const move=select("フロップのアクション"), category=select("役・ドロー");
+    const replies=mode===3;
+    const move=select(replies?"BBの応答":"フロップのアクション"), category=select("役・ドロー");
     let parent=move;
     options.forEach((o,i)=>{
+      if (replies) {
+        if (!o.slot) move.append(new Option(i?o.title:"レイズ計",decision.slot+i,false,index===decision.slot+i));
+        return;
+      }
       if (o.slot===i && sizes().length>1) {
         parent=el("optgroup");
         parent.label=o.name+" と応答";
@@ -284,7 +334,7 @@ export async function horizonPanel(ui,index,hand,experiment) {
     for (const key of ["made","draw"]) {
       const group=el("optgroup");
       group.label=heads[key];
-      const names=new Set(profiles.flatMap(p=>Object.keys(p.moves[mode===2?0:index][key])));
+      const names=new Set(profiles.flatMap(p=>Object.keys(p.moves[replies?1:mode===2?0:index][key])));
       for (const n of names) group.append(new Option(n,key+":"+n));
       category.append(group);
     }
@@ -295,11 +345,13 @@ export async function horizonPanel(ui,index,hand,experiment) {
       throw Error("比較する分類を確認してください。");
     }
     category.onchange=()=>compare(category.value);
-    if (mode===2) {
-      move.remove();
-      choices.classList.add("hz-category");
-      const detail="boards/"+encodeURIComponent(filter)+"/sizes";
-      panel.replaceChildren(line,choices,cbTotals(filter));
+    if (mode>=2) {
+      if (!replies) {
+        move.remove();
+        choices.classList.add("hz-category");
+      }
+      const detail="boards/"+encodeURIComponent(filter)+(replies?"/replies":"/sizes");
+      panel.replaceChildren(line,choices,totals(filter,replies));
       share(target.id,index,detail);
       dialog.scrollTop=0;
       return;

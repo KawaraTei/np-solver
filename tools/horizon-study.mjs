@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { boardBytes, boardCatalog } from "./board-catalog.mjs";
 import { roundJson } from "./board-stats.mjs";
-import { actions, selection, split, improvement, advantage, across, experiments } from "../viewer/board-horizon.js";
+import { actions, selection, split, improvement, advantage, across, experiments, replyProfile } from "../viewer/board-horizon.js";
 
 const args=process.argv.slice(2);
 const mode=experiments[Number(args.includes("--sizes"))];
@@ -44,6 +44,52 @@ function raiseShifts([small,big]) {
     };
     result[key]={total,made:by("made"),draw:by("draw"),examples:changes.filter(c=>c[key]>0)
       .sort((a,b)=>b[key]-a[key]).slice(0,4)};
+  }
+  return result;
+}
+
+// Compute the pooled frequencies a second way, directly from the
+// decision nodes of both solves. A sum across conditional replies alone
+// is invalid because each CB reaches a different distribution of hands.
+function responses(profile,slots,checkpoints) {
+  const moves=profile.moves;
+  const offsets=moves.flatMap((m,i)=>m.slot===0 && i!==0?[i]:[]);
+  const raises=offsets.filter(i=>moves[i].move==="Raise");
+  assert.equal(raises.length,2);
+  const result=[0,...offsets].map(offset=>{
+    const {all,parts}=replyProfile(profile,offset);
+    const use=offset?[offset]:raises;
+    const final=checkpoints.at(-1).moves;
+    for (const [i,arm] of [all.rate,all.before].entries()) {
+      if (!arm) continue;
+      const at=checkpoints.at(-1-i).moves;
+      for (const j of [0,1]) {
+        const bets=sum(slots,k=>at[k].rate[j]);
+        const joint=sum(slots,k=>at[k].rate[j]*sum(use,d=>at[k+d].rate[j]));
+        near(arm[j],joint/bets,2e-6);
+        if (!i) near(all.joint[j],joint,1e-6);
+      }
+    }
+    for (const {slot,play,reach} of parts) {
+      near(play,sum(use,d=>final[slot+d].play),3e-7);
+      near(reach,sum(use,d=>final[slot+d].reach),3e-7);
+    }
+    near(sum(Object.values(all.contribution),x=>x),all.delta);
+    for (const axis of ["made","draw"]) {
+      const groups=Object.keys(moves[1][axis]).map(n=>replyProfile(profile,offset,axis,n).all);
+      for (const j of [0,1]) {
+        near(sum(groups,g=>g.mass[j]),all.mass[j],2e-6);
+        near(sum(groups,g=>g.joint[j]),all.joint[j]);
+      }
+    }
+    return {name:offset?moves[offset].name:"BB Raise",offset,all,parts};
+  });
+  for (const field of ["joint","rate","before"]) {
+    if (!result[0].all[field]) continue;
+    for (const j of [0,1]) {
+      near(sum(raises,d=>result[d].all[field][j]),result[0].all[field][j],1e-6);
+      if (field!=="joint") near(sum(offsets,d=>result[d].all[field][j]),1,1e-6);
+    }
   }
   return result;
 }
@@ -154,7 +200,8 @@ for (const subject of subjects) {
     return {cb:decisions[slot].to,...raiseShifts(raises.get(slot))};
   });
   const {cb,...one}=perBet[0];
-  reports.push({id:subject.id,board,menu,later,checkpoints,offsets:slots.length===1?one:perBet});
+  reports.push({id:subject.id,board,menu,later,checkpoints,offsets:slots.length===1?one:perBet,
+    replies:slots.length>1?responses(profile,slots,checkpoints):undefined});
 }
 const directions=profiles[0].moves.map((m,i)=>{
   const groups=axis=>[...new Set(profiles.flatMap(p=>Object.keys(p.moves[i][axis])))].map(name=>{

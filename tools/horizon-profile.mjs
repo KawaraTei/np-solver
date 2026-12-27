@@ -15,10 +15,14 @@ function summarize(now,old) {
   const views=[0,1].map(i=>({rows:now.pairs.map(p=>p.rows[i])}));
   const out={weight:now.weight,rate:now.rate,overlap:overlap(...views)};
   const normalized=(r,i,g)=>r.weight/g.weight[i];
-  out.movement=sum(now.pairs,p=>Math.abs(p.change)*
-    (normalized(p.rows[0],0,now)+normalized(p.rows[1],1,now))/2);
+  const shift=p=>p.change*(normalized(p.rows[0],0,now)+normalized(p.rows[1],1,now))/2;
+  out.movement=sum(now.pairs,p=>Math.abs(shift(p)));
+  out.play=sum(now.pairs,shift);
+  out.reach=sum(now.pairs,p=>(p.rows[0].frequency+p.rows[1].frequency)/2*
+    (normalized(p.rows[1],1,now)-normalized(p.rows[0],0,now)));
   if (old) {
     out.before=old.rate;
+    out.beforeWeight=old.weight;
     const prior=new Map(old.pairs.map(p=>[p.combo.id,p.rows]));
     assert.equal(prior.size,now.pairs.length);
     out.drift=views.map(({rows},i)=>sum(rows,r=>{
@@ -44,7 +48,8 @@ function profile(id,{stages}) {
       const before=new Map(old?split(old.pairs,axis).map(g=>[g.name,g]):[]);
       return Object.fromEntries(split(now.pairs,axis).map(g=>[g.name,summarize(g,before.get(g.name))]));
     };
-    return {name:action.name,slot:action.slot,all:summarize(now,old),made:groups("made"),draw:groups("draw")};
+    return {name:action.name,move:now.views[0].action.move,slot:action.slot,
+      all:summarize(now,old),made:groups("made"),draw:groups("draw")};
   });
   return {summary:{id,steps:current.steps,previous:previous?.steps,moves},hands};
 }

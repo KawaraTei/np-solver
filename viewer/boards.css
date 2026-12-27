@@ -308,6 +308,19 @@ button.break-row span:first-child {padding-inline:8px 0;border-left:5px solid va
 .hz-choices {display:grid;grid-template-columns:2fr 3fr;gap:8px}
 .hz-choices.hz-category {grid-template-columns:1fr}
 .hz-boards .segments:has(button:nth-child(3)) {flex:1 0 auto}
+.hz-boards .segments:has(button:nth-child(4)) {flex:1 1 270px;min-width:0}
+.horizon .hz-totals .hz-row[aria-expanded] {scroll-margin-top:93px}
+@media (max-width:600px) {
+  .horizon .hz-totals .hz-row[aria-expanded] {scroll-margin-top:87px}
+}
+.horizon .hz-totals .hz-row[aria-expanded=true] {background:#273c4c;box-shadow:inset 3px 0 var(--mint)}
+.hz-breakdown {padding:8px;background:#111d2c;border-bottom:1px solid #536277}
+.hz-breakdown .hz-explain,.hz-response-links {display:flex;justify-content:space-between;gap:5px}
+.hz-breakdown .hz-explain {align-items:center;min-height:28px}
+.hz-explain strong {white-space:nowrap}
+.hz-breakdown .hz-response-links {border-bottom:1px solid var(--edge);margin-bottom:4px}
+.hz-breakdown .hz-response-links:last-child {border:0;margin:0}
+.horizon .hz-response-links button {min-height:39px;flex:1}
 .horizon .hz-totals .hz-row {grid-template-columns:minmax(0,1fr) repeat(4,18%);gap:3px;padding-inline:3px;font-variant-numeric:tabular-nums}
 .horizon .hz-totals button {min-height:52px}
 .hz-totals small {display:block;font-size:.94em;margin-top:2px}
