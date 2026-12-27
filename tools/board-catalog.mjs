@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { gunzipSync } from "node:zlib";
 import { groupKey } from "../viewer/strategy.js";
 import { experiments } from "../viewer/board-horizon.js";
 import spec from "../viewer/boards-btn-bb.json" with { type: "json" };
@@ -10,6 +11,12 @@ import spec from "../viewer/boards-btn-bb.json" with { type: "json" };
 export const boardFile = /^b-[0-9a-f]{24}\.bin$/;
 export const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 export const filename = bytes => "b-" + digest(bytes).slice(0,24) + ".bin";
+// Wall time is useful in performance reports, but cannot change the play.
+// Retain all checkpoints, full packed rows, EVs, betting menus and ranges.
+export function guideKey(book,board,study) {
+  return digest(JSON.stringify([book.rake,book.cap,board.equityFile,study],
+    (key,value)=>key==="seconds"?undefined:value)).slice(0,24);
+}
 export const boardSource = (catalog,book) => catalog.entries.find(e =>
   e.stack===book.stack && groupKey(e)===book.opening && e.opener==="BTN" && e.caller==="SB" && e.solveOpen);
 
@@ -47,6 +54,10 @@ export async function boardCatalog(library, catalog, strict) {
     const b = spec.boards.find(b=>b.id===e.id);
     assert(names.has(e.file) && names.has(e.equityFile) && b && e.type===b.type);
     for (const mode of experiments) if (e[mode.file]) assert(names.has(e[mode.file]));
+    if (strict && e.guideKey) {
+      const study=JSON.parse(gunzipSync(await boardBytes(library,e.cbFile)));
+      assert.equal(guideKey(book,e,study),e.guideKey,"Stale guide for "+e.id);
+    }
     assert.deepEqual(e.cards,b.cards);
   }
   return {book, names};

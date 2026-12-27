@@ -4,7 +4,7 @@ import { writeFile } from "node:fs/promises";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { actions, selection, split, experiments } from "../viewer/board-horizon.js";
 import { overlap } from "../viewer/board-study.js";
-import { boardBytes, filename } from "./board-catalog.mjs";
+import { boardBytes, filename, guideKey } from "./board-catalog.mjs";
 import { roundJson } from "./board-stats.mjs";
 import { blockerReports } from "./blocker-report.mjs";
 
@@ -73,6 +73,7 @@ async function packExperiment(library,book,names,mode) {
     const data=JSON.parse(gunzipSync(await boardBytes(library,b[mode.file])));
     assert.equal(book.source,data.source);
     assert.deepEqual(b.cards.slice(0,3),data.board);
+    if (mode.route==="cb") b.guideKey=guideKey(book,b,data);
     const {summary:p,hands}=profile(b.id,data);
     if (mode.route==="cb" && p.previous) {
       const counts=JSON.parse(gunzipSync(await boardBytes(library,b.equityFile)));
