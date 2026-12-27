@@ -17,6 +17,7 @@ BTN対BB・NL50・100bbのシングルレイズポットを、同じフロップ
 |[Q♥Q♠4♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#high-pair/cb/0)|43.00 → 68.36%|<0.01 → 68.29%|42.66 → 0.07%|0.32 → <0.01%|
 |[J♠8♠3♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#monotone/cb/0)|29.30 → 34.57%|7.54 → 33.51%|21.23 → 1.05%|0.54 → 0.01%|
 |[K♣9♥4♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-rainbow/cb/0)|45.35 → 52.40%|0.11 → 29.76%|29.95 → 0.23%|15.29 → 22.40%|
+|[T♥9♣8♥](https://np-preflop.hiyoko-typing.chatgpt.site/boards#middle/cb/0)|28.10 → 35.88%|0.08 → 1.81%|28.00 → 33.97%|0.02 → 0.10%|
 |[K♠Q♦6♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#two-high/cb/0)|35.44 → 36.55%|<0.01 → <0.01%|4.04 → 0.13%|31.40 → 36.42%|
 |[K♥9♥4♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-nine/cb/10)|37.35 → 29.50%|4.29 → 0.09%|20.31 → 4.34%|12.75 → 25.06%|
 
@@ -126,6 +127,20 @@ Kのスートだけが違う2例です。リバーの賭けを加えると、レ
 BTNが125%を打った後、BBはR50%を3.81%から0.05%に減らし、R100%を2.55%から4.30%に増やしました。[4♦4♣](https://np-preflop.hiyoko-typing.chatgpt.site/boards.html#k-nine/cb/14/4d4c)のR100%は2.2%から99.0%へ移りました。この手でR100%を選ぶEVと他の最善手の差は−0.0065bbから+0.0329bbになりました。
 
 同じ手での選択全体の変化は30.43ptです。720回から960回の変動は1.10ptと2.67pt、最適応答による改善幅の合計は初期ポットの0.0051%と0.0210%でした。賭けありの125%は最後の区間でも23.27%から25.06%へ動いています。33%のCBは賭けありで0.1%未満なので、その額へのBBの応答は参考にとどめます。
+
+### T♥9♣8♥で75%が増えても、完成ストレートでは減る
+
+[75%のCB](https://np-preflop.hiyoko-typing.chatgpt.site/boards#middle/cb/5)が28.00%から33.97%に増えます。アンダーペアで打つ割合は全サイズ合計で27.97%から41.10%、ストレートは99.97%から72.45%。何を持っていても75%を増やす形ではありません。
+
+|BTNの2枚|リバーのベットなしで75%|ありで75%|ありでの選択|
+|---|---:|---:|---|
+|[5♠5♥](https://np-preflop.hiyoko-typing.chatgpt.site/boards#middle/cb/5/5s5h)|<0.01%|99.26%|チェックより75%のEVが0.023bb高い。5♦5♣では逆に0.041bb低い|
+|[7♣6♣](https://np-preflop.hiyoko-typing.chatgpt.site/boards#middle/cb/5/7c6c)|99.61%|<0.01%|Tハイストレートでチェック|
+|[J♠7♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#middle/cb/5/Js7s)|98.21%|<0.01%|Jハイストレートでほぼチェック|
+|[J♥7♥](https://np-preflop.hiyoko-typing.chatgpt.site/boards#middle/cb/5/Jh7h)|99.96%|90.10%|JハイストレートとFDでほぼ必ずCB。75%を使う率は720回では77.82%で、33%との配分は動いている|
+|[Q♣J♣](https://np-preflop.hiyoko-typing.chatgpt.site/boards#middle/cb/5/QcJc)|99.84%|98.97%|ナッツストレートで75%を維持|
+
+BBがCBを受けたときのレイズ率は10.86%から9.65%に下がります。一方、フロップ開始時点からレイズに至る率は3.05%から3.46%に上がります。BTNが打つ機会が増えたためです。BBはR100%を減らし、R50%を増やします。
 
 ### BBが受けたCBの額と、レイズに使った手
 
