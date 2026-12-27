@@ -1,7 +1,7 @@
 import { pct, bb } from "./strategy.js";
 import { label, rareReach } from "./board-data.js";
 import { blocks, cards } from "./river-cards.js";
-import { features } from "./board-study.js";
+import { features, showdownByReply } from "./board-study.js";
 import { blockerTable } from "./board-blockers.js";
 import { actions, rates, selection, split, advantage, improvement, across, experiments, cbChange, cbProfile, cbConditions, replyProfile, trend, firstAction } from "./board-horizon.js";
 
@@ -672,6 +672,39 @@ export async function horizonPanel(ui,index,hand,experiment) {
       box.append(values(groupLabel(axis,g.name),g.rate,()=>{position=dialog.scrollTop;group=g;limit=18;render();}));
     panel.append(box);
   }
+  function callEquity() {
+    const info=el("details","hz-call-equity");
+    const hand=pick.combo, current=stage, {id,i}=decision;
+    info.append(el("summary","","BBの応答別に勝率を見る"));
+    info.ontoggle=()=>{
+      if (!info.open || info.children.length>1) return;
+      const samples=[current.turn,current.river].map(s=>{
+        const n=s.nodes[id];
+        return showdownByReply(s,n,n.actions[i],counts)(hand);
+      });
+      const title="リバーの賭け";
+      const box=table(title,"hz-detail");
+      box.firstChild.lastChild.remove();
+      const line=(text,fn)=>box.append(row("hz-row",[text,...samples.map(s=>{
+        const v=fn(s);
+        return v==null?"—":pct(v);
+      })]));
+      line("チェックバック",s=>s.check);
+      line("コールする手",s=>s.call?.equity);
+      line("レイズする手",s=>s.raise?.equity);
+      line("フォールドする手",s=>s.fold.equity);
+      box.append(row("hz-row analysis-head",["BBの応答率","なし",data.later.bets[0]+"%あり"]));
+      line("フォールド",s=>s.fold.rate);
+      line("コール",s=>s.call?.rate);
+      line("レイズ計",s=>s.raise?.rate);
+      info.append(row("analysis-rate",[flop(target),holder(hand),decision.name]),
+        note("上段はその手と最後までカードを配ったときのBTNの勝率です。引き分けは半分に数えます。"),box,
+        note("下段はこの2枚で選択中の額を打った場合の応答率です。フォールドする手への勝率は、降りた相手とも最後まで配ったと仮定した値です。"));
+      if (samples.some(s=>!s.call))
+        info.append(note("到達の小さい手に応答の内訳がないため、コールとレイズを分けられない列があります。"));
+    };
+    return info;
+  }
   function handView() {
     const [a,b]=pick.rows;
     const top=el("div","analysis-context");
@@ -725,7 +758,9 @@ export async function horizonPanel(ui,index,hand,experiment) {
     panel.append(description);
     if (rare()) warning();
     if (subjects.length>1) panel.append(button("この2枚のボード別の差 ›",()=>compareHand(pick.combo),"text-button"));
-    panel.append(box,distribution,
+    panel.append(box);
+    if (changes && !response()) panel.append(callEquity());
+    panel.append(distribution,
       note("EVはこの判断からの値です。他の選択肢で一番高いEVとの差をbbで示します。"));
     if (report.views[0].rivals) panel.append(note("勝率は続行する相手とショーダウンした場合の値です。相手のレンジも条件で変わります。Fold率は自分の2枚を除外する前後で比べています。"));
     const suits=table(pick.combo.hand,"hz-suits");

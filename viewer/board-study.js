@@ -151,6 +151,45 @@ export function blockedHands(rivals,hero,folding=false) {
   return [...distribution].sort((a,b)=>b[1]-a[1]).map(([name,w])=>({name,weight:w/total}));
 }
 
+// Hold the bettor's exact combo fixed. The BB response node's marginal
+// hand weights are already conditioned on the entire BTN betting range.
+// Use only its conditional ACTIONS, together with BB's prior reach.
+export function showdownByReply(street,node,bet,counts) {
+  const response=street.nodes[bet.next];
+  const call=response?.actions.findIndex(a=>a.move==="Call");
+  if (bet.move!=="Bet" || node.actor!==1 || response?.actor!==0 || call<0)
+    throw Error("BTNのベットとBBの応答を確認してください。");
+  const difference=matchup(street.board.map(c=>cards.indexOf(c)),counts,node.actor);
+  const calls=new Map(decodeRows(street,response).map(r=>[r.combo.id,r.mix[call]]));
+  const rivals=opponentRange(street,node,bet);
+  return hero=>{
+    let total=0, won=0, folded=0, called=0, winFold=0, winCall=0, unknown=0;
+    for (const {combo,weight,fold} of rivals) {
+      if (!weight || clashes(hero,combo)) continue;
+      const share=(1+difference(hero,combo))/2;
+      total+=weight;
+      won+=weight*share;
+      folded+=weight*fold;
+      winFold+=weight*fold*share;
+      const p=calls.get(combo.id);
+      if (p==null) {
+        // Near-zero rows only keep the fold probability in the packed
+        // tree. Do not assign the balance to a call or a raise.
+        unknown+=weight*(1-fold);
+        continue;
+      }
+      called+=weight*p;
+      winCall+=weight*p*share;
+    }
+    if (total<=0) throw Error("有効なBBの手札がありません。");
+    const split=unknown<=1e-11*total;
+    const group=(w,v)=>({rate:w/total,equity:w>1e-11*total?Math.max(0,Math.min(1,v/w)):null});
+    return {check:won/total,fold:group(folded,winFold),continue:group(total-folded,won-winFold),
+      call:split?group(called,winCall):null,
+      raise:split?group(Math.max(0,total-folded-called),won-winFold-winCall):null};
+  };
+}
+
 export function analyze(street,node,i,counts) {
   const action=node.actions[i];
   const board=street.board.map(c=>cards.indexOf(c));
