@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
-import { checkGrid, rankPairs, rankedSamples } from "./raise-grid.mjs";
+import { checkGrid, rankPairs, rankedSamples, sharedChoices } from "./raise-grid.mjs";
 import { contrastBets } from "./size-config.mjs";
 
 const [input, output] = process.argv.slice(2);
@@ -65,14 +65,13 @@ for (const opener of openers) {
 
     // One amount for all three responders, still allowing the opener
     // a different 4-bet vs each seat. Regret is always within a seat.
-    const common = threeBets.map(three => {
-      const bySeat = Object.fromEntries(defenders.map(d => {
-        const c = seats[d].choices.find(v => v.three === three);
-        return [d,c.defenderLoss];
-      }));
-      const gaps = Object.values(bySeat);
-      return {three,bySeat,worst:Math.max(...gaps),sum:gaps.reduce((s,x) => s+x,0)};
-    }).sort((a,b) => a.worst-b.worst || a.sum-b.sum);
+    // Break ties by the sum of the three seat-wise worst cases.
+    const menus = defenders.map(d => seats[d].choices.map(({three,defenderLoss}) =>
+      ({rule:three,amount:three,losses:[defenderLoss]})));
+    const named = list => Object.fromEntries(defenders.map((d,i)=>[d,list[i]]));
+    const common = sharedChoices(menus).map(({rule,worst,sum,bySpot,excess}) =>
+      ({three:rule,worst,sum,bySeat:named(bySpot),excess:named(excess)}));
+    assert.equal(common.length,threeBets.length);
     const result = {opener,open,kind,seeds:[chance.seed,alternate.seed],seats,common};
     cases.push(result);
     console.log(opener,kind,"same 3B",common[0].three,"worst gap (mbb)",(1000*common[0].worst).toFixed(2));
