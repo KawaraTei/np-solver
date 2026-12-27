@@ -202,7 +202,8 @@ export async function horizonPanel(ui,index,hand,experiment) {
     };
     renderGuide({panel,el,button,press,dialog,flop,holder,note,table,values,profiles,subjects,target,stage,options,
       metrics:guideMetrics(sizes(),data.menu.raisePot),later:data.later.bets[0],stack:book.stack,
-      open,detail:guide,hand,trends,overview:()=>{modal(title,panel);choose(cbProfile(profiles.find(p=>p.id===target.id)).largest);},
+      open,detail:guide,hand,trends,ordinaryLink:ui.ordinaryLink,
+      overview:()=>{modal(title,panel);choose(cbProfile(profiles.find(p=>p.id===target.id)).largest);},
       share:part=>share(target.id,0,part)},guideState,list,restore);
   }
   async function summaries(retry) {
@@ -820,6 +821,9 @@ export async function horizonPanel(ui,index,hand,experiment) {
     if (changes && !response()) panel.append(callEquity());
     panel.append(distribution,
       note("EVはこの判断からの値です。他の選択肢で一番高いEVとの差をbbで示します。"));
+    const cb=response()?stage.turn.nodes[facing().id].actions[facing().i].pct:null;
+    const link=ui.ordinaryLink(target,pick.combo.name,cb);
+    if (link) panel.append(link);
     if (report.views[0].rivals) panel.append(note("勝率は続行する相手とショーダウンした場合の値です。相手のレンジも条件で変わります。Fold率は自分の2枚を除外する前後で比べています。"));
     const suits=table(pick.combo.hand,"hz-suits");
     for (const s of siblings)

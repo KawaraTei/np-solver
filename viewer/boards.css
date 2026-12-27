@@ -385,6 +385,11 @@ dialog:has(.horizon) .dialog-head {z-index:2}
 .guide-summary b {font-size:1rem;padding-left:4px}
 .guide-nav button {min-height:38px}
 .guide-seats {display:flex;width:100%}
+.guide-ordinary {display:grid;justify-items:center;gap:5px;padding:11px 6px;background:#1c2b3c;border-radius:7px;text-decoration:none}
+.guide-ordinary>span {color:var(--mint);font-size:.92rem;font-weight:600}
+.guide-ordinary>small {display:flex;gap:4px;align-items:baseline;color:var(--soft);font-size:.83rem}
+.guide-ordinary>small:last-child {color:var(--muted);font-size:.8rem}
+.guide-ordinary:hover {background:#253a50}
 .guide-stakes .hz-row:not(.analysis-head)>span:first-child {white-space:normal}
 .guide-stakes button.hz-row>span:first-child {color:var(--mint)}
 #dialogTitle:has(.guide-heading) {display:flex;align-items:center;gap:12px}

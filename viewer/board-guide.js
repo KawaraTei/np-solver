@@ -228,7 +228,10 @@ export function renderGuide(ui,state,list,restore) {
     link.append(flop(related)," の解説へ ›");
     panel.append(link);
   }
-  panel.append(button("各CBへのBBの応答・手札別EV ›",overview,"text-button"),warning);
+  panel.append(button("各CBへのBBの応答・手札別EV ›",overview,"text-button"));
+  const link=ui.ordinaryLink(b);
+  if (link) panel.append(link);
+  panel.append(warning);
   dialog.scrollTop=restore?state.detailTop:0;
   if (restore && state.lastHand!=null) hands.querySelectorAll("button")[state.lastHand]?.focus({preventScroll:true});
 }

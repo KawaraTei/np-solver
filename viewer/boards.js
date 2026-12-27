@@ -219,9 +219,24 @@ function openCosts(arm="",all=false,detail=[]) {
   costPanel({book,example,dialog,modal,read,card,pair,el,button,press,share:dialogLink()},arm,all,detail)
     .catch(error=>modal(costTitle,el("p","caution",error.message)));
 }
+function ordinaryLink(board,combo,cb) {
+  // Resolve actions in the destination menu. Its BB can lead and the
+  // action indices need not be the same as in the check-only comparison.
+  const path=[board.flop.lead.findIndex(a=>a.move==="Check")];
+  if (cb!=null) path.push(board.flop.ip.findIndex(a=>a.move==="Bet" && a.pct===cb));
+  if (path.includes(-1)) return null;
+  const link=el("a","guide-ordinary");
+  link.href=route(board.id,path,combo);
+  const who=cb==null?"BBチェック後":"BB 対"+cb+"%";
+  const title=el("span","",combo?"通常表で同じ2枚を開く ›":"通常表でBBチェック後を開く ›");
+  const line=el("small","",combo?who+" · ":"");
+  line.append("ターン",card(board.cards[3],true)," リバー",card(board.cards[4],true));
+  link.append(title,line,el("small","","オールインも選べる別の計算です。"));
+  return link;
+}
 function openComparison(index=0,hand="",experiment=experiments.findLast(e=>example[e.file]) ??
     experiments.findLast(e=>book.boards.some(b=>b[e.file]))) {
-  horizonPanel({book,example,dialog,modal,read,card,pair,el,button,press,share:dialogLink()},index,hand,experiment)
+  horizonPanel({book,example,dialog,modal,read,card,pair,el,button,press,ordinaryLink,share:dialogLink()},index,hand,experiment)
     .catch(error=>modal("リバーの先読み比較",el("p","caution",error.message)));
 }
 $("#horizonList").onclick=$("#horizon").onclick=()=>openComparison();

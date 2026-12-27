@@ -8,6 +8,8 @@ BTN対BB・NL50・100bbのシングルレイズポットを、同じフロップ
 
 [先読み解説](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-high/cb/0/guide/list)では、CBや[BBのレイズ率の差が大きい順](https://np-preflop.hiyoko-typing.chatgpt.site/boards#high-pair/cb/0/guide/list/raise/diff)にボードを探せます。解説の手札を押すとその2枚の頻度とEVが開きます。たとえば[K♥9♥4♠の4♦4♣](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-nine/cb/14/example/4d4c)では、相手の125%に対するBBの判断を確認できます。右上のリンクから開いている表を共有できます。
 
+続きのストリートを調べるには、各解説の「通常表でBBチェック後を開く」か、手札詳細の「通常表で同じ2枚を開く」を押します。後者はBBの場合、相手のCBの額も引き継ぎます。例えばQ♥Q♠4♦の[J♠T♠でR50%を調べる](https://np-preflop.hiyoko-typing.chatgpt.site/boards#high-pair/cb/3/example/JsTs/raise/bb/JsTs)と、通常表では[33%へのBBの応答](https://np-preflop.hiyoko-typing.chatgpt.site/boards#high-pair/01/JsTs)に移れます。コール、8♣で両者チェックと進めば、[A♥のリバー](https://np-preflop.hiyoko-typing.chatgpt.site/boards#high-pair/01100/JsTs)が開きます。通常表はオールインもある別の計算です。まれにしか残らない手の頻度は参考値です。
+
 [CB内訳](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-high/cb/0/boards//sizes)ではBBチェック後のBTNがどの額を使ったかを比較できます。下の矢印はリバーのベットなしから、75%ベットを許した条件への変化です。両方とも960反復です。CB計と各額はすべて、チェックも含めたBTNの全レンジを分母にしています。
 
 |フロップ|CB計|33%|75%|125%|
