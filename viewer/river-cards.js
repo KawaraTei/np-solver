@@ -91,8 +91,12 @@ export function parseRange(text) {
 export function formatRange(weights) {
   const fields = [];
   const add = (name, weight) => {
-    const rounded = Number(weight.toFixed(10));
-    if (rounded > 0) fields.push(name + (rounded === 1 ? "" : ":" + rounded.toFixed(10).replace(/0+$/, "")));
+    if (!(weight>0)) return;
+    // Number's shortest round-tripping representation, expanded to the
+    // plain decimal syntax accepted by the editable range field.
+    const [digits,exponent] = String(weight).split("e-");
+    const decimal = exponent ? "0."+"0".repeat(Number(exponent)-1)+digits.replace(".","") : digits;
+    fields.push(name + (weight === 1 ? "" : ":" + decimal));
   };
   for (const [name, list] of byClass) {
     const first = weights[list[0].id];

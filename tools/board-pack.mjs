@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { decodeRows } from "../viewer/board-data.js";
+import { decodeRows, rangeStride } from "../viewer/board-data.js";
 import { combos, blocks, cards, classes, clashes } from "../viewer/river-cards.js";
 import { basename, join } from "node:path";
 import { readFile } from "node:fs/promises";
@@ -122,7 +122,7 @@ export function project(raw, start, book, {floatEv=false}={}) {
   const pairLoss=auditLoss(indices,start.ranges,r.combos);
   assert(pairLoss<=book.maxPairLoss+1e-10,"Too much compatible reach was removed. Re-solve "+board.join(""));
   const floatWeights=cutoff<book.cutoff;
-  const stride=floatWeights?6:4;
+  const stride=rangeStride(board,floatWeights);
   const ranges = r.combos.map((ids,seat)=>{
     const w = start.ranges[seat];
     const high = Math.max(...ids.map(i=>w[i]));
@@ -131,7 +131,8 @@ export function project(raw, start, book, {floatEv=false}={}) {
     const buf = Buffer.alloc(stride*ids.length);
     for (const [j,id] of ids.entries()) {
       buf.writeUInt16LE(id,j*stride);
-      if (floatWeights) buf.writeFloatLE(w[id]/high,j*stride+2);
+      if (stride===10) buf.writeDoubleLE(w[id]/high,j*stride+2);
+      else if (floatWeights) buf.writeFloatLE(w[id]/high,j*stride+2);
       else buf.writeUInt16LE(Math.max(1,Math.round(w[id]/high*65535)),j*stride+2);
     }
     return buf.toString("base64");

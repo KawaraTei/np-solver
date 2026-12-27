@@ -6,9 +6,13 @@ import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { formatRange } from "../viewer/river-cards.js";
 import { solveRiver } from "../viewer/river-solver.js";
+import { riverInput } from "../viewer/board-data.js";
+import { boardBytes, boardCatalog } from "./board-catalog.mjs";
 
-const [folder, id, flop = "0", turn = "0"] = process.argv.slice(2);
-if (!folder || !id) throw Error("node tools/board-verify.mjs <results> a-high [flop branch] [turn branch]");
+const args=process.argv.slice(2);
+const library=args.find(a=>a.startsWith("--library="))?.slice(10);
+const [folder, id, flop = "0", turn = "0"] = args.filter(a=>!a.startsWith("--library="));
+if (!folder || !id) throw Error("node tools/board-verify.mjs <results> a-high [flop branch] [turn branch] [--library=library]");
 const unpack = async name => JSON.parse(gunzipSync(await readFile(join(folder,id,name+".json.gz"))));
 const parent = await unpack("f-"+flop);
 const start = parent.result.continuations[Number(turn)];
@@ -24,8 +28,22 @@ const [oop,ip] = r.combos.map((ids,s) => {
   for (const k of ids) weights[k] = w[k] / max;
   return formatRange(weights);
 });
-const js = solveRiver({oop,ip,pot:+pot.toFixed(2),stack:+stack.toFixed(2),board:board.join(" "), rake:limits.rake,cap:limits.cap,
-  ...limits.menu,target:0,iterations:r.iterations});
+const input={oop,ip,pot:+pot.toFixed(2),stack:+stack.toFixed(2),board:board.join(" "),rake:limits.rake,cap:limits.cap,...limits.menu};
+if (library) {
+  const catalog = JSON.parse(await readFile(join(library,"data","index.json")));
+  const {book,names}=await boardCatalog(library,catalog,true);
+  assert.equal(book.source,river.source);
+  const example=book.boards.find(b=>b.id===id);
+  const read=async file=>{
+    assert(names.has(file));
+    return JSON.parse(gunzipSync(await boardBytes(library,file)));
+  };
+  let street=await read(example.file);
+  for (const branch of [flop,turn]) street=await read(street.children[branch]);
+  const packed=riverInput(book,example,{street,trail:[],depth:2});
+  for (const [key,v] of Object.entries(input)) assert.deepEqual(packed[key],v,"River input changed in transit: "+key);
+}
+const js = solveRiver({...input,target:0,iterations:r.iterations});
 const diff = (x,y) => Math.abs(x-y);
 assert.equal(js.nodes.length,r.nodes.length);
 let maxRateDelta=0, reachWeighted=0;
@@ -44,7 +62,7 @@ for (const [i,node] of r.nodes.entries()) {
 const evDelta=r.ev.map((x,s)=>diff(x,js.status.ev[s]));
 console.log({id,flop,turn,pot,iterations:r.iterations,nodes:r.nodes.length,
   evDelta, maxRateDelta, reachWeighted, nativeGap:r.gain[0]+r.gain[1], browserGap:js.status.gap});
-// Different summation orders and text rounding can change the DCFR path.
+// Different summation orders can change the DCFR path.
 // Compare value and action reach, not the raw mix on vanishing branches.
 assert(Math.max(...evDelta) < pot * .001);
 assert(reachWeighted < .005);

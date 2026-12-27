@@ -61,18 +61,24 @@ function deals(s) {
 // both of our cards subtracts the identical combo twice, so add it back once.
 export class RiverChance {
   constructor(hands) {
-    this.a = Uint8Array.from(hands, h => h.a);
-    this.b = Uint8Array.from(hands, h => h.b);
+    // Keep the rank sweep independent of the ordering used for total mass.
+    // The desktop solver sums by combo id, then subtracts the card with the
+    // higher suit (higher rank for suited hands) first. Equivalent reorderings
+    // can send nearly indifferent hands down different DCFR trajectories.
+    this.order = Uint16Array.from(hands.keys()).sort((i,j)=>hands[i].id-hands[j].id);
+    this.a = Uint8Array.from(hands, h => h.a%4 >= h.b%4 ? h.a : h.b);
+    this.b = Uint8Array.from(hands, h => h.a%4 >= h.b%4 ? h.b : h.a);
     this.ends = Int32Array.from(hands.flatMap((h, i) => h.score !== hands[i + 1]?.score ? [i + 1] : []));
     this.cards = new Float64Array(52);
     this.lower = new Float64Array(52);
   }
 
   evaluate(weights, mass, wins) {
-    const { cards, lower, a, b, ends } = this;
+    const { cards, lower, a, b, ends, order } = this;
     cards.fill(0);
     let total = 0;
-    for (let i = 0; i < weights.length; i++) {
+    for (let index = 0; index < order.length; index++) {
+      const i=order[index];
       const w = weights[i];
       total += w;
       cards[a[i]] += w;
@@ -178,13 +184,14 @@ function update(node, own, expected, iteration) {
     let positive = 0;
     for (let a = 0; a < play.length; a++) {
       sum[a][i] += weight * play[a][i];
-      const r = regrets[a][i] + value[a][i] - expected[i];
+      const r = regrets[a][i] + (value[a][i] - expected[i]);
       regrets[a][i] = r * (r > 0 ? discount : .5);
       positive += Math.max(0, regrets[a][i]);
     }
-    if (positive)
-      for (let a = 0; a < play.length; a++) play[a][i] = Math.max(0, regrets[a][i]) / positive;
-    else
+    if (positive) {
+      const inverse = 1 / positive;
+      for (let a = 0; a < play.length; a++) play[a][i] = Math.max(0, regrets[a][i]) * inverse;
+    } else
       for (let a = 0; a < play.length; a++) play[a][i] = 1 / play.length;
   }
 }
@@ -238,7 +245,10 @@ export class RiverSolver {
           const payoff = act ? -matched : prize - matched;
           for (let i = 0; i < out.length; i++) out[i] = mass[i] * payoff;
         } else {
-          for (let i = 0; i < out.length; i++) out[i] = wins[i] * prize - mass[i] * matched;
+          // Split the pot into a tie payout plus the win/loss difference.
+          const half = prize * .5, tie = half - matched;
+          for (let i = 0; i < out.length; i++)
+            out[i] = half * (2 * wins[i] - mass[i]) + tie * mass[i];
         }
       }
       if (!act)

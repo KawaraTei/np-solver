@@ -24,20 +24,27 @@ function reader(data) {
   }
   function word() { return byte() | byte() << 8; }
   let scratch;
-  function float() {
-    scratch ??= new DataView(new ArrayBuffer(4));
-    scratch.setUint16(0,word(),true);
-    scratch.setUint16(2,word(),true);
-    return scratch.getFloat32(0,true);
+  function real(bytes) {
+    scratch ??= new DataView(new ArrayBuffer(8));
+    for (let offset=0; offset<bytes; offset+=2) scratch.setUint16(offset,word(),true);
+    return bytes===8 ? scratch.getFloat64(0,true) : scratch.getFloat32(0,true);
   }
   function end() { if (i !== s.length) throw Error("手札のデータが一致しません"); }
-  return {byte, word, float, end, size:s.length};
+  return {byte, word, float:()=>real(4), double:()=>real(8), end, size:s.length};
 }
 
-export function entryRange(data,floatWeights) {
-  const {word, float, size, end} = reader(data);
-  const hands = Array.from({length:size/(floatWeights?6:4)}, () =>
-    ({combo:combos[word()], weight:floatWeights?float():word()/65535}));
+// Only river entry ranges become inputs to a new solve. Keep their
+// normalized weights bit-for-bit, even for very small mixed frequencies.
+export function rangeStride(board,floatWeights) {
+  return board.length===5 ? 10 : floatWeights ? 6 : 4;
+}
+
+function entryRange(data,{board,floatWeights}) {
+  const {word, float, double, size, end} = reader(data);
+  const stride=rangeStride(board,floatWeights);
+  const weight=stride===10 ? double : floatWeights ? float : ()=>word()/65535;
+  const hands = Array.from({length:size/stride}, () =>
+    ({combo:combos[word()], weight:weight()}));
   end();
   return hands;
 }
@@ -46,7 +53,7 @@ export function entryRange(data,floatWeights) {
 // previous bet cannot make a rare but valid response disappear.
 export function decodeRows(street, node, folds) {
   const {byte,word,float,end} = reader(node.table);
-  const hands = entryRange(street.ranges[node.actor],street.floatWeights);
+  const hands = entryRange(street.ranges[node.actor],street);
   const rows = [];
   let sum = 0;
   for (const {combo} of hands) {
@@ -80,7 +87,7 @@ export function decodeRows(street, node, folds) {
 export function opponentRange(street,node,action) {
   const other=street.nodes[action.next];
   if (!other || other.actions[0].move!=="Fold") throw Error("ベットまたはレイズを選んでください。");
-  const weights=entryRange(street.ranges[other.actor],street.floatWeights);
+  const weights=entryRange(street.ranges[other.actor],street);
   const folds=new Float64Array(combos.length);
   decodeRows(street,other,folds);
   const prior=node.opponent && reader(node.opponent);
@@ -150,7 +157,7 @@ export function riverInput(book, example, state, hand) {
   if (depth !== 2 || street.board.length !== 5) throw Error("リバーまで進んでください");
   const [oop,ip] = street.ranges.map(data => {
     const weights = new Float64Array(combos.length);
-    for (const {combo,weight} of entryRange(data,street.floatWeights)) weights[combo.id] = weight;
+    for (const {combo,weight} of entryRange(data,street)) weights[combo.id] = weight;
     return formatRange(weights);
   });
   const line = ["BTN " + bb(book.open), "SB フォールド", "BB コール"];

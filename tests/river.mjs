@@ -8,6 +8,8 @@ function near(x, y, eps = 1e-9) {
 const range = parseRange("99+, AJs+, KQo, A5s-A3s:40%, AcKc:0.3");
 near(range.reduce((a, b) => a + b), 36 + 12 + 12 + 4.8 - .7);
 assert.deepEqual(parseRange(formatRange(range)), range);
+const mixed = parseRange("AA:0.3333333333333333, AcKd:0.0000000251, 65s:0.000000000000013");
+assert.deepEqual(parseRange(formatRange(mixed)), mixed);
 assert.throws(() => parseBoard("Ac Kd Qh 7s Ac"));
 assert.throws(() => parseRange("AsAs"));
 assert.throws(() => parseRange("QQ:1.2"));
