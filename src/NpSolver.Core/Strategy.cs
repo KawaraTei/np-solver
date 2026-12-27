@@ -69,10 +69,15 @@ internal sealed class Strategy
     public double[][] Average()
     {
         var result = Matrix(Count, total.Length);
+        CopyAverageTo(result);
+        return result;
+    }
+
+    public void CopyAverageTo(double[][] result)
+    {
         for (int a = 0; a < Count; ++a)
         for (int i = 0; i < total.Length; ++i)
             result[a][i] = total[i] > 0 ? sum[a][i] / total[i] : Play[a][i];
-        return result;
     }
 
     public void SetPlay(double[][] values)
@@ -254,9 +259,9 @@ public sealed record Rules(double Stack, double Rake = 0, double Cap = 0, double
 {
     public double Fee(double matchedPot) => Math.Min(Cap, matchedPot * Rake);
 
-    public void Check()
+    public void Check(bool postflop = false)
     {
-        if (!(Stack is > 1 and <= 1000 && Rake is >= 0 and < 1 && Cap is >= 0 and <= 1000 && Dead is >= 0 and <= 100))
+        if (!(Stack > (postflop ? 0 : 1) && Stack <= 1000 && Rake is >= 0 and < 1 && Cap is >= 0 and <= 1000 && Dead is >= 0 and <= 100))
             throw new ArgumentException("Invalid stack, rake, cap or dead money.");
     }
 }

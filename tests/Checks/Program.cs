@@ -1,5 +1,11 @@
 using NpSolver;
 
+if (args is ["--boards"])
+{
+    BoardChecks.Run();
+    return;
+}
+
 var equity = new Equity();
 if (args is ["--shared", var chanceFile])
 {

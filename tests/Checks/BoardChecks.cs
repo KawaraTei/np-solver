@@ -1,0 +1,126 @@
+using NpSolver;
+
+internal static class BoardChecks
+{
+    private static void Near(double x, double expected)
+    {
+        if (!(Math.Abs(x - expected) < 1e-8)) throw new Exception($"{x} != {expected}");
+    }
+
+    private static Cards.Holding Get(string name) =>
+        Cards.All.Single(h => h.Mask == BoardCards.Mask([name[..2], name[2..]]));
+
+    private static double[] Range(params (string Name, double P)[] values)
+    {
+        var result = new double[Cards.Pairs];
+        foreach (var (name, p) in values) result[BoardCards.ComboId(Get(name))] = p;
+        return result;
+    }
+
+    public static void Run()
+    {
+        Near(BoardCards.ComboId(Get("AsAh")), 0);
+        Near(BoardCards.ComboId(Get("AsAd")), 1);
+        Near(BoardCards.ComboId(Get("2d2c")), 1325);
+        Near(Cards.All.Select(BoardCards.ComboId).Distinct().Count(), 1326);
+        string[] cards = ["7h", "6h", "5s", "4c", "3d"];
+        double[][] weights = [
+            Range(("8h9h", 1), ("AdKs", 0.3), ("3d2h", 1), ("7hTh", 0.4)),
+            Range(("8h9h", 0.1), ("8hTs", 1), ("KhKd", 0.55), ("AdKs", 0.4))
+        ];
+        // Brute force both private ranges, all runouts, ties, and collisions.
+        foreach (int size in new[] { 3, 4, 5 })
+        {
+            var board = cards[..size];
+            var mask = BoardCards.Mask(board);
+            double mass = 0, wins = 0;
+            foreach (var x in Cards.All.Where(h => weights[0][BoardCards.ComboId(h)] > 0))
+            foreach (var y in Cards.All.Where(h => weights[1][BoardCards.ComboId(h)] > 0))
+            {
+                if ((x.Mask & y.Mask) != 0 || ((x.Mask | y.Mask) & mask) != 0) continue;
+                double w = weights[0][BoardCards.ComboId(x)] * weights[1][BoardCards.ComboId(y)];
+                void Deal(int left, ulong m, int start)
+                {
+                    if (left == 0)
+                    {
+                        int score = HandRank.Evaluate(x.Mask | m).CompareTo(HandRank.Evaluate(y.Mask | m));
+                        mass += w;
+                        wins += w * (1 + score) / 2;
+                        return;
+                    }
+                    for (int i = start; i < 52; i++)
+                        if (((m | x.Mask | y.Mask) & (1UL << i)) == 0)
+                            Deal(left - 1, m | (1UL << i), i + 1);
+                }
+                Deal(5 - size, mask, 0);
+            }
+            var check = new BoardGame(board, weights, 5.5, new(97.5, .05, 4), new([], [], false));
+            check.Train(2);
+            var res = check.Finish();
+            Near(res.Ev[0], 5.5 * .95 * wins / mass);
+            Near(res.Ev.Sum(), 5.5 * .95);
+            Near(res.Gain.Sum(), 0);
+            Near(res.Nodes[0].Mass.Sum(), 1);
+        }
+
+        var menu = new BoardMenu([33, 75, 125], [50, 100], true);
+        var game = new BoardGame(cards[..4], weights, 5.5, new(97.5, .05, 4), menu);
+        game.Train(5);
+        game.Measure();
+        game.Train(10);
+        var measured = game.Measure();
+        var r = game.Finish();
+        var control = new BoardGame(cards[..4], weights, 5.5, new(97.5, .05, 4), menu);
+        control.Train(15);
+        var uninterrupted = control.Finish();
+        if (!measured.Ev.SequenceEqual(r.Ev) || !measured.Gain.SequenceEqual(r.Gain) ||
+            !uninterrupted.Ev.SequenceEqual(r.Ev) || !uninterrupted.Gain.SequenceEqual(r.Gain))
+            throw new Exception("Measurement affected training.");
+        Near(r.Continuations.Length, 19);
+        var checkEdge = r.Nodes[0].Actions[0];
+        var bet = r.Nodes[checkEdge.Next!.Value].Actions[1];
+        Near(bet.To, 1.82);
+        var reply = r.Nodes[bet.Next!.Value];
+        Near(reply.Actions[2].To, 6.39);
+        Near(reply.Actions[3].To, 10.96);
+        Near(reply.Actions[4].To, 97.5);
+        var raise = reply.Actions[2];
+        var next = r.Nodes[raise.Next!.Value];
+        Near(next.Actions.Length, 3);
+        Near(next.Actions[2].To, 97.5);
+        var call = next.Actions[1];
+        var pass = r.Continuations[call.Advance!.Value];
+        Near(pass.Pot, 18.28);
+        Near(pass.Stack, 91.11);
+        Near(pass.Reach, next.Reach * call.Frequency);
+        for (int h = 0; h < r.Combos[0].Length; h++)
+        {
+            int id = r.Combos[0][h];
+            Near(pass.Ranges[0][id], weights[0][id] * checkEdge.Mix[h] * raise.Mix[h]);
+        }
+        for (int h = 0; h < r.Combos[1].Length; h++)
+        {
+            int id = r.Combos[1][h];
+            Near(pass.Ranges[1][id], weights[1][id] * bet.Mix[h] * call.Mix[h]);
+        }
+        foreach (var node in r.Nodes)
+        {
+            Near(node.Actions.Sum(a => a.Frequency), 1);
+            Near(node.Mass.Sum(), node.Reach);
+            if (node.Actions[0].Move == "Fold")
+                foreach (double value in node.Actions[0].Ev) Near(value, 0);
+        }
+
+        var shortRound = new BettingRound(550, 480, menu);
+        var small = shortRound.Nodes[shortRound.Nodes[0].Edges[1].Child!.Value];
+        Near(small.Edges.Length, 3);
+        Near(small.Edges[2].To, 480);
+        var tiny = new BoardGame(cards, weights, 199, new(.75, .05, 4), menu);
+        tiny.Train(4);
+        var tinyResult = tiny.Finish();
+        Near(tinyResult.Nodes[0].Actions.Length, 2);
+        Near(tinyResult.Nodes[0].Actions[1].To, .75);
+        Near(tinyResult.Ev.Sum(), 195);
+        Console.WriteLine("Postflop checks passed (runouts, blockers, sizes, rake, ranges).");
+    }
+}

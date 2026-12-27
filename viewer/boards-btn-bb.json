@@ -1,0 +1,24 @@
+{
+  "stack": 100,
+  "opening": "BTN.SB.BB.joint",
+  "menu": { "bets": [33, 75, 125], "raisePot": [50, 100], "jam": true },
+  "cutoff": 0.0005,
+  "iterations": [1200, 960, 2000],
+  "interval": [120, 160, 400],
+  "targetPercent": [0.5, 0.5, 0.1],
+  "boards": [
+    { "id": "a-high", "type": "Aハイ・レインボー", "cards": ["As", "7d", "2c", "9h", "4s"] },
+    { "id": "k-high", "type": "Kハイ・ツートーン", "cards": ["Kh", "8h", "3c", "2d", "Jh"] },
+    { "id": "low-straight", "type": "低い連結・ツートーン", "cards": ["7s", "6s", "5d", "Kc", "4h"] },
+    { "id": "high-pair", "type": "上のペア", "cards": ["Qh", "Qs", "4d", "8c", "Ah"] },
+    { "id": "monotone", "type": "モノトーン", "cards": ["Js", "8s", "3s", "6d", "Ks"] },
+    { "id": "broadway", "type": "高い連結・レインボー", "cards": ["Qd", "Jh", "Ts", "3c", "9d"] },
+    { "id": "a-two-tone", "type": "Aハイ・ツートーン", "cards": ["Ad", "Jd", "5s", "7d", "2c"] },
+    { "id": "k-rainbow", "type": "Kハイ・レインボー", "cards": ["Kc", "9h", "4s", "Ad", "9c"] },
+    { "id": "middle", "type": "中位の連結・ツートーン", "cards": ["Th", "9c", "8h", "2s", "Qh"] },
+    { "id": "low-dry", "type": "低い非連結", "cards": ["8d", "5c", "2s", "Jh", "Ac"] },
+    { "id": "low-pair", "type": "下のペア", "cards": ["9h", "4s", "4c", "6h", "2d"] },
+    { "id": "two-high", "type": "絵札2枚・ツートーン", "cards": ["Ks", "Qd", "6d", "Ts", "3h"] },
+    { "id": "k-nine", "type": "K94・ツートーン", "cards": ["Kh", "9h", "4s", "6s", "2c"] }
+  ]
+}

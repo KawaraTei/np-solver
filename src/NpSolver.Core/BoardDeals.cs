@@ -1,0 +1,291 @@
+using System.Runtime.Intrinsics;
+
+namespace NpSolver;
+
+// Public card code in text uses the same order as the browser. Internally we
+// retain the evaluator's suit-major bit positions. A range is *per combo*.
+public static class BoardCards
+{
+    private const string Suits = "shdc";
+    public static int Card(string name)
+    {
+        if (name.Length != 2 || Cards.Ranks.IndexOf(name[0]) is not (>= 0 and <= 12) ||
+            Suits.IndexOf(name[1]) < 0) throw new ArgumentException("Invalid card " + name);
+        return 13 * Suits.IndexOf(name[1]) + 12 - Cards.Ranks.IndexOf(name[0]);
+    }
+
+    public static ulong Mask(IEnumerable<string> board)
+    {
+        ulong mask = 0;
+        foreach (var name in board)
+        {
+            ulong bit = 1UL << Card(name);
+            if ((mask & bit) != 0) throw new ArgumentException("Duplicate board card " + name);
+            mask |= bit;
+        }
+        return mask;
+    }
+
+    public static int ComboId(Cards.Holding h)
+    {
+        static int Browser(int card) => (12 - card % 13) * 4 + card / 13;
+        int a = Browser(h.A), b = Browser(h.B);
+        if (a > b) (a, b) = (b, a);
+        return a * (103 - a) / 2 + b - a - 1;
+    }
+
+    public static double[] Expand(double[] classes)
+    {
+        if (classes.Length != Cards.Classes) throw new ArgumentException("Expected 169 hand weights.");
+        var range = new double[Cards.Pairs];
+        foreach (var h in Cards.All) range[ComboId(h)] = classes[h.Id];
+        return range;
+    }
+}
+
+internal sealed class BoardRange
+{
+    public readonly Cards.Holding[] Hands;
+    public readonly double[] Weights;
+    public readonly double Removed;
+    public int Width => Weights.Length;
+
+    public BoardRange(double[] raw, ulong board, double cutoff)
+    {
+        if (raw.Length != Cards.Pairs || raw.Any(x => !double.IsFinite(x) || x < 0))
+            throw new ArgumentException("Invalid combo weights.");
+        var available = Cards.All.Where(h => (h.Mask & board) == 0 && raw[BoardCards.ComboId(h)] > 0)
+            .OrderBy(BoardCards.ComboId).ToArray();
+        if (available.Length == 0) throw new ArgumentException("No hands left on this board.");
+        double high = available.Max(h => raw[BoardCards.ComboId(h)]);
+        Hands = available.Where(h => raw[BoardCards.ComboId(h)] >= high * cutoff).ToArray();
+        Weights = new double[(Hands.Length + 7) & ~7];
+        for (int i = 0; i < Hands.Length; i++) Weights[i] = raw[BoardCards.ComboId(Hands[i])] / high;
+        Removed = Math.Max(0, 1 - Weights.Sum() * high / available.Sum(h => raw[BoardCards.ComboId(h)]));
+    }
+}
+
+// The visible street is solved with one more round of betting. A called
+// all-in, or the end of this lookahead, runs out every remaining legal card.
+// No input identifying the example's *next* card is accepted here.
+internal sealed class BoardDeals
+{
+    public readonly BoardRange[] Ranges;
+    public readonly Showdown Here;
+    public readonly Showdown[] Next;
+    public readonly double Mass;
+    public readonly int Draws;
+
+    public BoardDeals(string[] board, double[][] ranges, double cutoff)
+    {
+        if (board.Length is < 3 or > 5 || !(cutoff >= 0 && cutoff < 1) || ranges.Length != 2)
+            throw new ArgumentException("Invalid board or range cutoff.");
+        ulong mask = BoardCards.Mask(board);
+        Ranges = Array.ConvertAll(ranges, v => new BoardRange(v, mask, cutoff));
+        var available = Enumerable.Range(0, 52).Where(c => (mask & (1UL << c)) == 0).ToArray();
+        Draws = available.Length - 4;
+        var overlap = new int[2][];
+        for (int seat = 0; seat < 2; ++seat)
+        {
+            var indices = Ranges[1 - seat].Hands.Select((h, i) => (h, i)).ToDictionary(x => x.h, x => x.i);
+            overlap[seat] = Array.ConvertAll(Ranges[seat].Hands, h => indices.GetValueOrDefault(h, -1));
+        }
+        int[][] Rank(ulong m) => Array.ConvertAll(Ranges, r => Array.ConvertAll(r.Hands,
+            h => (h.Mask & m) == 0 ? HandRank.Evaluate(m | h.Mask) : -1));
+
+        Here = new Showdown(Ranges, overlap, 0, board.Length == 5 ? Rank(mask) : null);
+        var mass = new double[Ranges[0].Width];
+        Here.Count(0, Ranges[1].Weights, mass);
+        Mass = Ranges[0].Weights.Zip(mass, (w, m) => w * m).Sum();
+        if (!(Mass > 1e-12)) throw new ArgumentException("No compatible hands.");
+        if (board.Length == 5) { Next = []; return; }
+
+        Next = new Showdown[available.Length];
+        if (board.Length == 4)
+        {
+            for (int i = 0; i < available.Length; ++i)
+            {
+                ulong bit = 1UL << available[i];
+                var ranks = Rank(mask | bit);
+                Next[i] = new Showdown(Ranges, overlap, bit, ranks);
+                Here.Accumulate(ranks);
+            }
+        }
+        else
+        {
+            for (int i = 0; i < available.Length; ++i)
+                Next[i] = new Showdown(Ranges, overlap, 1UL << available[i], null);
+            // The two orders have identical showdown ordering, but their
+            // turn strategies use separate public observations.
+            for (int i = 0; i < available.Length; ++i)
+            for (int j = 0; j < i; ++j)
+            {
+                var ranks = Rank(mask | (1UL << available[i]) | (1UL << available[j]));
+                Next[i].Accumulate(ranks);
+                Next[j].Accumulate(ranks);
+            }
+            foreach (var turn in Next)
+            {
+                turn.Finish(Draws - 1);
+                Here.Include(turn);
+            }
+        }
+        Here.Finish(Draws);
+    }
+}
+
+internal sealed class Showdown
+{
+    private readonly BoardRange[] ranges;
+    private readonly int[][] same;
+    private readonly ulong blocked;
+    // Matrix rows index the opponent. Entry = P(win) - P(loss).
+    private readonly double[][]? advantage;
+    private readonly int[][]? events;
+
+    public Showdown(BoardRange[] ranges, int[][] same, ulong blocked, int[][]? ranks)
+    {
+        this.ranges = ranges;
+        this.same = same;
+        this.blocked = blocked;
+        if (ranks == null)
+        {
+            int length = ranges[0].Width * ranges[1].Width;
+            advantage = [new double[length], new double[length]];
+            return;
+        }
+        // At a known river, use a linear sweep. Each opponent weight is
+        // added in halves on either side of all hands tying its rank.
+        events = new int[2][];
+        for (int h = 0; h < 2; h++)
+        {
+            var items = new List<int>();
+            var byRank = ranks[h].Select((rank, i) => (rank, i)).Where(x => x.rank >= 0)
+                .Concat(ranks[1-h].Select((rank, i) => (rank, i:~i)).Where(x => x.rank >= 0))
+                .GroupBy(x => x.rank).OrderBy(g => g.Key);
+            foreach (var group in byRank)
+            {
+                var opp = group.Where(x => x.i < 0).Select(x => x.i).ToArray();
+                items.AddRange(opp);
+                items.AddRange(group.Where(x => x.i >= 0).Select(x => x.i));
+                items.AddRange(opp);
+            }
+            events[h] = items.ToArray();
+        }
+    }
+
+    public void Count(int hero, double[] opp, double[] mass)
+    {
+        Span<double> cards = stackalloc double[52];
+        cards.Clear();
+        var other = ranges[1-hero].Hands;
+        double total = 0;
+        for (int j = 0; j < other.Length; ++j)
+        {
+            var h = other[j];
+            if ((h.Mask & blocked) != 0) continue;
+            double w = opp[j];
+            total += w;
+            cards[h.A] += w;
+            cards[h.B] += w;
+        }
+        var hands = ranges[hero].Hands;
+        var overlap = same[hero];
+        for (int i = 0; i < hands.Length; ++i)
+        {
+            var h = hands[i];
+            int k = overlap[i];
+            double p = total - cards[h.A] - cards[h.B] + (k >= 0 ? opp[k] : 0);
+            mass[i] = (h.Mask & blocked) == 0 && p > 1e-13 * total ? p : 0;
+        }
+        Array.Clear(mass, hands.Length, ranges[hero].Width - hands.Length);
+    }
+
+    public void Accumulate(int[][] ranks)
+    {
+        var raw = advantage![0];
+        int width = ranges[0].Width;
+        var left = ranks[0];
+        for (int j = 0; j < ranks[1].Length; j++)
+        {
+            int v = ranks[1][j];
+            if (v < 0) continue;
+            int start = j * width;
+            for (int i = 0; i < left.Length; i++)
+                if (left[i] >= 0) raw[start + i] += left[i].CompareTo(v);
+        }
+    }
+
+    public void Include(Showdown next)
+    {
+        var src = next.advantage![0];
+        var dest = advantage![0];
+        for (int i = 0; i < src.Length; ++i) dest[i] += src[i];
+    }
+
+    public void Finish(int runouts)
+    {
+        var a = ranges[0];
+        var b = ranges[1];
+        var fwd = advantage![0];
+        var rev = advantage[1];
+        for (int j = 0; j < b.Hands.Length; j++)
+        for (int i = 0; i < a.Hands.Length; i++)
+        {
+            int k = j * a.Width + i;
+            double v = (a.Hands[i].Mask & b.Hands[j].Mask) == 0 ? fwd[k] / runouts : 0;
+            fwd[k] = v;
+            rev[i * b.Width + j] = -v;
+        }
+    }
+
+    public void Difference(int hero, double[] opp, double[] mass, double[] output)
+    {
+        int n = ranges[hero].Width;
+        Array.Clear(output, 0, n);
+        if (advantage != null)
+        {
+            var matrix = advantage[hero];
+            for (int j = 0; j < opp.Length; ++j)
+            {
+                double weight = opp[j];
+                if (weight == 0) continue;
+                int offset = j * n;
+                if (Vector512.IsHardwareAccelerated)
+                {
+                    var factor = Vector512.Create(weight);
+                    for (int i = 0; i < n; i += 8)
+                        (Vector512.LoadUnsafe(ref output[i]) + factor *
+                            Vector512.LoadUnsafe(ref matrix[offset + i])).StoreUnsafe(ref output[i]);
+                }
+                else for (int i = 0; i < n; i++) output[i] += weight * matrix[offset + i];
+            }
+            return;
+        }
+
+        var own = ranges[hero].Hands;
+        var other = ranges[1-hero].Hands;
+        var overlap = same[hero];
+        Span<double> lower = stackalloc double[52];
+        lower.Clear();
+        double sum = 0;
+        foreach (int item in events![hero])
+        {
+            if (item < 0)
+            {
+                var h = other[~item];
+                double w = opp[~item];
+                lower[h.A] += w;
+                lower[h.B] += w;
+                sum += w;
+            }
+            else
+            {
+                var h = own[item];
+                int k = overlap[item];
+                double twiceWins = sum - lower[h.A] - lower[h.B] + (k >= 0 ? opp[k] : 0);
+                output[item] = Math.Clamp(twiceWins - mass[item], -mass[item], mass[item]);
+            }
+        }
+    }
+}
