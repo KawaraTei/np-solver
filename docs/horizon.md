@@ -125,6 +125,8 @@ K♥9♥4♠では、[R100%](https://np-preflop.hiyoko-typing.chatgpt.site/board
 
 ### 低勝率のレイズにはどんなブロッカーが選ばれるか
 
+[R50%の一覧](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-nine/cb/3/boards//replies/blockers)・[R100%の一覧](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-nine/cb/4/boards//replies/blockers)。「BB応答」で分類を「全体」にすると「低勝率レイズ」が開けます。ボードを押すと分母別の頻度と手札が表示されます。手札の下の「対125%」などは受けたCBの額です。手札を開いたあと「‹ 低勝率レイズ」で同じボードの行に戻れます。
+
 BBのR50%とR100%を分け、それぞれに続行するBTNに対して、最後まで配ったときの勝率が25%未満の手を調べます。レイズを選ばなかった手にも同じ基準を使います。ここでいう勝率は引き分けを半分としたショーダウンの取り分です。25%はブラフ候補を探す目安で、打つ意図やレイズの損益は勝率だけでは決まりません。
 
 BTNのCBレンジとレイズに対する応答を保ち、BBの2枚と重なるコンボを除く前後でBTNのフォールド率を比べます。下表は**1ポイント以上上がる手**が、低勝率の候補全体と実際の低勝率レイズのそれぞれに占める割合です。
@@ -140,7 +142,7 @@ K♣9♥4♠の賭けなしでは候補全体と実際の差が6.76ptありま�
 
 一方、K♥9♥4♠では額の構成を合わせても、賭けありでこの種のカードを使った割合は候補より3.76pt低くなりました。125%への応答で、[Q♥T♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-nine/cb/14/QhTs)はフォールド率が0.03pt下がっても34.6%レイズし、[Q♣T♥](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-nine/cb/14/QcTh)は0.81pt上がって24.0%レイズします。両方ともガットショットで、続行相手への勝率は24.47%と24.02%、R100%と他の最善手とのEV差は絶対値で0.002bb未満です。手のスートは将来の勝ち方にも関係するため、フォールド率の差だけから頻度の因果関係は決められません。
 
-`node tools/raise-blockers.mjs library benchmarks/raise-blockers-nl50-100.json` で再集計します。各額に対するBBの手札の重みにそのCB率を掛け、実際のレイズにはさらに手ごとの使用率を掛けます。`byBand` に1pt以上上がる手、上下とも1pt未満、1pt以上下がる手の順に集計します。`available` は候補中の割合、`matched` はCB額の構成を合わせた割合、`share` は実際の低勝率レイズでの割合です。`perCb` はCBを受けて低勝率でレイズする割合、`lowRaised` はフロップ全体からの割合です。
+3サイズの結果を `tools/horizon.mjs` で収録するときに集計し、`node tools/raise-blockers.mjs library benchmarks/raise-blockers-nl50-100.json` で[画面と同じ値](../benchmarks/raise-blockers-nl50-100.json)を書き出します。各額に対するBBの手札の重みにそのCB率を掛け、実際のレイズにはさらに手ごとの使用率を掛けます。`byBand` に1pt以上上がる手、上下とも1pt未満、1pt以上下がる手の順に集計します。`available` は候補中の割合、`matched` はCB額の構成を合わせた割合、`share` は実際の低勝率レイズでの割合です。`perCb` はCBを受けて低勝率でレイズする割合、`lowRaised` はフロップ全体からの割合です。
 
 720回か960回で `lowRaised` が0.1%未満のときは少数とします。1pt以上上がる手が多く使われたかは、`share` と `matched` の差が1pt以上で、両方の反復変動の合計を超えた場合だけ増減に数えます。リバーの賭けを入れたときのこの差の変化にも同じ基準を適用します。賭けの条件が変わると、続行する相手や25%未満に分類される手も変わります。
 

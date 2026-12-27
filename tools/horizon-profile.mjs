@@ -6,6 +6,7 @@ import { actions, selection, split, experiments } from "../viewer/board-horizon.
 import { overlap } from "../viewer/board-study.js";
 import { boardBytes, filename } from "./board-catalog.mjs";
 import { roundJson } from "./board-stats.mjs";
+import { blockerReports } from "./blocker-report.mjs";
 
 const sum=(items,f)=>items.reduce((s,x)=>s+f(x),0);
 
@@ -73,6 +74,10 @@ async function packExperiment(library,book,names,mode) {
     assert.equal(book.source,data.source);
     assert.deepEqual(b.cards.slice(0,3),data.board);
     const {summary:p,hands}=profile(b.id,data);
+    if (mode.route==="cb" && p.previous) {
+      const counts=JSON.parse(gunzipSync(await boardBytes(library,b.equityFile)));
+      p.blockers=blockerReports(b.id,b[mode.file],data,counts);
+    }
     if (profiles.length) assert.deepEqual(p.moves.map(m=>m.name),profiles[0].moves.map(m=>m.name));
     profiles.push(p);
     holdings[b.id]=hands;

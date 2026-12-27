@@ -2,6 +2,7 @@ import { pct, bb } from "./strategy.js";
 import { label, rareReach } from "./board-data.js";
 import { blocks, cards } from "./river-cards.js";
 import { features } from "./board-study.js";
+import { blockerTable } from "./board-blockers.js";
 import { actions, rates, selection, split, advantage, improvement, across, experiments, cbChange, cbProfile, cbConditions, replyProfile, trend } from "./board-horizon.js";
 
 function signed(n,digits=1) {
@@ -25,6 +26,7 @@ export async function horizonPanel(ui,index,hand,experiment) {
   let target, data, counts, stage, previous, options, decision, report, changes;
   let axis="made", group, pick, limit=18, position=0, listPosition=0, query="";
   let profiles, holdings, mode=0, lastSize=0;
+  let blockerOrigin;
   const response=()=>index!==decision.slot;
   const facing=()=>options[decision.slot];
   const rare=()=>Math.min(...report.rate,...rates(stage,facing()))<rareReach;
@@ -73,6 +75,7 @@ export async function horizonPanel(ui,index,hand,experiment) {
       const name=fixed?"CB "+book.menu.bets[0]+"%固定":"CB "+book.menu.bets.length+"サイズ";
       controls.append(press(button(name,()=>{
         if (e===experiment) return;
+        blockerOrigin=null;
         if (fixed) {
           lastSize=decision.slot;
           if (mode>=2) mode=0;
@@ -140,6 +143,7 @@ export async function horizonPanel(ui,index,hand,experiment) {
   }
   function choose(i,combo="",filter="") {
     setAction(i);
+    if (!combo) blockerOrigin=null;
     group=null;
     limit=18;
     query="";
@@ -335,6 +339,7 @@ export async function horizonPanel(ui,index,hand,experiment) {
   }
   async function compare(filter="",fromLink=false,groupView) {
     if (!await summaries(()=>compare(filter,fromLink,groupView))) return;
+    blockerOrigin=null;
     const line=el("div","hz-boards");
     const back=button("‹ ",()=>choose(index),"text-button");
     back.append(flop(target));
@@ -352,10 +357,16 @@ export async function horizonPanel(ui,index,hand,experiment) {
       return select;
     }
     const replies=mode===3;
+    const blockers=replies && groupView==="blockers";
+    const canCompare=replies && !filter && profiles.every(p=>p.blockers);
+    const action=o=>stage.turn.nodes[o.id].actions[o.i];
+    if (blockers && (!canCompare || action(decision).move!=="Raise"))
+      throw Error("ブロッカーの比較ではBBのレイズ額を選んでください。");
     const move=select(replies?"BBの応答":"フロップのアクション"), category=select("役・ドロー");
     let parent=move;
     options.forEach((o,i)=>{
       if (replies) {
+        if (blockers && action(o).move!=="Raise") return;
         if (!o.slot) move.append(new Option(i?o.title:"レイズ計",decision.slot+i,false,index===decision.slot+i));
         return;
       }
@@ -389,7 +400,17 @@ export async function horizonPanel(ui,index,hand,experiment) {
         choices.classList.add("hz-category");
       }
       let detail="boards/"+encodeURIComponent(filter)+(replies?"/replies":"/sizes");
-      if (groupView!=null && !focus) {
+      if (blockers) {
+        category.remove();
+        choices.append(button("BB応答に戻る",()=>compare(),"text-button"));
+        const open=(b,example)=>{
+          blockerOrigin={index,id:b.id};
+          index=example.slot;
+          load(b,example.hand);
+        };
+        detail+="/blockers";
+        panel.replaceChildren(line,choices,blockerTable(ui,profiles,action(decision).pct,flop,open));
+      } else if (groupView!=null && !focus) {
         const column=Number(groupView);
         if (!Number.isInteger(column) || column<0 || column>(replies?0:sizes().length))
           throw Error("集計するCB額を確認してください。");
@@ -406,7 +427,16 @@ export async function horizonPanel(ui,index,hand,experiment) {
       } else {
         if (focus) detail+="/focus";
         const overview=button("役・ドロー別の増減を見る ›",()=>compare(filter,false,focus?slots().indexOf(decision)+1:0),"text-button hz-trend-link");
-        panel.replaceChildren(line,choices,overview,totals(filter,replies,focus));
+        panel.replaceChildren(line,choices);
+        if (canCompare) {
+          const links=el("div","hz-study-links");
+          links.append(overview,button("低勝率レイズ ›",()=>{
+            if (action(decision).move!=="Raise") setAction(options.findIndex(o=>action(o).move==="Raise"));
+            compare("",false,"blockers");
+          },"text-button"));
+          panel.append(links);
+        } else panel.append(overview);
+        panel.append(totals(filter,replies,focus));
       }
       share(target.id,index,detail);
       dialog.scrollTop=0;
@@ -617,7 +647,17 @@ export async function horizonPanel(ui,index,hand,experiment) {
   function handView() {
     const [a,b]=pick.rows;
     const top=el("div","analysis-context");
-    top.append(button("‹ 一覧",()=>{pick=null;render(listPosition);},"text-button"),
+    const back=async()=>{
+      pick=null;
+      if (!blockerOrigin) return render(listPosition);
+      const {index:i,id}=blockerOrigin;
+      setAction(i);
+      await compare("",false,"blockers");
+      const item=Array.from(panel.querySelectorAll(".hz-blockers [data-board]")).find(b=>b.dataset.board===id);
+      item?.click();
+      item?.focus({preventScroll:true});
+    };
+    top.append(button(blockerOrigin?"‹ 低勝率レイズ":"‹ 一覧",back,"text-button"),
       ...data.board.map(c=>card(c,true)),el("span","",decision.name));
     const description=el("div","kinds");
     description.append(holder(pick.combo),el("span","",[a.made,...a.tags].join(" · ")));
