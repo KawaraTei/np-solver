@@ -379,3 +379,19 @@ node tools/viewer.mjs check library
 - UTGの2bbと2.3bb、COの2.3bbと2.5bb、BTNの2.5bbと3bbのEV差はいずれも0.001bb未満。順位が付いても分類や配札を変えれば逆転し得る。表の桁数は小さい差を確認するためのもので、計算精度を保証しない。
 - BTN 2.5→3bbで、BBのコール率は到達時26.32→18.86%。同時に3ベットは13→15.6bb、4ベットは27→32.4bbへ変わる。CO 2.3→2.5bbでは24.32→20.34%。COの初手EVがほとんど同じでも、その後のレイズに対応するレンジは変わる。
 - SB 2→3bbでSBのリンプは33.59→16.74%、通常オープンは26.42→34.77%。BBのコール率は63.81→38.98%で、リンプに対するチェックは含まない。
+
+### 近い金額を別の配札で比較する
+
+最初の標本で各席の全ハンド平均EVが上位の2額と、標準額を選び、乱数を替えて基本表を再計算する。上位2額に標準額が含まれる席はその2額だけを計算する。各標本のEV差は比較する額でのEVから、その標本の標準額でのEVを引いた値。手札別表示も、再計算する候補は全ハンド平均で選んだまま。標本を替えても分類数や使える行動は同じで、抽象化の誤差までは調べられない。
+
+```powershell
+# 上の4額の計算と集計の後、再計算専用のフォルダーを使う
+$second = ".local/opens-second"
+node tools/opens.mjs repeat config/nl50.json $second library/opens.json 2
+foreach ($profile in Get-ChildItem $second -File -Filter "*.json") {
+    dotnet $solver solve $profile.FullName (Join-Path $second $profile.BaseName) .local/cache 100
+    if ($LASTEXITCODE -ne 0) { throw $profile.Name }
+}
+node tools/opens.mjs report config/nl50.json .local/opens library library/opens.json $second
+node tools/viewer.mjs check library
+```

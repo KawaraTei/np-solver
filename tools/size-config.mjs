@@ -9,6 +9,15 @@ export const alternateSeed = 2701;
 // Hold CO's reply at twice the raise when comparing position or precision.
 export const contrastBets = [7.5,11.5];
 
+// Select aggregate, first-sample values at the same precision used for
+// storing the report, so rerunning from the full trees selects the same rows.
+export function openingChecks(rows,opener,standard) {
+  const value = r => +r.details[opener].ev.toFixed(7);
+  assert(rows.every(r=>Number.isFinite(value(r))));
+  const top = [...rows].sort((a,b)=>value(b)-value(a)).slice(0,2);
+  return new Set([standard,...top.map(r=>r.amount)]);
+}
+
 export async function loadOpening(lib, dir, context) {
   const { stack, opener, source, digest, open } = context;
   assert.equal(source,directId(lib,opener));
