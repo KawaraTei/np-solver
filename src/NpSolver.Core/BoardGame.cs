@@ -108,7 +108,7 @@ public sealed record BoardResult(int Iterations, double[] Ev, double[] Gain, dou
 // card and both players' private cards retained. A reduced flop game can
 // instead branch to every ordered turn/river and play a final bet.
 // The example turn and river are supplied by the caller only AFTER solving.
-public sealed class BoardGame
+public sealed partial class BoardGame
 {
     private sealed class Policy(BettingRound graph, BoardRange[] ranges, Policy? scratch = null)
     {
@@ -139,7 +139,7 @@ public sealed class BoardGame
     // Otherwise the index of the first public draw, needed for river removal.
     private const int BeforeDraw = -1, AfterSecondDraw = -2;
     private int step;
-    private enum Phase { Train, Measure, Snapshot, Final }
+    private enum Phase { Train, Measure, Snapshot, Final, Restoring }
     private Phase phase;
 
     public BoardGame(string[] board, double[][] ranges, double pot, Rules rules, BoardMenu menu,

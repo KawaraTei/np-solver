@@ -206,9 +206,39 @@ internal static class BoardChecks
         var deep = new BoardGame(flop, weights, 5.5, rules, checks, 0, new(bet, bet));
         deep.Train(2);
         deep.Snapshot();
+        string path = Path.Combine(Path.GetTempPath(), $"np-solver-{Guid.NewGuid():N}.training");
+        BoardGame NewGame() => new(flop, weights, 5.5, rules, checks, 0, new(bet, bet));
+        var continued = NewGame();
+        try
+        {
+            deep.SaveTraining(path, "checkpoint", 2.25, 1.5);
+            var times = continued.RestoreTraining(path, "checkpoint");
+            Near(continued.Iterations, 2);
+            Near(times.Seconds, 2.25);
+            Near(times.CpuSeconds, 1.5);
+            void Reject(string key)
+            {
+                try { NewGame().RestoreTraining(path, key); }
+                catch (InvalidDataException) { return; }
+                throw new Exception("Invalid board checkpoint accepted.");
+            }
+            Reject("other");
+            using (var f = File.Open(path, FileMode.Open, FileAccess.ReadWrite))
+            {
+                f.Position = f.Length / 2;
+                int data = f.ReadByte();
+                f.Position--;
+                f.WriteByte((byte)(data ^ 1));
+            }
+            Reject("checkpoint");
+        }
+        finally { File.Delete(path); }
         deep.Train(2);
         var snapshot = deep.Snapshot();
         var result = deep.Finish();
+        continued.Train(2);
+        if (System.Text.Json.JsonSerializer.Serialize(result) != System.Text.Json.JsonSerializer.Serialize(continued.Finish()))
+            throw new Exception("Pausing changed the board result.");
         double[] ev = new double[2], gain = new double[2];
         double total = 0;
         foreach (char rank in "AKQJT98765432")

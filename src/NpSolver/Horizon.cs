@@ -1,9 +1,12 @@
 using System.Diagnostics;
+using System.IO.Compression;
 using System.Text.Json;
 using NpSolver;
 
 internal static partial class Batch
 {
+    private sealed record HorizonSample(int Version, Street Street, BoardHorizon Horizon, double Seconds);
+
     // A controlled experiment, kept outside the ordinary street library.
     // Both arms use identical first two rounds, card removal and rake.
     public static void Horizon(string file, string library, string output, string mode, string id,
@@ -37,29 +40,69 @@ internal static partial class Batch
         string folder = Path.Combine(output, id);
         if (allSizes) folder = Path.Combine(folder, "sizes");
         Directory.CreateDirectory(folder);
+        string Sample(int n) => Path.Combine(folder, $"{mode}-{n}.json.gz");
+        Limits SettingsAt(int n) => new(first, cutoff, index.Rake, index.Cap, n, n, 0);
+        string Key(int n) => Hash(JsonSerializer.SerializeToUtf8Bytes(new {
+            version = "horizon-2", source, initial, board, limits = SettingsAt(n), horizon
+        }, Json));
+        bool Verified(int n)
+        {
+            if (!File.Exists(Sample(n))) return false;
+            using var input = File.OpenRead(Sample(n));
+            using var gz = new GZipStream(input, CompressionMode.Decompress);
+            var sample = JsonSerializer.Deserialize<HorizonSample>(gz, Json);
+            return sample is { Version: 2, Seconds: > 0 } && sample.Street.Key == Key(n) &&
+                sample.Street.Result.Iterations == n;
+        }
+
+        string pause = Path.Combine(folder, mode + ".pause");
+        string state = Path.Combine(folder, mode + ".training");
+        if (!File.Exists(state) && points.All(Verified))
+        {
+            log($"{id} {mode} verified {points.Length} samples through {points[^1]}, skipping.");
+            return;
+        }
+        // The measurement schedule is part of the identity: an intermediate
+        // average cannot be reconstructed after training past that step.
+        string identity = Hash(JsonSerializer.SerializeToUtf8Bytes(new { game = Key(points[^1]), points }, Json));
+        cancel.ThrowIfCancellationRequested();
         using var process = Process.GetCurrentProcess();
         var cpuStart = process.TotalProcessorTime;
         var clock = Stopwatch.StartNew();
         var game = new BoardGame(board, initial.Ranges, initial.Pot, rules, first, cutoff, horizon);
+        double priorTime = 0, priorCpu = 0;
+        if (File.Exists(state))
+        {
+            (priorTime, priorCpu) = game.RestoreTraining(state, identity);
+            if (game.Iterations >= points[^1] || !points.TakeWhile(n => n <= game.Iterations).All(Verified))
+                throw new InvalidDataException("Missing or incompatible sample before checkpoint. Preserve this folder and check the inputs.");
+            log($"{id} {mode} resuming after {game.Iterations}/{points[^1]} in {clock.Elapsed.TotalSeconds:F1}s");
+        }
+        double CpuTime() => priorCpu + (process.TotalProcessorTime - cpuStart).TotalSeconds;
         log($"{id} {mode} CB {string.Join("/", bets)} ready, working set {Environment.WorkingSet / 1048576} MiB");
-        int completed = 0;
         foreach (int end in points)
         {
-            while (completed < end)
+            if (end <= game.Iterations) continue;
+            while (game.Iterations < end)
             {
-                int batch = Math.Min(10, end - completed);
-                game.Train(batch, cancel);
-                completed += batch;
-                if (completed < end && completed % 20 == 0) log($"{id} {mode} step {completed}/{points[^1]}");
+                // Stop only between complete pairs of player traversals.
+                if (game.Iterations > 0 && (cancel.IsCancellationRequested || File.Exists(pause)))
+                {
+                    var timer = Stopwatch.StartNew();
+                    log($"{id} {mode} saving training state at {game.Iterations}/{points[^1]}...");
+                    game.SaveTraining(state, identity, priorTime + clock.Elapsed.TotalSeconds, CpuTime());
+                    File.Delete(pause);
+                    log($"Saved {state}, {new FileInfo(state).Length:N0} bytes in {timer.Elapsed.TotalSeconds:F1}s");
+                    throw new OperationCanceledException();
+                }
+                game.Train(1);
+                if (game.Iterations < end && game.Iterations % 20 == 0)
+                    log($"{id} {mode} step {game.Iterations}/{points[^1]}");
             }
             var r = end == points[^1] ? game.Finish() : game.Snapshot();
-            var limits = new Limits(first, cutoff, index.Rake, index.Cap, end, end, 0);
-            string key = Hash(JsonSerializer.SerializeToUtf8Bytes(new {
-                version = "horizon-2", source, initial, board, limits, horizon
-            }, Json));
-            var street = new Street(key, source, null, board, initial.Pot, initial.Stack, 1, limits, r);
-            double seconds = clock.Elapsed.TotalSeconds;
-            SaveGzip(Path.Combine(folder, $"{mode}-{end}.json.gz"), new {version=2, street, horizon, seconds});
+            var street = new Street(Key(end), source, null, board, initial.Pot, initial.Stack, 1, SettingsAt(end), r);
+            double seconds = priorTime + clock.Elapsed.TotalSeconds;
+            SaveGzip(Sample(end), new HorizonSample(2, street, horizon, seconds));
             var btn = r.Nodes[r.Nodes[0].Actions[0].Next!.Value];
             var cbs = btn.Actions.Where(a => a.Move == "Bet").ToArray();
             if (cbs.Length != bets.Length) throw new InvalidOperationException("CB amounts did not remain distinct.");
@@ -68,9 +111,15 @@ internal static partial class Batch
                 var replies = string.Join(" ", bb.Actions.Select(a => $"{a.Move}{a.To:F2}={100*a.Frequency:F2}%"));
                 return $"{cb.To:F2}bb={100*cb.Frequency:F2}% {replies}";
             });
-            double cpu = (process.TotalProcessorTime - cpuStart).TotalSeconds;
+            double cpu = CpuTime();
             log($"{id} {mode} {end} it {seconds:F1}s CPU {cpu:F1}s gain {100*r.Gain.Sum()/initial.Pot:F5}% pot " +
                 $"ev {r.Ev[0]:F6}/{r.Ev[1]:F6} CB={100*cbs.Sum(a=>a.Frequency):F2}% " + string.Join(" | ",lines));
+        }
+        File.Delete(state);
+        if (cancel.IsCancellationRequested || File.Exists(pause))
+        {
+            File.Delete(pause);
+            throw new OperationCanceledException();
         }
     }
 }

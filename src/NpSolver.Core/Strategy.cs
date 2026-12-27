@@ -82,6 +82,16 @@ internal sealed class Strategy
     private static double[][] Matrix(int actions, int hands)
         => Enumerable.Range(0, actions).Select(_ => new double[hands]).ToArray();
 
+    // Only visit data that survives two consecutive player traversals.
+    // Shared river Play and all Value arrays are overwritten before use.
+    internal void VisitTrainingRows(Action<double[]> visit)
+    {
+        if (!sharedPlay) foreach (var row in Play) visit(row);
+        foreach (var row in regret) visit(row);
+        foreach (var row in sum) visit(row);
+        visit(total);
+    }
+
     // A new public flop is an independent game. Reuse the traversal buffers.
     public void Restart()
     {
