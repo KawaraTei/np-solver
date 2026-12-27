@@ -183,14 +183,19 @@ function picker() {
   modal("ボード一覧",...controls,list());
 }
 function dialogLink() {
-  const back=location.hash;
+  const back=location.hash, title=document.title;
   let last;
   function share(id,move,combo,route) {
     last="#"+id+"/"+route+"/"+move+(combo?"/"+combo:"");
+    const flop=book.boards.find(b=>b.id===id).cards.slice(0,3).map(symbol).join("");
+    document.title=flop+"｜"+$("#dialogTitle").textContent+"｜NP Solver";
     history.replaceState(null,"",last);
   }
   dialog.addEventListener("close",()=>{
-    if (!dialog.open && location.hash===last) history.replaceState(null,"",back);
+    if (!dialog.open && location.hash===last) {
+      document.title=title;
+      history.replaceState(null,"",back);
+    }
   },{once:true});
   return share;
 }
