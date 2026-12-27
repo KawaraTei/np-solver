@@ -111,6 +111,7 @@ export function sizePanel(opener, actor, name, hand, controls, startThree = null
   const tabs = tabGroup(box,controls);
   let defender = actor === opener ? "BB" : actor;
   let individual = false;
+  let comparingDeals = false;
   let model = 0, sample = 0, amount = startThree;
   const answering = startThree != null;
   const note = text => el("p", "secondary", text);
@@ -158,6 +159,21 @@ export function sizePanel(opener, actor, name, hand, controls, startThree = null
         return { base:row.baseline, values:[start(row),pct(raise),...(hasLimp ? [pct(call)] : []),
           ev(value),row.baseline ? "—" : signedDelta(value - first(standard).value,!individual)] };
       }));
+    const paired = [];
+    if (standard.second) {
+      const detail = el("details","opening-check");
+      detail.open = comparingDeals;
+      detail.ontoggle = () => { if (detail.isConnected) comparingDeals = detail.open; };
+      const second = r => individual ? r.second.handEv[hand] : r.second.ev;
+      const title = opener + (individual ? "の" + name : "の初手") + " · 標準との差（bb）";
+      detail.append(el("summary","","配札を替えたときのEV差"),el("h3","",title),
+        table(title, ["額","標本1","標本2"],opens.filter(r=>r.second).map(r=>({
+          values:[start(r),signedDelta(first(r).value - first(standard).value,!individual),
+            signedDelta(second(r) - second(standard),!individual)]
+        }))),
+        note("上の表が標本1です。標本1の全ハンド平均で上位2額と標準額を、配札を替えて解き直しました。各列でその標本の標準額を0とします。"));
+      paired.push(detail);
+    }
     const action = el("div","size-title");
     action.append(el("h3","",defender + "の応答" + (individual ? " · " + name : "")));
     const select = positions.length > 1 ? tabs("応答する席",positions.map(s => [s,s]),defender,
@@ -179,7 +195,7 @@ export function sizePanel(opener, actor, name, hand, controls, startThree = null
       note("各席でフォールドを0bbとします。到達時は、その局面に来たハンドで重み付けします。"),
       note("EV差は丸める前の値から計算します。小さな差は配札や反復数によって逆転することがあります。"));
     box.replaceChildren(...switcher(data,"opens"), head, open, note("両表のEVは行動前の期待値です。フォールドを含む全行動を集計し、EV差は標準額（*）と比較します。"),
-      note("基本表で3ベット・4ベットの倍率を維持。"),
+      note("基本表で3ベット・4ベットの倍率を維持。"),...paired,
       action, ...(select ? [select] : []), response, note("3B / 4B は合計額（bb）。3B率はオールインを含みます。"),
       note(rule), ...(individual ? [note(name + "を持つ場合を各席で別々に集計しています。")] : []), info);
   }

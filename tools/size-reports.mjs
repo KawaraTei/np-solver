@@ -6,6 +6,7 @@ import { seats, groupKey, responders } from "../viewer/strategy.js";
 import { fourBetAt } from "../viewer/sizes.js";
 import { checkGrid, rankedSamples } from "./raise-grid.mjs";
 import { splitHands } from "./raise-hands.mjs";
+import { openingChecks } from "./size-config.mjs";
 
 // Read from the same validated model, grid and rankings as the detail card.
 // Do not send the much larger EV tables for every seat on the first visit.
@@ -51,6 +52,9 @@ export async function sizeReports(catalog, library, strict, rangeFiles = new Map
     assert.deepEqual(amounts, [...new Set(amounts)].sort((a,b) => a-b));
     const groups = Map.groupBy(reports, row => row.opener);
     assert.deepEqual([...groups.keys()].sort(), seats.slice(0,-1).sort());
+    const repeated = reports.filter(r=>r.alternate);
+    const seed = repeated[0]?.alternate.seed;
+    if (repeated.length) assert(Number.isInteger(seed) && seed!==catalog.chance.seed);
     let exact = true;
     for (const [opener, rows] of groups) {
       const base = rows.filter(r => r.baseline);
@@ -58,6 +62,16 @@ export async function sizeReports(catalog, library, strict, rangeFiles = new Map
       if (!matched(opener, base[0].digest)) { exact = false; continue; }
       assert.equal(base[0].amount, catalog.sizing.opens[seats.indexOf(opener)]);
       assert.deepEqual(rows.map(r => r.amount), amounts);
+      if (repeated.length) {
+        const selected = openingChecks(rows,opener,base[0].amount);
+        for (const r of rows) {
+          assert.equal(!!r.alternate,selected.has(r.amount),"Missing or unexpected alternate opening");
+          if (!r.alternate) continue;
+          const {initial} = r.alternate;
+          assert.equal(r.alternate.seed,seed);
+          assert(Number.isFinite(initial.ev) && initial.handEv.length===catalog.hands.length && initial.handEv.every(Number.isFinite));
+        }
+      }
       for (const {amount, details} of rows) {
         assert.equal(details[opener].to, amount);
         for (const seat of [opener, ...responders(opener)]) {
@@ -68,8 +82,8 @@ export async function sizeReports(catalog, library, strict, rangeFiles = new Map
           assert(call.every((v,i) => v >= 0 && raise[i] >= 0 && v + raise[i] <= 1.00001));
         }
       }
-      get(opener).opens = rows.map(({amount, baseline, gain, rangeDelta, details}) =>
-        ({amount, baseline, gain, rangeDelta, details}));
+      get(opener).opens = rows.map(({amount, baseline, gain, rangeDelta, details, alternate}) =>
+        ({amount, baseline, gain, rangeDelta, details, second:alternate?.initial}));
     }
     return exact;
   });
