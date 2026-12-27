@@ -23,6 +23,7 @@ internal static partial class Batch
         var index = JsonSerializer.Deserialize<IndexFile>(File.ReadAllBytes(Path.Combine(data, "index.json")), Json)!;
         var (initial, source) = StartBoard(book, index, data);
         var board = example.Cards[..3];
+        double cutoff = BoardCards.EffectiveCutoff(board, initial.Ranges, book.Cutoff, book.MaxPairLoss);
         var first = new BoardMenu([], book.Menu.RaisePot, false, new([], [book.Menu.Bets[0]], false));
         var betting = new BoardMenu([book.Menu.Bets[1]], [], false);
         var horizon = new BoardHorizon(betting, mode == "river" ? betting : null);
@@ -30,7 +31,7 @@ internal static partial class Batch
         string folder = Path.Combine(output, id);
         Directory.CreateDirectory(folder);
         var clock = Stopwatch.StartNew();
-        var game = new BoardGame(board, initial.Ranges, initial.Pot, rules, first, book.Cutoff, horizon);
+        var game = new BoardGame(board, initial.Ranges, initial.Pot, rules, first, cutoff, horizon);
         log($"{id} {mode} ready, working set {Environment.WorkingSet / 1048576} MiB");
         int completed = 0;
         foreach (int end in points)
@@ -43,7 +44,7 @@ internal static partial class Batch
                 if (completed < end && completed % 20 == 0) log($"{id} {mode} step {completed}/{points[^1]}");
             }
             var r = end == points[^1] ? game.Finish() : game.Snapshot();
-            var limits = new Limits(first, book.Cutoff, index.Rake, index.Cap, end, end, 0);
+            var limits = new Limits(first, cutoff, index.Rake, index.Cap, end, end, 0);
             string key = Hash(JsonSerializer.SerializeToUtf8Bytes(new {
                 version = "horizon-2", source, initial, board, limits, horizon
             }, Json));

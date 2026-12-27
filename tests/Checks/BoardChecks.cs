@@ -23,6 +23,19 @@ internal static class BoardChecks
         Near(BoardCards.ComboId(Get("AsAd")), 1);
         Near(BoardCards.ComboId(Get("2d2c")), 1325);
         Near(Cards.All.Select(BoardCards.ComboId).Distinct().Count(), 1326);
+        string[] spades = ["Js","8s","3s","6d","Ks"];
+        double[][] sharedAce = [
+            Range(("As2s", 1), ("8h8d", .0001)),
+            Range(("AsTs", 1), ("8h8c", .0001))
+        ];
+        // Both A♠ and 8♥ are shared, leaving just the two cross pairs.
+        double cutoff = BoardCards.EffectiveCutoff(spades, sharedAce, .0005, .001);
+        Near(cutoff, .00005);
+        var recovered = new BoardGame(spades, sharedAce, 5.5, new(97.5), new([], [], false), cutoff);
+        recovered.Train(1);
+        var recoveredResult = recovered.Finish();
+        Near(recoveredResult.Nodes[0].Mass[0], .5);
+        Near(recoveredResult.Ev[0], 2.75);
         string[] cards = ["7h", "6h", "5s", "4c", "3d"];
         double[][] weights = [
             Range(("8h9h", 1), ("AdKs", 0.3), ("3d2h", 1), ("7hTh", 0.4)),

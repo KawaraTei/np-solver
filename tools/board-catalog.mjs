@@ -28,6 +28,7 @@ export async function boardCatalog(library, catalog, strict) {
   for (const e of book.boards) {
     const b = spec.boards.find(b=>b.id===e.id);
     assert(names.has(e.file) && names.has(e.equityFile) && b && e.type===b.type);
+    if (e.horizonFile) assert(names.has(e.horizonFile));
     assert.deepEqual(e.cards,b.cards);
   }
   return {book, names};

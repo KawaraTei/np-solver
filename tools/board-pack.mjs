@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { decodeRows } from "../viewer/board-data.js";
-import { combos, blocks, cards, classes } from "../viewer/river-cards.js";
+import { combos, blocks, cards, classes, clashes } from "../viewer/river-cards.js";
 import { basename, join } from "node:path";
 import { readFile } from "node:fs/promises";
 import { boardSource, digest } from "./board-catalog.mjs";
@@ -28,10 +28,30 @@ const near = (x,y,e=1e-7) => assert(Math.abs(x-y)<e, x+" vs "+y);
 const sum = a => a.reduce((x,y)=>x+y,0);
 const round = x => Math.round(x*100)/100;
 
-function table(ids, n) {
+// Independently check the actual surviving IDs, including card removal
+// between seats. The two per-seat losses alone do not bound this number.
+function auditLoss(indices,weights,ids) {
+  const pool=combos.filter(c=>!blocks(c,indices));
+  const [left,right]=weights.map(w=>pool.filter(c=>w[c.id]>0));
+  const [a,b]=ids.map(row=>new Set(row));
+  let total=0, lost=0;
+  for (const x of left) {
+    const include=a.has(x.id);
+    for (const y of right) {
+      if (clashes(x,y)) continue;
+      const mass=weights[0][x.id]*weights[1][y.id];
+      total+=mass;
+      if (!include || !b.has(y.id)) lost+=mass;
+    }
+  }
+  assert(total>lost,"No compatible hands after trimming");
+  return lost/total;
+}
+
+function table(ids, n, floatEv) {
   assert(n.actions.length <= 8);
   const peak = Math.max(...n.mass);
-  const data = Buffer.alloc(ids.length*(3+4*n.actions.length));
+  const data = Buffer.alloc(ids.length*(3+(floatEv?6:4)*n.actions.length));
   let i = 0, omitted = 0;
   for (const [k] of ids.entries()) {
     const ratio = peak ? n.mass[k]/peak : 0;
@@ -54,6 +74,7 @@ function table(ids, n) {
       const value = action.ev[k];
       assert(Number.isFinite(value));
       if (action.move === "Fold") near(value,0);
+      else if (floatEv) i = data.writeFloatLE(value,i);
       else i = data.writeInt16LE(Math.round(value*100),i);
     }
   }
@@ -88,7 +109,7 @@ export function overview(street) {
   return {lead:actions(lead),ip:actions(ip),facingLead:replies(lead),facingCbet:replies(ip)};
 }
 
-export function project(raw, start, book) {
+export function project(raw, start, book, {floatEv=false}={}) {
   const {result:r,board,reach} = raw;
   const pot = round(raw.pot), stack = round(raw.stack);
   near(start.pot,pot);
@@ -96,15 +117,22 @@ export function project(raw, start, book) {
   near(start.reach,reach);
   near(r.nodes[0].reach,1);
   const indices = board.map(c=>cards.indexOf(c));
+  const cutoff=raw.limits.cutoff;
+  assert(cutoff>=0 && cutoff<=book.cutoff);
+  const pairLoss=auditLoss(indices,start.ranges,r.combos);
+  assert(pairLoss<=book.maxPairLoss+1e-10,"Too much compatible reach was removed. Re-solve "+board.join(""));
+  const floatWeights=cutoff<book.cutoff;
+  const stride=floatWeights?6:4;
   const ranges = r.combos.map((ids,seat)=>{
     const w = start.ranges[seat];
     const high = Math.max(...ids.map(i=>w[i]));
     assert(high>0);
-    assert.deepEqual(ids,combos.filter(c=>!blocks(c,indices) && w[c.id]>0 && w[c.id]>=book.cutoff*high).map(c=>c.id));
-    const buf = Buffer.alloc(4*ids.length);
+    assert.deepEqual(ids,combos.filter(c=>!blocks(c,indices) && w[c.id]>0 && w[c.id]>=cutoff*high).map(c=>c.id));
+    const buf = Buffer.alloc(stride*ids.length);
     for (const [j,id] of ids.entries()) {
-      buf.writeUInt16LE(id,j*4);
-      buf.writeUInt16LE(Math.max(1,Math.round(w[id]/high*65535)),j*4+2);
+      buf.writeUInt16LE(id,j*stride);
+      if (floatWeights) buf.writeFloatLE(w[id]/high,j*stride+2);
+      else buf.writeUInt16LE(Math.max(1,Math.round(w[id]/high*65535)),j*stride+2);
     }
     return buf.toString("base64");
   });
@@ -132,7 +160,7 @@ export function project(raw, start, book) {
       return {move,to,next,advance,frequency,pct:percentage(pot,n,a,book.menu)};
     });
     return {actor:n.actor,paid:n.paid,facing:n.facing,reach:n.reach,actions,
-      table:table(r.combos[n.actor],n)};
+      table:table(r.combos[n.actor],n,floatEv)};
   });
   assert.equal(branches.size,r.continuations.length);
   // Preserve the opponent's own reach BEFORE removing the decision maker's
@@ -143,8 +171,11 @@ export function project(raw, start, book) {
     if (id!==0) {
       const opp=weights[1-seat], high=Math.max(...opp);
       assert(high>0);
-      const buf=Buffer.alloc(2*opp.length);
-      for (const [j,p] of opp.entries()) buf.writeUInt16LE(Math.round(Math.sqrt(p/high)*65535),2*j);
+      const buf=Buffer.alloc((floatWeights?4:2)*opp.length);
+      for (const [j,p] of opp.entries()) {
+        if (floatWeights) buf.writeFloatLE(p/high,4*j);
+        else buf.writeUInt16LE(Math.round(Math.sqrt(p/high)*65535),2*j);
+      }
       nodes[id].opponent=buf.toString("base64");
     }
     for (const a of n.actions) {
@@ -156,7 +187,9 @@ export function project(raw, start, book) {
   }
   priors(0,r.combos.map((ids,s)=>ids.map(i=>start.ranges[s][i])));
   const {iterations,ev,gain,removed} = r;
-  const street = {board,pot,stack,reach,iterations,ev,gain,removed,ranges,nodes};
+  const street = {board,pot,stack,reach,iterations,ev,gain,removed,cutoff,pairLoss,ranges,nodes};
+  if (floatWeights) street.floatWeights=true;
+  if (floatEv) street.floatEv=true;
   // Verify the actual viewer decoder against the independently computed totals.
   for (const n of nodes) {
     const rows = decodeRows(street,n);

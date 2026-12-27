@@ -3,13 +3,14 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { gzipSync, gunzipSync } from "node:zlib";
 import config from "../viewer/boards-btn-bb.json" with { type: "json" };
-import { digest, filename } from "./board-catalog.mjs";
+import { boardBytes, boardCatalog, digest, filename } from "./board-catalog.mjs";
 import { project, overview, startBoard } from "./board-pack.mjs";
 
 const [raw, library, ...ids] = process.argv.slice(2);
 if (!library) throw Error("node tools/boards.mjs <results> <library> [board IDs...]");
 const root = join(library,"boards");
 const {catalog,entry,open,start}=await startBoard(library,config);
+const prior=await boardCatalog(library,catalog,false);
 const selected = config.boards.filter(b=>!ids.length || ids.includes(b.id));
 if (!selected.length || (ids.length && selected.length!==ids.length)) throw Error("Unknown or duplicate board");
 const {rake,cap} = catalog;
@@ -33,14 +34,14 @@ async function save(payload) {
 for (const example of selected) {
   const equity = JSON.parse(gunzipSync(await readFile(join(raw,example.id,"equity.json.gz"))));
   assert.equal(equity.source,entry.digest);
-  assert.equal(equity.cutoff,config.cutoff);
+  assert(equity.cutoff<=config.cutoff && equity.cutoff>=0);
   assert.deepEqual(equity.cards,example.cards.slice(0,4));
   const counts = equity.counts;
   const pairs = counts.combos[0].length * counts.combos[1].length;
   assert.equal(Buffer.from(counts.flop,"base64").length,pairs*2);
   assert.equal(Buffer.from(counts.turn,"base64").length,pairs);
   const equityFile = await save(counts);
-  const summary = [0,1,2].map(()=>({count:0,nodes:0,above:0,high:0,worstRemoval:0}));
+  const summary = [0,1,2].map(()=>({count:0,nodes:0,above:0,high:0,worstRemoval:0,adapted:0,worstPairLoss:0}));
   async function street(name,depth,at,parent) {
     const file = join(raw,example.id,name+".json.gz");
     const data = JSON.parse(gunzipSync(await readFile(file)));
@@ -48,7 +49,7 @@ for (const example of selected) {
     assert.equal(data.parent,parent,file);
     assert.deepEqual(data.board,example.cards.slice(0,3+depth),file);
     const {limits,result:r} = data;
-    assert.deepEqual(limits,{menu:config.menu,cutoff:config.cutoff,rake,cap,
+    assert.deepEqual(limits,{menu:config.menu,cutoff:depth?limits.cutoff:equity.cutoff,rake,cap,
       iterations:config.iterations[depth],interval:config.interval[depth],targetPercent:config.targetPercent[depth]},file);
     const packed = project(data,at,book);
     if (depth===0) assert.deepEqual(data.result.combos,counts.combos);
@@ -61,6 +62,8 @@ for (const example of selected) {
     if (percent>limits.targetPercent) s.above++;
     s.high = Math.max(s.high,percent);
     s.worstRemoval = Math.max(...r.removed,s.worstRemoval);
+    if (packed.cutoff<config.cutoff) s.adapted++;
+    s.worstPairLoss=Math.max(packed.pairLoss,s.worstPairLoss);
     packed.children = [];
     for (const [i,next] of r.continuations.entries()) {
       assert(next.reach>0,"No reach for "+file);
@@ -70,7 +73,14 @@ for (const example of selected) {
     return {file:await save(packed),packed,percent};
   }
   const {file, packed,percent} = await street("f",0,start,null);
-  book.boards.push({...example,file,equityFile,summary,flop:{...overview(packed),
+  const {horizonFile}=prior?.book.boards.find(b=>b.id===example.id && b.equityFile===equityFile)??{};
+  if (horizonFile) {
+    const old=await boardBytes(library,horizonFile);
+    files.add(horizonFile);
+    bytes+=old.length;
+    maxBytes=Math.max(old.length,maxBytes);
+  }
+  book.boards.push({...example,file,equityFile,horizonFile,summary,flop:{...overview(packed),
     iterations:packed.iterations,gap:percent,ev:packed.ev,gain:packed.gain}});
   console.log(example.id,summary.map(s=>s.count+" streets, "+s.nodes+" decisions, "+s.above+" at limit").join(" / "));
 }

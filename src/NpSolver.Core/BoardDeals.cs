@@ -41,6 +41,35 @@ public static class BoardCards
         foreach (var h in Cards.All) range[ComboId(h)] = classes[h.Id];
         return range;
     }
+
+    // Relative thresholds on the two seats separately can drop *all* the
+    // legal deals when both players' most likely hands need the same card.
+    // Bound the loss of joint reach on the current board before allocating
+    // the action tree. Never introduce a hand absent from the parent.
+    public static double EffectiveCutoff(string[] board, double[][] ranges, double cutoff, double maxPairLoss)
+    {
+        if (!(cutoff >= 0 && cutoff < 1 && maxPairLoss >= 0 && maxPairLoss < 1) || ranges.Length != 2)
+            throw new ArgumentException("Invalid range cutoff or allowed loss.");
+        ulong mask = Mask(board);
+        var a = new BoardRange(ranges[0], mask, 0);
+        var b = new BoardRange(ranges[1], mask, 0);
+        while (cutoff > 0)
+        {
+            double kept = 0, lost = 0;
+            for (int i = 0; i < a.Hands.Length; i++)
+            for (int j = 0; j < b.Hands.Length; j++)
+            {
+                if ((a.Hands[i].Mask & b.Hands[j].Mask) != 0) continue;
+                double mass = a.Weights[i] * b.Weights[j];
+                if (a.Weights[i] >= cutoff && b.Weights[j] >= cutoff) kept += mass;
+                else lost += mass;
+            }
+            if (kept + lost == 0) throw new ArgumentException("No compatible hands before trimming.");
+            if (lost <= maxPairLoss * (kept + lost)) break;
+            cutoff = cutoff > 1e-10 ? cutoff / 10 : 0;
+        }
+        return cutoff;
+    }
 }
 
 internal sealed class BoardRange

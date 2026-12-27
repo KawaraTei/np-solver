@@ -8,6 +8,7 @@ internal static partial class Batch
 {
     private sealed record Example(string Id, string Type, string[] Cards);
     private sealed record Book(int Stack, string Opening, BoardMenu Menu, double Cutoff,
+        [property: System.Text.Json.Serialization.JsonRequired] double MaxPairLoss,
         int[] Iterations, int[] Interval, double[] TargetPercent, Example[] Boards);
     private sealed record Limits(BoardMenu Menu, double Cutoff, double Rake, double Cap,
         int Iterations, int Interval, double TargetPercent);
@@ -90,6 +91,7 @@ internal static partial class Batch
                 Directory.CreateDirectory(path);
                 string study = Path.Combine(path, "equity.json.gz");
                 string[] board = b.Cards[..4];
+                double cutoff = BoardCards.EffectiveCutoff(board[..3], initial.Ranges, book.Cutoff, book.MaxPairLoss);
                 Showdowns? old = null;
                 if (File.Exists(study))
                 {
@@ -97,11 +99,11 @@ internal static partial class Batch
                     using var gz = new GZipStream(input, CompressionMode.Decompress);
                     old = JsonSerializer.Deserialize<Showdowns>(gz, Json);
                 }
-                if (old?.Source != source || old.Cutoff != book.Cutoff || !board.SequenceEqual(old.Cards))
+                if (old?.Source != source || old.Cutoff != cutoff || !board.SequenceEqual(old.Cards))
                 {
                     cancel.ThrowIfCancellationRequested();
-                    var counts = BoardEquity.Build(board, initial.Ranges, book.Cutoff);
-                    SaveGzip(study, new Showdowns(source,board,book.Cutoff,counts));
+                    var counts = BoardEquity.Build(board, initial.Ranges, cutoff);
+                    SaveGzip(study, new Showdowns(source,board,cutoff,counts));
                     log($"{b.Id} showdown counts saved");
                 }
                 if (equityOnly) continue;
@@ -112,7 +114,9 @@ internal static partial class Batch
                 cancel.ThrowIfCancellationRequested();
                 string[] board = b.Cards[..(3 + depth)];
                 int n = probe > 0 ? probe : book.Iterations[depth];
-                var limits = new Limits(book.Menu, book.Cutoff, index.Rake, index.Cap, n,
+                double cutoff = BoardCards.EffectiveCutoff(board, start.Ranges, book.Cutoff, book.MaxPairLoss);
+                if (cutoff != book.Cutoff) log($"{b.Id}/{name} adjusted cutoff {cutoff:G4} after card removal");
+                var limits = new Limits(book.Menu, cutoff, index.Rake, index.Cap, n,
                     book.Interval[depth], probe > 0 ? 0 : book.TargetPercent[depth]);
                 string key = Hash(JsonSerializer.SerializeToUtf8Bytes(new {
                     version = "board-2", source, parent, start, board, limits

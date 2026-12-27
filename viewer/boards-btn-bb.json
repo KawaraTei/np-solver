@@ -3,6 +3,7 @@
   "opening": "BTN.SB.BB.joint",
   "menu": { "bets": [33, 75, 125], "raisePot": [50, 100], "jam": true },
   "cutoff": 0.0005,
+  "maxPairLoss": 0.001,
   "iterations": [1200, 960, 2000],
   "interval": [120, 160, 400],
   "targetPercent": [0.5, 0.5, 0.1],

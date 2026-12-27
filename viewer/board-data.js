@@ -23,13 +23,21 @@ function reader(data) {
     return s.charCodeAt(i++);
   }
   function word() { return byte() | byte() << 8; }
+  let scratch;
+  function float() {
+    scratch ??= new DataView(new ArrayBuffer(4));
+    scratch.setUint16(0,word(),true);
+    scratch.setUint16(2,word(),true);
+    return scratch.getFloat32(0,true);
+  }
   function end() { if (i !== s.length) throw Error("手札のデータが一致しません"); }
-  return {byte, word, end, size:s.length};
+  return {byte, word, float, end, size:s.length};
 }
 
-export function entryRange(data) {
-  const {word, size, end} = reader(data);
-  const hands = Array.from({length:size/4}, () => ({combo:combos[word()], weight:word()/65535}));
+export function entryRange(data,floatWeights) {
+  const {word, float, size, end} = reader(data);
+  const hands = Array.from({length:size/(floatWeights?6:4)}, () =>
+    ({combo:combos[word()], weight:floatWeights?float():word()/65535}));
   end();
   return hands;
 }
@@ -37,8 +45,8 @@ export function entryRange(data) {
 // A node stores its own conditional mass, so rounding the strategy of a
 // previous bet cannot make a rare but valid response disappear.
 export function decodeRows(street, node, folds) {
-  const {byte,word,end} = reader(node.table);
-  const hands = entryRange(street.ranges[node.actor]);
+  const {byte,word,float,end} = reader(node.table);
+  const hands = entryRange(street.ranges[node.actor],street.floatWeights);
   const rows = [];
   let sum = 0;
   for (const {combo} of hands) {
@@ -58,7 +66,7 @@ export function decodeRows(street, node, folds) {
       left -= n;
       return n/65535;
     });
-    const ev = node.actions.map(a => a.move === "Fold" ? 0 : ((word() << 16) >> 16) / 100);
+    const ev = node.actions.map(a => a.move === "Fold" ? 0 : street.floatEv ? float() : ((word() << 16) >> 16) / 100);
     if (folds) folds[combo.id]=mix[0];
     const weight = mass * mass;
     rows.push({combo, weight, mix, ev});
@@ -72,12 +80,12 @@ export function decodeRows(street, node, folds) {
 export function opponentRange(street,node,action) {
   const other=street.nodes[action.next];
   if (!other || other.actions[0].move!=="Fold") throw Error("ベットまたはレイズを選んでください。");
-  const weights=entryRange(street.ranges[other.actor]);
+  const weights=entryRange(street.ranges[other.actor],street.floatWeights);
   const folds=new Float64Array(combos.length);
   decodeRows(street,other,folds);
   const prior=node.opponent && reader(node.opponent);
   const result=weights.map(({combo,weight})=>({combo,fold:folds[combo.id],
-    weight:prior?(prior.word()/65535)**2:weight}));
+    weight:!prior?weight:street.floatWeights?prior.float():(prior.word()/65535)**2}));
   prior?.end();
   return result;
 }
@@ -142,7 +150,7 @@ export function riverInput(book, example, state, hand) {
   if (depth !== 2 || street.board.length !== 5) throw Error("リバーまで進んでください");
   const [oop,ip] = street.ranges.map(data => {
     const weights = new Float64Array(combos.length);
-    for (const {combo,weight} of entryRange(data)) weights[combo.id] = weight;
+    for (const {combo,weight} of entryRange(data,street.floatWeights)) weights[combo.id] = weight;
     return formatRange(weights);
   });
   const line = ["BTN " + bb(book.open), "SB フォールド", "BB コール"];
