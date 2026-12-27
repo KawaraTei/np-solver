@@ -6,7 +6,9 @@ BTN対BB・NL50・100bbのシングルレイズポットを、同じフロップ
 
 ## 3サイズでのCB率と手札の変化
 
-[CB内訳を開く](https://np-preflop.hiyoko-typing.chatgpt.site/boards.html#a-high/cb/0/boards//sizes)と、BBチェック後のBTNがどの額を使ったかを比較できます。下の矢印はリバーのベットなしから、75%ベットを許した条件への変化です。両方とも960反復です。CB計と各額はすべて、チェックも含めたBTNの全レンジを分母にしています。
+[先読み解説](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-high/cb/0/guide/list)では、CBや[BBのレイズ率の差が大きい順](https://np-preflop.hiyoko-typing.chatgpt.site/boards#high-pair/cb/0/guide/list/raise/diff)にボードを探せます。解説の手札を押すとその2枚の頻度とEVが開きます。たとえば[K♥9♥4♠の4♦4♣](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-nine/cb/14/example/4d4c)では、相手の125%に対するBBの判断を確認できます。右上のリンクから開いている表を共有できます。
+
+[CB内訳](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-high/cb/0/boards//sizes)ではBBチェック後のBTNがどの額を使ったかを比較できます。下の矢印はリバーのベットなしから、75%ベットを許した条件への変化です。両方とも960反復です。CB計と各額はすべて、チェックも含めたBTNの全レンジを分母にしています。
 
 |フロップ|CB計|33%|75%|125%|
 |---|---:|---:|---:|---:|

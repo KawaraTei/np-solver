@@ -3,11 +3,19 @@ import { cards, classes, combos, symbol } from "./river-cards.js";
 import { comparedBet, decodeRows, follow, handRows, label, loadGroup, players, streets, rareReach } from "./board-data.js";
 import { inspector } from "./board-inspector.js";
 import { horizonPanel } from "./board-compare.js";
+import { reading } from "./board-notes.js";
 import { experiments } from "./board-horizon.js";
-import { costPanel, costTitle } from "./board-cost.js";
+import { costPanel, costTitle, costTitleShort } from "./board-cost.js";
 
 const $ = s => document.querySelector(s);
 const dialog = $("dialog"), cache = new Map();
+const dialogCopy=$("#copyLink").cloneNode(true);
+const copiedTimers=new Map();
+dialogCopy.id="dialogCopy";
+dialogCopy.hidden=true;
+dialogCopy.setAttribute("aria-label","比較へのリンクをコピー");
+dialogCopy.querySelector("span").setAttribute("role","status");
+$("#close").before(dialogCopy);
 const sizeColors = ["#c16539","#bc4151","#ac397e","#824da3"];
 const suitMap = new Map(combos.map(c=>[c.name,c]));
 const preferred = new Map();
@@ -35,6 +43,9 @@ function pair(combo) {
   return [card(cards[combo.a],true),card(cards[combo.b],true)];
 }
 function modal(title,...content) {
+  dialogCopy.hidden=true;
+  dialogCopy.classList.remove("copied");
+  $("#dialogURL")?.remove();
   $("#dialogTitle").textContent=title;
   $("#body").replaceChildren(...content);
   if (!dialog.open) dialog.showModal();
@@ -177,10 +188,12 @@ function compareBoards() {
   modal("フロップの頻度",controls,hint,table);
 }
 function picker() {
-  const controls=[button("CBとチェックレイズの頻度を比較 ›",compareBoards,"compare-link")];
-  if (!$("#horizonList").hidden) controls.push(button("リバーの先読み比較 ›",()=>openComparison(),"compare-link"));
-  if (book.costFile) controls.push(button(costTitle,()=>openCosts("",true),"compare-link"));
-  modal("ボード一覧",...controls,list());
+  const controls=el("div","board-menu");
+  if (!$("#guideList").hidden) controls.append(button($("#guideList").textContent,()=>openGuide(true),"compare-link"));
+  controls.append(button($("#compareBoards").textContent+" ›",compareBoards,"compare-link"));
+  if (!$("#horizonList").hidden) controls.append(button($("#horizonList").textContent,()=>openComparison(),"compare-link"));
+  if (book.costFile) controls.append(button(costTitleShort+" ›",()=>openCosts("",true),"compare-link"));
+  modal("ボード一覧",controls,list());
 }
 function dialogLink() {
   const back=location.hash, title=document.title;
@@ -190,6 +203,9 @@ function dialogLink() {
     const flop=book.boards.find(b=>b.id===id).cards.slice(0,3).map(symbol).join("");
     document.title=flop+"｜"+$("#dialogTitle").textContent+"｜NP Solver";
     history.replaceState(null,"",last);
+    dialogCopy.classList.remove("copied");
+    $("#dialogURL")?.remove();
+    dialogCopy.hidden=!dialog.querySelector(".horizon");
   }
   dialog.addEventListener("close",()=>{
     if (!dialog.open && location.hash===last) {
@@ -209,24 +225,39 @@ function openComparison(index=0,hand="",experiment=experiments.findLast(e=>examp
     .catch(error=>modal("リバーの先読み比較",el("p","caution",error.message)));
 }
 $("#horizonList").onclick=$("#horizon").onclick=()=>openComparison();
+function openGuide(list) {
+  openComparison(0,list?"guide/list":"guide",experiments.find(e=>e.route==="cb"));
+}
+$("#guideList").onclick=()=>openGuide(true);
+$("#boardGuide").onclick=()=>openGuide(false);
 for (const id of ["#costList","#cost"]) {
   $(id).textContent=costTitle;
   $(id).onclick=()=>openCosts("",id==="#costList");
 }
 $("#picker").onclick=picker;
 $("#compareBoards").onclick=compareBoards;
-$("#copyLink").onclick=async()=>{
+$("#copyLink").onclick=dialogCopy.onclick=async({currentTarget:control})=>{
   const url=location.href;
+  const caption=control.querySelector("span");
   try {
     await navigator.clipboard.writeText(url);
-    $("#copyLink").classList.add("copied");
-    $("#copyLink span").textContent="コピー済";
-    setTimeout(()=>{ $("#copyLink span").textContent="リンク"; $("#copyLink").classList.remove("copied"); },1500);
+    if (url!==location.href) return;
+    control.classList.add("copied");
+    caption.textContent="コピー済";
+    clearTimeout(copiedTimers.get(control));
+    copiedTimers.set(control,setTimeout(()=>{caption.textContent="リンク";control.classList.remove("copied");},1500));
   } catch {
+    if (url!==location.href) return;
     const field=el("input");
     field.readOnly=true;
     field.value=url;
-    modal("この判断へのリンク",field);
+    if (control===dialogCopy) {
+      $("#dialogURL")?.remove();
+      field.id="dialogURL";
+      field.setAttribute("aria-label","比較へのリンク");
+      $("#body").before(field);
+      dialog.scrollTop=0;
+    } else modal("この判断へのリンク",field);
     field.select();
   }
 };
@@ -405,6 +436,7 @@ function actions() {
     return b;
   }));
   $("#raiseRule").hidden=!node.actions.some(a=>a.move==="Raise");
+  $("#boardGuide").hidden=state.depth!==0 || !$("#raiseRule").hidden || !reading(example);
   $("#selectionTools").hidden=!node.actions.some(a=>a.move==="Bet" || a.move==="Raise" || a.move==="Jam");
   $("#handsStudy").onclick=()=>inspector({
     state, example, pick:suit?.combo.name || selected.name, colors,
@@ -450,6 +482,7 @@ function render(pick) {
   $("#picker span").textContent=example.type;
   $("#picker").setAttribute("aria-label",example.type+"　ボードを選択");
   $("#examples").replaceChildren(list());
+  $("#guideList").hidden=!book.boards.some(reading);
   $("#horizonList").hidden=!experiments.some(e=>book.boards.some(b=>b[e.file]));
   $("#horizon").hidden=!experiments.some(e=>example[e.file]) || depth!==0;
   $("#costList").hidden=!book.costFile;

@@ -3,6 +3,7 @@ import { rareReach } from "./board-data.js";
 import { costHands, costGroups } from "./board-cost-hands.js";
 
 export const costTitle="CBを1サイズに絞るEV損失";
+export const costTitleShort="CB固定のEV損失";
 const num=(v,places=4)=>{
   const digits=Math.abs(v).toFixed(places);
   return (+digits && v<0?"−":"")+digits;

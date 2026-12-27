@@ -12,6 +12,10 @@
 #picker b {font:1.2rem/1 Arial;transform:translateY(-2px);color:var(--mint)}
 #context {color:var(--soft);font-weight:600}
 #copyLink {gap:5px;margin-left:auto;color:var(--mint);min-height:37px;font-size:.91rem}
+#dialogCopy:not([hidden]) {display:flex;align-items:center;justify-content:center;margin-left:auto;min-width:34px;min-height:34px;color:var(--mint)}
+#dialogCopy span {display:none}
+#dialogCopy.copied span {display:block;position:absolute;right:54px;color:var(--mint);background:#153e38;padding:5px;border-radius:6px;font-size:.82rem;pointer-events:none}
+#dialogURL {margin:8px 4% 0;width:92%;padding:6px}
 #wait,#failure {padding:20px 0}
 #wait:not([hidden]) + #failure + #study:not([hidden]) {opacity:.45}
 #failure button {color:var(--mint);padding:14px 18px 0 0}
@@ -209,7 +213,8 @@ button.break-row span:first-child {padding-inline:8px 0;border-left:5px solid va
   display:flex;align-items:center;gap:6px
 }
 #selectionTools {margin:-8px 0 5px;justify-content:space-between;font-size:.81rem;color:var(--muted)}
-#handsStudy {margin-left:auto;min-height:34px;color:var(--mint);font-size:.875rem}
+#handsStudy,#boardGuide {min-height:34px;color:var(--mint);font-size:.875rem}
+#handsStudy {margin-left:auto}
 .rates .book-header {white-space:nowrap}
 .analysis {display:grid;gap:10px;font-size:.92rem;min-width:0;grid-template-columns:minmax(0,1fr)}
 .analysis-context {flex-wrap:wrap;color:var(--soft);font-weight:500}
@@ -278,7 +283,7 @@ button.break-row span:first-child {padding-inline:8px 0;border-left:5px solid va
 }
 @media(max-width:364px) {
   #selectionTools {font-size:.67rem}
-  #handsStudy {font-size:.78rem}
+  #handsStudy,#boardGuide {font-size:.78rem}
   dialog:has(.analysis) {width:calc(100vw - 8px)}
   #body:has(.analysis) {padding:9px}
   .analysis {font-size:.83rem;gap:8px}
@@ -294,6 +299,10 @@ button.break-row span:first-child {padding-inline:8px 0;border-left:5px solid va
 
 #qualityPanel .compare-link,#horizonList,#costList {margin:4px 0 0;display:block}
 #horizonList {margin:-6px 14px 6px}
+#guideList {margin:-5px 14px 7px}
+.board-menu {display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:10px}
+.board-menu button {text-align:left;min-height:42px;margin:0;padding:4px 8px;background:#1d2d40;border-radius:6px}
+.board-menu .compare-link {min-height:42px;font-size:.84rem}
 #horizonList[hidden],#costList[hidden],#qualityPanel .compare-link[hidden] {display:none}
 .horizon {font-variant-numeric:tabular-nums}
 .hz-boards,.hz-boards>.text-button,.hz-counts {display:flex;align-items:center;gap:6px}
@@ -367,6 +376,40 @@ dialog:has(.horizon) .dialog-head {z-index:2}
 .hz-row[aria-pressed=true] {background:#273c4c;box-shadow:inset 3px 0 var(--mint)}
 .hz-row[aria-pressed=true]>:first-child {color:var(--mint);padding-left:4px;font-weight:650}
 .horizon .decrease {color:#ffaf97}
+.guide-nav.hz-choices {display:grid;grid-template-columns:1fr 1fr}
+.guide-nav select {width:100%;min-width:0}
+.guide-summary,.guide-heading,.guide-pages,.guide-related {display:flex;align-items:center;gap:10px}
+.guide-summary {justify-content:space-around;flex-wrap:wrap;background:#101b29;padding:9px 6px;border-radius:7px;width:100%}
+.guide-summary small {width:100%;text-align:center;color:var(--mint);font-size:.86rem}
+.guide-summary span {font-size:.85rem;color:var(--soft)}
+.guide-summary b {font-size:1rem;padding-left:4px}
+.guide-nav button {min-height:38px}
+#dialogTitle:has(.guide-heading) {display:flex;align-items:center;gap:12px}
+#dialogTitle .guide-heading .candidate-hand {display:flex;gap:4px}
+.guide-heading .mini-card {font-size:1rem}
+.horizon .guide-text h3 {line-height:1.45;margin:0 0 6px;font-size:1.07rem}
+.guide-text p,.guide-detail {line-height:1.65;font-size:.94rem}
+.guide-related {justify-content:center}
+.horizon .guide-list .hz-row:not(.analysis-head) {padding-block:9px;row-gap:4px}
+.horizon .guide-list .hz-row .guide-title {white-space:normal;grid-column:1/-1;display:flex;align-items:center;gap:6px;text-align:left;color:var(--soft);font-size:.86rem;line-height:1.45}
+.guide-title small {color:var(--muted);white-space:nowrap}
+.guide-title .next {margin-left:auto;color:var(--mint);font-size:1.15rem}
+.guide-hands button.hz-row {padding-block:9px}
+.guide-combo {display:grid;gap:4px}
+.horizon .guide-combo small {font-size:.8rem;color:var(--mint);white-space:normal}
+.guide-stats .hz-row:not(.analysis-head) {min-height:32px}
+.guide-main .hz-row:nth-child(2),.guide-main .hz-row:nth-child(6) {font-weight:650}
+.guide-main .hz-row:nth-child(6) {border-top:1px solid #526075}
+.analysis .guide-stats .analysis-head,.analysis .guide-hands .analysis-head {position:static}
+.horizon .guide-stats .hz-row>span:first-child {white-space:normal}
+.guide-rules {font-size:.88rem}
+@media (max-width:364px) {
+  .board-menu .compare-link {font-size:.76rem}
+  .guide-nav select {padding-inline:5px;font-size:.82rem}
+  .guide-nav button,.guide-heading .secondary,.guide-pages span {font-size:.8rem}
+  .guide-nav,.guide-pages {gap:4px}
+  .horizon .guide-combo small {font-size:.73rem}
+}
 .hz-caption {padding:7px 4px 2px;color:var(--soft);font-size:.8rem}
 .horizon .analysis-rate {flex-wrap:wrap;font-size:.93rem}
 .horizon .analysis-rate span:not(.mini-card) {font-size:.88rem;color:var(--soft)}
