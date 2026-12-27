@@ -1,4 +1,5 @@
 using NpSolver;
+using System.Runtime.Intrinsics;
 
 internal static class BoardChecks
 {
@@ -159,8 +160,42 @@ internal static class BoardChecks
         Near(tinyResult.Nodes[0].Actions.Length, 2);
         Near(tinyResult.Nodes[0].Actions[1].To, .75);
         Near(tinyResult.Ev.Sum(), 195);
+        RiverLanes(cards[..4], weights);
         Horizon(cards[..3], weights);
         Console.WriteLine("Postflop checks passed (runouts, blockers, sizes, rake, ranges, horizon).");
+    }
+
+    private static void RiverLanes(string[] turn, double[][] weights)
+    {
+        // Reuse buffers as the public card changes, including rivers that
+        // remove a previously live combo. Each lane has its own reach.
+        var deals = new BoardDeals(turn, weights, 0);
+        for (int h = 0; h < 2; h++)
+        {
+            int width = deals.Ranges[h].Width;
+            var other = deals.Ranges[1-h].Weights;
+            var reach = other.Select((w,i) => Vector256.Create(w * .4, w * .6, i == 0 ? 0 : w, w / (i+1))).ToArray();
+            double[][] open = [new double[width], new double[width]];
+            double[][] reply = [new double[width], new double[width]];
+            var scratch = new Vector256<double>[width];
+            foreach (var river in deals.Next)
+            {
+                river.RiverPayoffs(h, reach, scratch, 15, 50, 33.725, 101.5, open, reply);
+                double[] Pay(int lane, double half, double net)
+                {
+                    var row = reach.Select(x => x[lane]).ToArray();
+                    var mass = new double[width];
+                    var diff = new double[width];
+                    river.Count(h, row, mass);
+                    river.Difference(h, row, mass, diff);
+                    return mass.Zip(diff, (m,d) => half*d + net*m).ToArray();
+                }
+                var bet = Pay(2, 0, 33.725-15).Zip(Pay(3, 50.75, .75), (a,b) => a+b);
+                if (!open[0].SequenceEqual(Pay(0, 33.725*.5, 33.725*.5-15)) || !open[1].SequenceEqual(bet) ||
+                    !reply[0].SequenceEqual(Pay(1, 0, -15)) || !reply[1].SequenceEqual(Pay(1, 50.75, .75)))
+                    throw new Exception("Grouped river payoffs differ from separate showdowns.");
+            }
+        }
     }
 
     private static void Horizon(string[] flop, double[][] weights)

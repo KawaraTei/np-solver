@@ -169,7 +169,7 @@ internal sealed class BoardDeals
     }
 }
 
-internal sealed class Showdown
+internal sealed partial class Showdown
 {
     private readonly BoardRange[] ranges;
     // At most 1,326 private hands per seat, 52 different cards. The

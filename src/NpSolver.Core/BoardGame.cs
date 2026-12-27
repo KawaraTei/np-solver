@@ -29,6 +29,7 @@ internal sealed class BettingRound
     internal sealed record Node(int Actor, int Paid, int Facing, Edge[] Edges);
     public readonly List<Node> Nodes = [];
     public readonly List<int> Matched = [];
+    public readonly bool SingleBet;
 
     public BettingRound(int pot, int stack, BoardMenu menu, bool flop = false)
     {
@@ -76,6 +77,13 @@ internal sealed class BettingRound
             return id;
         }
         Build(0, 0, 0, false);
+        // A forced check, a second size or a raise uses the generic traversal.
+        SingleBet = Nodes.Count == 4 &&
+            Nodes[0].Edges is [{ Move: "Check", Child: 1 }, { Move: "Bet" or "Jam", Child: 3 }] &&
+            Nodes[1].Edges is [{ Move: "Check" }, { Move: "Bet" or "Jam", Child: 2 }] &&
+            Nodes[0].Edges[1].To == Nodes[1].Edges[1].To &&
+            Nodes[2].Edges is [{ Move: "Fold" }, { Move: "Call" }] &&
+            Nodes[3].Edges is [{ Move: "Fold" }, { Move: "Call" }];
     }
 }
 
@@ -157,6 +165,8 @@ public sealed partial class BoardGame
         deals = new BoardDeals(board, ranges, cutoff, horizon?.River != null);
         var hands = deals.Ranges;
         policy = new Policy(first, hands);
+        if (horizon?.River != null && Vector256.IsHardwareAccelerated)
+            riverBuffers = new RiverBuffers(Math.Max(hands[0].Width, hands[1].Width));
         Child LastRound(int total)
         {
             var graph = new BettingRound(Chips(pot) + 2 * total, Chips(stack) - total, horizon!.River!);
@@ -252,6 +262,11 @@ public sealed partial class BoardGame
     private void Visit(BettingRound graph, Policy state, int id, Showdown chance, int spent, int depth,
         int hero, double[] own, double[] opp, double[] output, bool best, Child[]? children, int turn)
     {
+        if (turn == AfterSecondDraw && id == 0 && phase == Phase.Train && riverBuffers != null && graph.SingleBet)
+        {
+            TrainRiver(state, graph.Nodes[0].Edges[1].To, chance, spent, hero, own, opp, output, frames[depth]);
+            return;
+        }
         var node = graph.Nodes[id];
         var s = state.Nodes[id];
         bool last = turn == AfterSecondDraw;
