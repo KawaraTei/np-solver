@@ -14,6 +14,7 @@ BTN対BB・NL50・100bbのシングルレイズポットを、同じフロップ
 |[7♠6♠5♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#low-straight/cb/0)|28.18 → 41.56%|<0.01 → 19.38%|26.97 → 22.18%|1.21 → <0.01%|
 |[J♠8♠3♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#monotone/cb/0)|29.30 → 34.57%|7.54 → 33.51%|21.23 → 1.05%|0.54 → 0.01%|
 |[K♣9♥4♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-rainbow/cb/0)|45.35 → 52.40%|0.11 → 29.76%|29.95 → 0.23%|15.29 → 22.40%|
+|[K♠Q♦6♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#two-high/cb/0)|35.44 → 36.55%|<0.01 → <0.01%|4.04 → 0.13%|31.40 → 36.42%|
 |[K♥9♥4♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-nine/cb/10)|37.35 → 29.50%|4.29 → 0.09%|20.31 → 4.34%|12.75 → 25.06%|
 
 ### 役・ドローごとに共通する変化を探す
@@ -82,6 +83,20 @@ Kのスートだけが違う2例です。リバーの賭けを加えると、レ
 レインボーのA♥4♥はバックドアFDで33%を69.3%使い、33%と125%のEV差は約0.0006bbです。ツートーンではナッツFDです。同じハート2枚の8♥6♥はツートーンでほぼ全部チェックに回りました。FDを持つだけでは大きく打つ手を特定できません。
 
 レインボーで同じ手の選択全体の変化は50.81ptです。うち21.97ptはベット額の変更です。720回から960回の変動は1.35ptと1.59pt、最適応答による改善幅の合計は初期ポットの0.0069%と0.0205%でした。この2例ではポットと元のプリフロップレンジは同じですが、スートによる手札の衝突や持てるドロー、相手の応答も同時に変わります。
+
+### K♠Q♦6♦で同じ33でも選択が分かれる
+
+リバーの賭けを加えるとCB計は35.44%から36.55%へ1.11pt上がるだけですが、トップペアは57.73%から38.51%に、FD（ナッツFDとコンボドローを除く）は82.54%から56.17%に下がりました。ナッツFDはどちらもほぼ全てCBです。
+
+|手札|125%のCB率の変化|賭けありで125%を選んだときのチェックとのEV差|
+|---|---:|---:|
+|[3♠3♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#two-high/cb/10/3s3d)|0.05 → 99.96%|+0.1103bb|
+|[3♥3♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#two-high/cb/10/3h3d)|22.24 → 99.70%|+0.0674bb|
+|[3♠3♥](https://np-preflop.hiyoko-typing.chatgpt.site/boards#two-high/cb/10/3s3h)|<0.01 → 29.08%|絶対値0.0001bb未満|
+|[3♥3♣](https://np-preflop.hiyoko-typing.chatgpt.site/boards#two-high/cb/10/3h3c)|<0.01 → <0.01%|−0.0636bb|
+|[9♦5♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#two-high/cb/10/9d5d)|80.59 → <0.01%|−0.3857bb|
+
+3♦を持つ3通りでは、ダイヤが2枚続けばフラッシュが完成します。その全てで125%のCB率が99%を超えました。一方、既にFDのある9♦5♦はほぼ全てチェックです。この手を除くと、125%に対する相手のフォールド率は2.53pt上がります。相手を降ろしやすくする効果があっても、自分がチェックで得られる価値を上回るとは限りません。
 
 ### K♥9♥4♠でCBを減らしながら125%を多く使う手
 
