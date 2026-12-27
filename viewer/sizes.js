@@ -112,6 +112,7 @@ export function sizePanel(opener, actor, name, hand, controls, startThree = null
   let defender = actor === opener ? "BB" : actor;
   let individual = false;
   let comparingDeals = false;
+  let anchorsOnly = false;
   let model = 0, sample = 0, amount = startThree;
   const answering = startThree != null;
   const note = text => el("p", "secondary", text);
@@ -136,7 +137,9 @@ export function sizePanel(opener, actor, name, hand, controls, startThree = null
       active, id => id === "opens" ? showOpens(data) : showRaises(data))] : [];
   }
   function showOpens(data) {
-    const { opens } = data;
+    const anchors = data.opens.filter(r=>r.anchor);
+    const expanded = anchors.length < data.opens.length;
+    const opens = anchorsOnly ? anchors : data.opens;
     const positions = responders(opener);
     const standard = opens.find(r => r.baseline);
     const hasLimp = opener === "SB";
@@ -153,6 +156,9 @@ export function sizePanel(opener, actor, name, hand, controls, startThree = null
     const head = el("div","size-title");
     head.append(el("h3","",opener + "の初手"), tabs("頻度とEVの対象", [[false,"到達時"], [true,name]],
       individual, id => { individual = id; redraw(); }));
+    const amounts = expanded ? [tabs("表示するオープン額",
+      [[false,"全"+data.opens.length+"額"],[true,"5席の標準"+anchors.length+"額"]],
+      anchorsOnly,id=>{ anchorsOnly = id; redraw(); })] : [];
     const open = table(opener + "の初手", ["額","オープン",...(hasLimp ? ["リンプ"] : []),"EV (bb)","EV差"],
       opens.map(row => {
         const { raise, call, value } = first(row);
@@ -166,12 +172,25 @@ export function sizePanel(opener, actor, name, hand, controls, startThree = null
       detail.ontoggle = () => { if (detail.isConnected) comparingDeals = detail.open; };
       const second = r => individual ? r.second.handEv[hand] : r.second.ev;
       const title = opener + (individual ? "の" + name : "の初手") + " · 標準との差（bb）";
-      detail.append(el("summary","","配札を替えたときのEV差"),el("h3","",title),
-        table(title, ["額","標本1","標本2"],opens.filter(r=>r.second).map(r=>({
+      const tested = opens.filter(r=>r.second);
+      detail.append(el("summary","","配札を替えたときのEV差"+(individual?"":"と頻度")),el("h3","",title),
+        table(title, ["額","標本1","標本2"],tested.map(r=>({
           values:[start(r),signedDelta(first(r).value - first(standard).value,!individual),
             signedDelta(second(r) - second(standard),!individual)]
         }))),
-        note("上の表が標本1です。標本1の全ハンド平均で上位2額と標準額を、配札を替えて解き直しました。各列でその標本の標準額を0とします。"));
+        note("上の表が標本1です。"+(expanded
+          ? "全額と5席の標準額でそれぞれ初手の平均EV上位2額と、この席の標準額を解き直しました。"
+          : "初手の平均EV上位2額と標準額を解き直しました。")+
+          "各列でその標本の標準額を0とします。"));
+      if (!individual) {
+        const label = opener+"のオープンとBBの応答";
+        detail.append(el("h3","",label),
+          table(label, ["額","標本","オープン","BBコール","BB 3B"],tested.flatMap(r=>
+            [[r.details[opener].shares,r.details.BB.shares],[r.second.shares,r.secondBB]].map(([op,bb],i)=>({
+              base:r.baseline,values:[start(r),String(i+1),pct(op[2]),pct(bb[1]),pct(bb[2])]
+            })))),
+          note("BBは通常のオープンに直接応答したときの頻度です。3Bにはオールインを含みます。"));
+      }
       paired.push(detail);
     }
     const action = el("div","size-title");
@@ -194,7 +213,7 @@ export function sizePanel(opener, actor, name, hand, controls, startThree = null
       + "各額で基本表を初手から別々に解きました。"),
       note("各席でフォールドを0bbとします。到達時は、その局面に来たハンドで重み付けします。"),
       note("EV差は丸める前の値から計算します。小さな差は配札や反復数によって逆転することがあります。"));
-    box.replaceChildren(...switcher(data,"opens"), head, open, note("両表のEVは行動前の期待値です。フォールドを含む全行動を集計し、EV差は標準額（*）と比較します。"),
+    box.replaceChildren(...switcher(data,"opens"), head, ...amounts, open, note("両表のEVは行動前の期待値です。フォールドを含む全行動を集計し、EV差は標準額（*）と比較します。"),
       note("基本表で3ベット・4ベットの倍率を維持。"),...paired,
       action, ...(select ? [select] : []), response, note("3B / 4B は合計額（bb）。3B率はオールインを含みます。"),
       note(rule), ...(individual ? [note(name + "を持つ場合を各席で別々に集計しています。")] : []), info);

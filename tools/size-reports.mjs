@@ -63,13 +63,17 @@ export async function sizeReports(catalog, library, strict, rangeFiles = new Map
       assert.equal(base[0].amount, catalog.sizing.opens[seats.indexOf(opener)]);
       assert.deepEqual(rows.map(r => r.amount), amounts);
       if (repeated.length) {
-        const selected = openingChecks(rows,opener,base[0].amount);
+        const selected = openingChecks(rows,opener,base[0].amount,catalog.sizing.opens);
         for (const r of rows) {
           assert.equal(!!r.alternate,selected.has(r.amount),"Missing or unexpected alternate opening");
           if (!r.alternate) continue;
-          const {initial} = r.alternate;
+          const {initial,bb} = r.alternate;
           assert.equal(r.alternate.seed,seed);
           assert(Number.isFinite(initial.ev) && initial.handEv.length===catalog.hands.length && initial.handEv.every(Number.isFinite));
+          for (const {shares} of [initial,bb]) {
+            assert(shares.length===3 && shares.every(v=>v>=0 && v<=1));
+            assert(Math.abs(shares.reduce((s,p)=>s+p,0)-1)<1e-5);
+          }
         }
       }
       for (const {amount, details} of rows) {
@@ -83,7 +87,8 @@ export async function sizeReports(catalog, library, strict, rangeFiles = new Map
         }
       }
       get(opener).opens = rows.map(({amount, baseline, gain, rangeDelta, details, alternate}) =>
-        ({amount, baseline, gain, rangeDelta, details, second:alternate?.initial}));
+        ({amount, baseline, anchor:catalog.sizing.opens.includes(amount), gain, rangeDelta, details,
+          second:alternate?.initial, secondBB:alternate?.bb.shares}));
     }
     return exact;
   });

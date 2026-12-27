@@ -364,9 +364,9 @@ node tools/viewer.mjs check library
 
 集計時に有効な配札・反復条件、レーキとレイズ設定、各ファイルのダイジェストを点検する。応答席の平均はオープナーと重ならないハンドを数え、間の席のフォールドを基本表と同じ条件で掛けて、保存されたレイズ頻度と照合する。比較表はオープン位置ごとに分割し、元の標準額の解と一致するものを閲覧時に読み込む。
 
-### 4額を解き直した結果
+### 5席の標準4額を比較した結果
 
-[全20条件の集計](../benchmarks/opens-nl50-100.json)。単位はbb。初手でフォールドし得るハンドも含む平均EV。各席の標準額は太字。SBではリンプを含めて初手を選び直す。開発機で標準5条件を再利用し、残り15条件を3ワーカーで順番に4組計算した。別の計算も並行した状態で計約6時間27分、ピーク約3.7GiB。集計ファイルは約257KiB。
+[11額の集計](../benchmarks/opens-nl50-100.json)のうち、標準4額を比較した20条件。単位はbb。初手でフォールドし得るハンドも含む平均EV。各席の標準額は太字。SBではリンプを含めて初手を選び直す。開発機で標準5条件を再利用し、残り15条件を3ワーカーで順番に4組計算した。別の計算も並行した状態で計約6時間27分、ピーク約3.7GiB。4額だけの集計ファイルは約257KiB。
 
 |初手|2bb|2.3bb|2.5bb|3bb|
 |---|---:|---:|---:|---:|
@@ -393,5 +393,43 @@ foreach ($profile in Get-ChildItem $second -File -Filter "*.json") {
     if ($LASTEXITCODE -ne 0) { throw $profile.Name }
 }
 node tools/opens.mjs report config/nl50.json .local/opens library library/opens.json $second
+node tools/viewer.mjs check library
+```
+
+### 0.1bb刻みのオープン額
+
+標本1で2〜3bbの11額を調べ、標本2ではそのうち17条件を解き直した。表の差は「比較額の初手EV − 同じ標本の標準額での初手EV」で、単位はbb。2席のEVは足していない。
+
+|席|標準|標本1の首位|標本2の候補（太字が首位）|比較額|差・標本1|差・標本2|
+|---|---:|---:|---|---:|---:|---:|
+|UTG|2|2.1|2・**2.1**・2.2・2.3|2.1|+0.000572|+0.000983|
+|HJ|2|2.3|2・2.2・**2.3**・2.5|2.3|+0.002563|+0.002284|
+|CO|2.3|2.3|2.3・**2.5**|2.5|−0.000008|+0.000061|
+|BTN|2.5|2.8|2.5・2.6・**2.8**・3|2.8|+0.001368|+0.001717|
+|SB|3|3|2.5・2.9・**3**|2.9|−0.000909|−0.001231|
+
+- BTNの2.5→2.8bbでは、BBからの3ベットとBTNの4ベットも13→27bbから14.6→30.3bbへ動く。BTNのオープン率は標本1で41.06→39.65%、標本2で40.72→39.83%。BBのコール率は26.32→20.64%、26.34→20.63%。3ベット率は12.85→12.75%、12.72→12.78%。オープン額だけを独立に変えた場合には適用できない。
+- COは2.3と2.5bbで首位が入れ替わる。どちらの差も、最終の継続価値を固定したときの各席の[単独改善幅の和](model.md)（約0.00022〜0.00024bb）より小さい。この値はEV差の誤差上限を表さない。SBはどちらも探索上端の3bbで、これより大きい額との優劣は未測定。
+- 標本1の5条件は既存の基本表を使用。ほかの50条件と標本2の17条件の出力と索引は計10.72MB、[閲覧用の集計](../benchmarks/opens-nl50-100.json)は約748KB。共通の配札キャッシュは別。開発PCで他の計算と並行したとき、標本2で追加した6条件（UTG 2.1と2.2、HJ 2.2、BTN 2.6と2.8、SB 2.9）は3ワーカーで約71分、最大3.54GiBだった。
+
+100bbで初手か直接応答する席のハンドを選び、比較から「オープン」を開く。「全11額」と「5席の標準4額」を切り替えると、初手と応答の両方が同じ額に絞られる。「配札を替えたときのEV差と頻度」で、標本ごとの初手EV差と、オープン・BBコール・BB 3ベットの頻度を確認できる。ハンド名を選んだ場合、再比較はその手の初手EV差のみ。
+
+`prepare`、`repeat`、`report` の3コマンドに `--tenths` を付けると、5席の標準額の最小から最大まで0.1bbごとに調べられる。4額のときと同じ出力先であれば計算済みの条件は再利用される。最初の標本は2〜3bbの11額 × 5席。2つ目の標本は標準4額の上位2つと全11額の上位2つ、その席の標準額の和集合。候補は最初の標本の初手平均EVで決める。2つ目で未計算の額に対する優位性は評価できない。
+
+```powershell
+$first = ".local/opens"
+$second = ".local/opens-second"
+function Invoke-OpeningStudy([string]$folder) {
+    foreach ($profile in Get-ChildItem $folder -File -Filter "*.json") {
+        dotnet $solver solve $profile.FullName (Join-Path $folder $profile.BaseName) .local/cache 100
+        if ($LASTEXITCODE -ne 0) { throw $profile.Name }
+    }
+}
+node tools/opens.mjs --tenths prepare config/nl50.json $first 3
+Invoke-OpeningStudy $first
+node tools/opens.mjs --tenths report config/nl50.json $first library .local/opens-first.json
+node tools/opens.mjs --tenths repeat config/nl50.json $second .local/opens-first.json 3
+Invoke-OpeningStudy $second
+node tools/opens.mjs --tenths report config/nl50.json $first library library/opens.json $second
 node tools/viewer.mjs check library
 ```

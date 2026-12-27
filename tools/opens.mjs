@@ -6,13 +6,18 @@ import { comboCount, expected, firstMix, profileFor, seats } from "../viewer/str
 import { directReach } from "./fold-response.mjs";
 import { alternateSeed, openingChecks } from "./size-config.mjs";
 
-const [mode, config, root, base, out, repeat] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const refine = args.includes("--tenths");
+const [mode, config, root, base, out, repeat] = args.filter(s=>s!=="--tenths");
 if (!root || !["prepare","repeat","report"].includes(mode))
-  throw Error("node tools/opens.mjs prepare <config> <folder> [workers] | repeat <config> <second-folder> <report> [workers] | report <config> <folder> <library> <out.json> [second-folder]");
+  throw Error("node tools/opens.mjs [--tenths] prepare <config> <folder> [workers] | repeat <config> <second-folder> <report> [workers] | report <config> <folder> <library> <out.json> [second-folder]");
 const cfg = JSON.parse(await readFile(config));
 const depth = cfg.focus.stack;
 assert(cfg.sizing.direct.stack === depth && depth === 100);
-const amounts = [...new Set(cfg.sizing.opens)].sort((a,b) => a-b);
+const standardAmounts = [...new Set(cfg.sizing.opens)].sort((a,b) => a-b);
+const lo = Math.round(10*standardAmounts[0]), hi = Math.round(10*standardAmounts.at(-1));
+const amounts = refine ? Array.from({length:hi-lo+1},(_,i)=>(lo+i)/10) : standardAmounts;
+assert(standardAmounts.every(a=>amounts.includes(a)),"All standard openings must be on the comparison grid");
 const positions = seats.slice(0,-1);
 const tenth = n => Math.round(n * 10 + 1e-10) / 10;
 const id = amount => "open-" + Math.round(amount * 10);
@@ -21,6 +26,7 @@ function profile(amount) {
   // A one-size comparison for the basic game at each seat. Standard
   // amounts are read from the original library, without recomputation.
   p.stacks = [depth];
+  if (refine) p.shareRunouts = true;
   p.seats = cfg.seats.filter(s => cfg.sizing.opens[seats.indexOf(s)] !== amount);
   delete p.threeWay;
   if (amount == null) return p;
@@ -40,7 +46,7 @@ function finalists(reports) {
   for (const op of positions) {
     const rows = reports.filter(r=>r.opener===op);
     assert.deepEqual(rows.map(r=>r.amount),amounts);
-    pairs.set(op,openingChecks(rows,op,cfg.sizing.opens[seats.indexOf(op)]));
+    pairs.set(op,openingChecks(rows,op,cfg.sizing.opens[seats.indexOf(op)],standardAmounts));
   }
   return (op,amount)=>pairs.get(op).has(amount);
 }

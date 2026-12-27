@@ -11,11 +11,13 @@ export const contrastBets = [7.5,11.5];
 
 // Select aggregate, first-sample values at the same precision used for
 // storing the report, so rerunning from the full trees selects the same rows.
-export function openingChecks(rows,opener,standard) {
+export function openingChecks(rows,opener,standard,anchors) {
   const value = r => +r.details[opener].ev.toFixed(7);
   assert(rows.every(r=>Number.isFinite(value(r))));
-  const top = [...rows].sort((a,b)=>value(b)-value(a)).slice(0,2);
-  return new Set([standard,...top.map(r=>r.amount)]);
+  const ranked = [...rows].sort((a,b)=>value(b)-value(a));
+  const initial = ranked.filter(r=>anchors.includes(r.amount));
+  assert(anchors.every(a=>initial.some(r=>r.amount===a)));
+  return new Set([standard,...[...initial.slice(0,2),...ranked.slice(0,2)].map(r=>r.amount)]);
 }
 
 export async function loadOpening(lib, dir, context) {
