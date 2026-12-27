@@ -2,7 +2,7 @@
 
 NLテキサスホールデムの局面をPCで計算し、[ブラウザで閲覧](https://np-preflop.hiyoko-typing.chatgpt.site/)できます。公開版にはプリフロップの戦略・EVと、[BTN対BBの13ボード](https://np-preflop.hiyoko-typing.chatgpt.site/boards.html)を収録しています。フロップからリバーまで進み、双方のレンジを手直しして[リバーを解析](docs/river.md)できます。
 
-フロップで使う手を調べるには、[CBの3サイズ比較](https://np-preflop.hiyoko-typing.chatgpt.site/boards.html#a-high/cb/0/boards//sizes)で役やドローを選びます。リバーでのベットの有無だけを変えてフロップから解き直しました。[通常のアクション表](docs/postflop.md)と[比較用の計算](docs/horizon.md)では、使えるベットと先読みの範囲が異なります。
+フロップで使う手を調べるには、[先読み解説](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-high/cb/0/guide/list)からボードと座席を選びます。リバーでベットできるとBTNのCBやBBのチェックレイズがどう変わるかを、[役・ドロー別](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-high/cb/0/boards//sizes)やスート付きの2枚で確認できます。[通常のアクション表](docs/postflop.md)と[比較用の計算](docs/horizon.md)では、使えるベットと先読みの範囲が異なります。
 
 [BB応答](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-nine/cb/0/boards//replies)では、全CBへのレイズ率と33%・75%・125%それぞれへのレイズ率を比べられます。フロップの行を押すと、受けた額の構成と同じ手での選択がそれぞれ何ポイント変化に寄与したかが分かります。
 
