@@ -18,6 +18,7 @@ BTN対BB・NL50・100bbのシングルレイズポットを、同じフロップ
 |[7♠6♠5♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#low-straight/cb/0)|28.18 → 41.56%|<0.01 → 19.38%|26.97 → 22.18%|1.21 → <0.01%|
 |[Q♥Q♠4♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#high-pair/cb/0)|43.00 → 68.36%|<0.01 → 68.29%|42.66 → 0.07%|0.32 → <0.01%|
 |[J♠8♠3♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#monotone/cb/0)|29.30 → 34.57%|7.54 → 33.51%|21.23 → 1.05%|0.54 → 0.01%|
+|[A♦J♦5♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-two-tone/cb/0)|28.97 → 31.01%|<0.01 → <0.01%|1.61 → 0.02%|27.36 → 31.00%|
 |[K♣9♥4♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-rainbow/cb/0)|45.35 → 52.40%|0.11 → 29.76%|29.95 → 0.23%|15.29 → 22.40%|
 |[T♥9♣8♥](https://np-preflop.hiyoko-typing.chatgpt.site/boards#middle/cb/0)|28.10 → 35.88%|0.08 → 1.81%|28.00 → 33.97%|0.02 → 0.10%|
 |[K♠Q♦6♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#two-high/cb/0)|35.44 → 36.55%|<0.01 → <0.01%|4.04 → 0.13%|31.40 → 36.42%|
@@ -143,6 +144,21 @@ BTNが125%を打った後、BBはR50%を3.81%から0.05%に減らし、R100%を2
 |[Q♣J♣](https://np-preflop.hiyoko-typing.chatgpt.site/boards#middle/cb/5/QcJc)|99.84%|98.97%|ナッツストレートで75%を維持|
 
 BBがCBを受けたときのレイズ率は10.86%から9.65%に下がります。一方、フロップ開始時点からレイズに至る率は3.05%から3.46%に上がります。BTNが打つ機会が増えたためです。BBはR100%を減らし、R50%を増やします。
+
+### A♦J♦5♠で同じKTをスート別に見る
+
+リバーでベットできると[BTNの125%](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-two-tone/cb/10)が27.36%から31.00%へ少し増えます。ガットショットでこの額を使う率は9.95%から37.26%へ上がり、ナッツFDとコンボドローを除くFDでは72.30%から47.66%へ下がります。
+
+|BTNの2枚|125%を打つ率|リバーの賭けを入れた場合の125%とチェックのEV差|
+|---|---:|---:|
+|[K♠T♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-two-tone/cb/10/example/KsTs)|<0.01 → 99.58%|+0.0037bb|
+|[K♥T♥](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-two-tone/cb/10/example/KhTh)|<0.01 → 3.60%|−0.0001bb|
+|[K♦T♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-two-tone/cb/10/example/KdTd)|>99.99 → >99.99%|+1.3193bb|
+|[8♦6♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-two-tone/cb/10/example/8d6d)|84.11 → <0.01%|−0.0712bb|
+
+KTはいずれもQでストレートになります。5♠があるため、K♠T♠はターンとリバーがともにスペードならフラッシュも完成します。K♥T♥にはこの可能性がありません。両者の125%の使用率は約96ポイント離れますが、どちらもチェックとほぼ同じEVです。一方、フラッシュドローもあるK♦T♦では金額でも明瞭な差がつきます。
+
+BBはどちらも主に125%を受けます。そこへの[A♠5♣](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-two-tone/cb/0/guide/raise/bb/As5c)はほぼ毎回R50%からほぼ毎回コールへ変わり、[A♥J♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-two-tone/cb/0/guide/raise/bb/AhJs)はほぼ毎回R100%を維持します。リバーの賭けありでは、前者のコールは次善の行動より0.479bb高く、後者のR100%はコールより0.384bb高い計算です。
 
 ### BBが受けたCBの額と、レイズに使った手
 
