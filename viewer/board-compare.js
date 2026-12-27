@@ -2,7 +2,7 @@ import { pct, bb } from "./strategy.js";
 import { label, rareReach } from "./board-data.js";
 import { blocks, cards } from "./river-cards.js";
 import { features } from "./board-study.js";
-import { actions, rates, selection, split, advantage, improvement, across } from "./board-horizon.js";
+import { actions, rates, selection, split, advantage, improvement, across, experiments, cbChange } from "./board-horizon.js";
 
 function signed(n,digits=1) {
   if (n==null) return "—";
@@ -12,20 +12,28 @@ function signed(n,digits=1) {
 const points=n=>n==null?"—":signed(n*100);
 const ev=n=>n.toFixed(3);
 const heads={made:"役",draw:"ドロー",combo:"手札"};
+const frequency=n=>n>0 && n<rareReach?"<"+pct(rareReach):pct(n);
 
-export async function horizonPanel(ui,index,hand) {
-  const {book,example,dialog,modal,read,card,pair,el,button,press,share}=ui;
-  const subjects=book.boards.filter(b=>b.horizonFile);
+export async function horizonPanel(ui,index,hand,experiment) {
+  const {book,example,dialog,modal,read,card,pair,el,button,press}=ui;
+  const share=(id,move,combo)=>ui.share(id,move,combo,experiment.route);
+  let subjects=book.boards.filter(b=>b[experiment.file]);
   const panel=el("div","analysis horizon");
   const note=t=>el("p","secondary",t);
   const title="リバーの先読み比較";
-  let target, data, counts, stage, previous, options, decision, report;
+  let target, data, counts, stage, previous, options, decision, report, changes;
   let axis="made", group, pick, limit=18, position=0, listPosition=0, query="";
-  let profiles, holdings, mode=0;
+  let profiles, holdings, mode=0, lastSize=0;
+  const response=()=>index!==decision.slot;
+  const facing=()=>options[decision.slot];
+  const rare=()=>Math.min(...report.rate,...rates(stage,facing()))<rareReach;
+  const slots=()=>options.filter((o,i)=>o.slot===i);
+  const sizes=()=>data.menu.flop.cbet;
+  const subjectName=()=>response()?facing().name+"に対するBBの応答":"BBチェック後のBTN";
   const cache=new Map();
   const holder=c=>{const span=el("span","candidate-hand");span.append(...pair(c));return span;};
   const bar=p=>{
-    const n=el("span","portion",pct(p));
+    const n=el("span","portion",frequency(p));
     n.style.setProperty("--share",100*p+"%");
     return n;
   };
@@ -51,6 +59,31 @@ export async function horizonPanel(ui,index,hand) {
     if (subjects.length>1) controls.append(button("ボード別の差（"+subjects.length+"）›",()=>compare(),"text-button"));
     return controls;
   }
+  function experimentBar(detail="",filter="") {
+    const available=experiments.filter(e=>target[e.file]);
+    const controls=el("div","segments small hz-experiments");
+    if (available.length===1) {
+      controls.className="secondary";
+      controls.textContent="CB "+sizes().join("%・")+"%"+(sizes().length===1?"固定":"");
+      return controls;
+    }
+    for (const e of available) {
+      const fixed=e===experiments[0];
+      const name=fixed?"CB "+book.menu.bets[0]+"%固定":"CB "+book.menu.bets.length+"サイズ";
+      controls.append(press(button(name,()=>{
+        if (e===experiment) return;
+        if (fixed) lastSize=decision.slot;
+        // Keep the same response or bet, at the remembered size when
+        // returning to the wider tree. Recompute both conditional ranges.
+        index=index-decision.slot+(fixed?0:lastSize);
+        profiles=holdings=null;
+        experiment=e;
+        subjects=book.boards.filter(b=>b[e.file]);
+        load(target,detail,filter).catch(err=>panel.replaceChildren(note(err.message)));
+      }),e===experiment));
+    }
+    return controls;
+  }
   function flop(b) {
     const f=el("span","candidate-hand");
     f.append(...b.cards.slice(0,3).map(c=>card(c,true)));
@@ -63,7 +96,7 @@ export async function horizonPanel(ui,index,hand) {
     panel.replaceChildren(note("比較表を読み込んでいます…"));
     modal(title,panel);
     let files;
-    try { files=await Promise.all([read(b.horizonFile),read(b.equityFile)]); }
+    try { files=await Promise.all([read(b[experiment.file]),read(b.equityFile)]); }
     catch (err) {
       if (panel.isConnected && dialog.open && target===b)
         panel.replaceChildren(note(err.message),button("再読み込み",()=>load(b,combo,filter),"text-button"));
@@ -76,6 +109,7 @@ export async function horizonPanel(ui,index,hand) {
     stage=data.stages.at(-1);
     previous=data.stages.at(-2);
     options=actions(stage.turn);
+    changes=sizes().length>1?cbChange(stage.turn,stage.river):null;
     cache.clear();
     const [view,key,display]=combo.split("/");
     if (view==="boards") {
@@ -114,7 +148,7 @@ export async function horizonPanel(ui,index,hand) {
   async function summaries(retry) {
     if (!profiles) {
       panel.replaceChildren(note("一覧を読み込んでいます…"));
-      try { profiles=await read(book.profilesFile); }
+      try { profiles=await read(book[experiment.profiles]); }
       catch (err) {
         panel.replaceChildren(note(err.message),button("再読み込み",retry,"text-button"));
         return false;
@@ -127,7 +161,7 @@ export async function horizonPanel(ui,index,hand) {
     if (!await summaries(again)) return;
     if (!holdings) {
       panel.replaceChildren(note("手札を読み込んでいます…"));
-      try { holdings=await read(book.holdingsFile); }
+      try { holdings=await read(book[experiment.hands]); }
       catch (err) {
         panel.replaceChildren(note(err.message),button("再読み込み",again,"text-button"));
         return;
@@ -159,7 +193,7 @@ export async function horizonPanel(ui,index,hand) {
         continue;
       }
       const key=prior?"before":"rate";
-      const thin=Math.min(...p.moves[index].all[key],...p.moves[0].all[key])<rareReach;
+      const thin=Math.min(...p.moves[index].all[key],...p.moves[decision.slot].all[key])<rareReach;
       rare ||= thin;
       const {made,draw}=features(board,combo);
       first.append(el("small","",made+(thin?" ※":"")));
@@ -169,11 +203,12 @@ export async function horizonPanel(ui,index,hand) {
       const r=values(first,rates.slice(i,i+2).map(x=>x/65535),()=>load(b,combo.name));
       box.append(press(r,b===target));
     }
-    panel.replaceChildren(line,row("analysis-context",[holder(combo),el("strong","",decision.name),el("span","",steps.length===1?steps[0]+"回":"")]),
-      note((index?options[0].name+"に対する応答です。":"BBチェック後です。")+"リバーでのベットの有無で、同じ2枚の使用率を比べます。"));
+    const detail="hand/"+combo.name+(prior?"/prior":"");
+    panel.replaceChildren(line,experimentBar(detail),row("analysis-context",[holder(combo),el("strong","",decision.name),el("span","",steps.length===1?steps[0]+"回":"")]),
+      note(subjectName()+"。リバーでのベットの有無で、同じ2枚の使用率を比べます。"));
     if (rare) panel.append(note("※ アクション全体の頻度か到達率が0.1%未満です。"));
     panel.append(box);
-    share(target.id,index,"hand/"+combo.name+(prior?"/prior":""));
+    share(target.id,index,detail);
     dialog.scrollTop=0;
   }
   async function compare(filter="") {
@@ -193,8 +228,16 @@ export async function horizonPanel(ui,index,hand) {
       return select;
     }
     const move=select("フロップのアクション"), category=select("役・ドロー");
-    options.forEach((o,i)=>move.add(new Option(o.name,i,false,i===index)));
-    move.onchange=()=>{index=Number(move.value);compare(filter);};
+    let parent=move;
+    options.forEach((o,i)=>{
+      if (o.slot===i && sizes().length>1) {
+        parent=el("optgroup");
+        parent.label=o.name+" と応答";
+        move.append(parent);
+      }
+      parent.append(new Option(o.name,i,false,i===index));
+    });
+    move.onchange=()=>{setAction(Number(move.value));compare(filter);};
     category.add(new Option("全体",""));
     for (const key of ["made","draw"]) {
       const group=el("optgroup");
@@ -232,18 +275,18 @@ export async function horizonPanel(ui,index,hand) {
       if (g) press(r,b===target);
       tableBox.append(r);
     }
-    const head=index?options[0].name+"に対するBBの応答":"BBチェック後のBTN";
+    const detail="boards"+(filter||mode?"/"+encodeURIComponent(filter):"")+(mode?"/hands":"");
     const explain=el("details");
     explain.append(el("summary","","集計の基準と反復数"),
       note("各ボードを1例として集計します。最終差が1pt以上で、前回からの両列の変化幅の合計を超えれば増加・減少とします。差が小さいか反復変動内なら保留です。"),
       note("分類が片方で1%未満、または全体のアクション頻度か到達率が0.1%未満なら少数です。該当なしはその分類の手がありません。初回は反復比較ができません。"),
       note([...new Set(profiles.map(p=>(p.previous?p.previous+"→":"")+p.steps+"回"))].join("、")+"。増減は検討用の目安です。"));
-    panel.replaceChildren(line,choices,note(head+"。リバーのベットなしと"+data.later.bets[0]+"%ありを比べます。"),
+    panel.replaceChildren(line,experimentBar(detail),choices,note(subjectName()+"。リバーのベットなしと"+data.later.bets[0]+"%ありを比べます。"),
       counts,explain);
     if (filter) panel.append(note((mode?"":"分類内の使用率です。")+"構成比はレンジに占める分類の割合で、両条件の平均です。"));
     if (mode) panel.append(note("増減は使用率、重なりは選んだ手の構成の一致度です。変化は各手の使用率が動いた幅の加重平均、反復は前回からの同じ指標が大きい方です。"));
     panel.append(tableBox);
-    share(target.id,index,"boards"+(filter||mode?"/"+encodeURIComponent(filter):"")+(mode?"/hands":""));
+    share(target.id,index,detail);
     dialog.scrollTop=0;
   }
   function history() {
@@ -257,10 +300,10 @@ export async function horizonPanel(ui,index,hand) {
     if (previous) details.append(note(previous.steps+"→"+stage.steps+"回で、各手の頻度が動いた幅は平均 "+
       report.drift.map(d=>(100*d.movement).toFixed(1)+"pt").join("／")+"。同じ反復数で条件を変えた差は平均 "+
       (100*report.movement).toFixed(1)+"pt。増減の絶対値を配札で加重しています。"));
-    if (index>0) details.append(note("BBの頻度差のうち、各手の選択が変わった分は "+signed(report.play*100,2)+
+    if (response()) details.append(note("BBの頻度差のうち、各手の選択が変わった分は "+signed(report.play*100,2)+
       "pt、CBを受けた時点の手札の比率が変わった分は "+signed(report.reach*100,2)+"pt。"));
     details.append(note("比較専用の縮小ツリー。BTN "+bb(book.open)+"、SBフォールド、BBコール。フロップはBBチェック固定、BTNはチェックか"+
-      data.menu.flop.cbet[0]+"%。BBはフォールド、コール、コール後のポットの"+data.menu.raisePot.join("%・")+
+      sizes().join("%・")+"%。BBはフォールド、コール、コール後のポットの"+data.menu.raisePot.join("%・")+
       "%レイズ。レイズにはフォールドかコール。ターンと賭けありのリバーはチェックか"+data.later.bets[0]+
       "%ベット、応答はフォールドかコール。賭けなしはターン後にショーダウンの勝敗を集計します。"),
       note("どちらも手札と重複しない全ターン・リバーが対象です。重なりは、そのアクションを選んだ手の構成比をスート別に比べ、小さい方を足した値です。"));
@@ -268,17 +311,58 @@ export async function horizonPanel(ui,index,hand) {
   }
   function overview() {
     const opts=table("フロップ","hz-actions");
+    const bets=slots();
+    const checks=[stage.turn,stage.river].map(s=>s.nodes[bets[0].id].actions[0].frequency);
+    opts.append(values("BTN Check",checks));
+    if (bets.length>1) opts.append(values("BTN CB計",checks.map(c=>1-c)));
+    for (const d of bets) {
+      const r=values(d.name,rates(stage,d),()=>choose(d.slot));
+      if (d===facing() && response()) r.classList.add("hz-facing");
+      opts.append(press(r,d===decision));
+    }
+    opts.append(el("div","hz-caption","BBの応答（"+facing().name+"後）"));
     for (const [i,d] of options.entries()) {
-      if (i===1) opts.append(el("div","hz-caption","BBの応答（"+options[0].name+"後）"));
+      if (d===facing() || d.slot!==decision.slot) continue;
       const r=values(d.name,rates(stage,d),()=>choose(i));
       opts.append(press(r,i===index));
     }
-    panel.append(subjectsBar(),note("比較用の縮小ツリー。BBチェック固定、CBは"+data.menu.flop.cbet[0]+"%のみ。リバーのベット有無で比べます。"),
-      opts);
+    panel.append(subjectsBar(),experimentBar(),note("BBチェック固定。リバーのベット有無を比較します。"+
+      (bets.length>1?"CB額を押すとBBの応答が切り替わります。":"")),opts);
     const copy=decision.name+(report.views[0].rivals?" · "+bb(decision.to):"");
     panel.append(row("analysis-rate",[el("strong","",copy),"手札の重なり "+(report.overlap==null?"—":pct(report.overlap))]));
-    if (Math.min(...report.rate,...rates(stage,options[0]))<rareReach) panel.append(el("p","caution","頻度か到達率が0.1%未満の条件があります。手札の構成は参考値です。"));
+    if (rare()) warning();
+    if (changes) panel.append(betBreakdown());
     panel.append(history());
+  }
+  function betBreakdown() {
+    const {total,toCheck,toBet,resized}=changes;
+    const pt=x=>(100*x).toFixed(1)+"pt";
+    const info=el("details");
+    info.append(el("summary","","BTNの選択変化 "+pt(total)+" の内訳"),
+      note("チェックからCB "+pt(toBet)+"、CBからチェック "+pt(toCheck)+"、CBサイズ間 "+pt(resized)+"。"),
+      note("各手の頻度を「なし」から「あり」に合わせるのに必要な最小の変更量です。チェック分を先に差し引き、同じ手でサイズごとの増減が相殺する部分をサイズ間に数えます。"));
+    if (previous) {
+      const drift=["turn","river"].map(k=>pt(cbChange(previous[k],stage[k]).total));
+      info.append(note(previous.steps+"→"+stage.steps+"回の同じ指標は、なし "+drift[0]+"、あり "+drift[1]+"。"));
+    }
+    return info;
+  }
+  function warning() {
+    panel.append(el("p","caution","頻度か到達率が0.1%未満の条件があります。手札の構成は参考値です。"));
+  }
+  function betPicker(combo="",filter="") {
+    if (!response()) return;
+    if (sizes().length===1) {
+      panel.append(note(facing().name+"に対する応答です。"));
+      return;
+    }
+    const line=el("div","hz-picker");
+    const controls=el("div","segments small");
+    for (const [i,d] of slots().entries()) controls.append(press(button(sizes()[i]+"%",()=>{
+      if (d!==facing()) choose(d.slot+index-decision.slot,combo,filter);
+    }),d===facing()));
+    line.append(el("span","secondary","相手のCB"),controls);
+    panel.append(line);
   }
   function tabs() {
     const bar=el("div","segments small");
@@ -295,8 +379,11 @@ export async function horizonPanel(ui,index,hand) {
   function hands() {
     if (group) {
       const back=button("‹ "+heads[axis]+"別に戻る",()=>{group=null;render(position);},"text-button");
-      panel.append(row("analysis-context",[back,...data.board.map(c=>card(c,true)),decision.name]),
-        el("h3","",group.name+"で"+decision.name+"を選ぶ割合"));
+      const key=axis+":"+group.name;
+      panel.append(row("analysis-context",[back,...data.board.map(c=>card(c,true)),decision.name]),experimentBar("",key));
+      betPicker("",key);
+      panel.append(el("h3","",group.name+"で"+decision.name+"を選ぶ割合"));
+      if (rare()) warning();
       if (subjects.length>1) panel.append(button("この分類のボード別の差 ›",()=>compare(axis+":"+group.name),"text-button"));
     } else {
       panel.append(tabs(),note("配札の重みを加味した頻度差の大きい順です。"));
@@ -347,7 +434,7 @@ export async function horizonPanel(ui,index,hand) {
       box.append(row("hz-row "+cls,[text,...p.map(v=>v==null?"—":format(v))]));
     }
     line(stage.steps+"回の頻度",pick.rows.map(r=>r.frequency),bar,"emphasis");
-    if (previous) line(previous.steps+"回",pick.before,pct);
+    if (previous) line(previous.steps+"回",pick.before,frequency);
     line(decision.name.split(" ")[1]+"のEV（bb）",[a.ev[decision.i],b.ev[decision.i]],ev);
     line("他の最善との差",pick.rows.map(r=>advantage(r,decision.i)),v=>signed(v,3));
     if (report.views[0].rivals) {
@@ -372,7 +459,10 @@ export async function horizonPanel(ui,index,hand) {
       if (n!==-1) press(item,n===index);
       distribution.append(item);
     }
-    panel.append(top,description);
+    panel.append(top,experimentBar(pick.combo.name));
+    betPicker(pick.combo.name);
+    panel.append(description);
+    if (rare()) warning();
     if (subjects.length>1) panel.append(button("この2枚のボード別の差 ›",()=>compareHand(pick.combo),"text-button"));
     panel.append(box,distribution,
       note("EVはこの判断からの値です。他の選択肢で一番高いEVとの差をbbで示します。"));
@@ -389,5 +479,5 @@ export async function horizonPanel(ui,index,hand) {
     share(target.id,index,pick?.combo.name);
     dialog.scrollTop=scroll;
   }
-  await load(example.horizonFile?example:subjects[0],hand);
+  await load(example[experiment.file]?example:subjects[0],hand);
 }

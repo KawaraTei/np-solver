@@ -89,6 +89,25 @@ for (const example of selected) {
     iterations:packed.iterations,gap:percent,ev:packed.ev,gain:packed.gain}});
   console.log(example.id,summary.map(s=>s.count+" streets, "+s.nodes+" decisions, "+s.above+" at limit").join(" / "));
 }
+if (prior?.book.costFile) {
+  const old=await boardBytes(library,prior.book.costFile);
+  const report=JSON.parse(gunzipSync(old));
+  assert.equal(report.source,book.source);
+  assert.equal(report.config,book.config);
+  if (report.boards.every(b=>book.boards.some(v=>v.id===b.id))) {
+    book.costFile=prior.book.costFile;
+    book.costHands=prior.book.costHands;
+    for (const name of Object.values(book.costHands)) {
+      const parts=await boardBytes(library,name);
+      files.add(name);
+      bytes+=parts.length;
+      maxBytes=Math.max(maxBytes,parts.length);
+    }
+    files.add(book.costFile);
+    bytes+=old.length;
+    maxBytes=Math.max(maxBytes,old.length);
+  }
+}
 for (const size of await packProfiles(library,book,files)) {
   bytes+=size;
   maxBytes=Math.max(maxBytes,size);

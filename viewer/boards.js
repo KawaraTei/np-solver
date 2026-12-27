@@ -3,6 +3,8 @@ import { cards, classes, combos, symbol } from "./river-cards.js";
 import { decodeRows, follow, handRows, label, loadGroup, players, streets, rareReach } from "./board-data.js";
 import { inspector } from "./board-inspector.js";
 import { horizonPanel } from "./board-compare.js";
+import { experiments } from "./board-horizon.js";
+import { costPanel, costTitle } from "./board-cost.js";
 
 const $ = s => document.querySelector(s);
 const dialog = $("dialog"), cache = new Map();
@@ -81,10 +83,11 @@ async function refresh() {
   const wait=setTimeout(()=>{ $("#wait").hidden=false; },160);
   try {
     const [id,section="",arg="",...detail] = location.hash.slice(1).split("/");
-    const compare=section==="horizon";
-    const [path,pick]=compare?["",""]:[section,arg];
+    const compare=experiments.find(e=>e.route===section);
+    const cost=section==="cost";
+    const [path,pick]=compare||cost?["",""]:[section,arg];
     const chosen=id ? book.boards.find(b=>b.id===id) : book.boards[0];
-    if (compare && !chosen?.horizonFile) throw Error("このボードには先読みの比較表がありません。");
+    if (compare && !chosen?.[compare.file]) throw Error("このボードには先読みの比較表がありません。");
     if (!chosen || !/^[0-7]{0,15}$/.test(path)) throw Error("リンク先のボードや手順を確認してください。");
     const steps=[...path].map(Number);
     const result=await follow(chosen,steps,read);
@@ -98,7 +101,8 @@ async function refresh() {
     study.hidden=study.inert=false;
     study.setAttribute("aria-busy","false");
     window.scrollTo(0,0);
-    if (compare) openComparison(Number(arg),detail.join("/"));
+    if (compare) openComparison(Number(arg),detail.join("/"),compare);
+    if (cost) openCosts(arg,detail[0]==="all",detail);
   } catch (err) { if(token===request) failure(err); }
   finally { clearTimeout(wait); }
 }
@@ -163,22 +167,35 @@ function compareBoards() {
 function picker() {
   const controls=[button("CBとチェックレイズの頻度を比較 ›",compareBoards,"compare-link")];
   if (!$("#horizonList").hidden) controls.push(button("リバーの先読み比較 ›",()=>openComparison(),"compare-link"));
+  if (book.costFile) controls.push(button(costTitle,()=>openCosts("",true),"compare-link"));
   modal("ボード一覧",...controls,list());
 }
-function openComparison(index=0,hand="") {
+function dialogLink() {
   const back=location.hash;
   let last;
-  function share(id,move,combo) {
-    last="#"+id+"/horizon/"+move+(combo?"/"+combo:"");
+  function share(id,move,combo,route) {
+    last="#"+id+"/"+route+"/"+move+(combo?"/"+combo:"");
     history.replaceState(null,"",last);
   }
   dialog.addEventListener("close",()=>{
     if (!dialog.open && location.hash===last) history.replaceState(null,"",back);
   },{once:true});
-  horizonPanel({book,example,dialog,modal,read,card,pair,el,button,press,share},index,hand)
+  return share;
+}
+function openCosts(arm="",all=false,detail=[]) {
+  costPanel({book,example,dialog,modal,read,card,pair,el,button,press,share:dialogLink()},arm,all,detail)
+    .catch(error=>modal(costTitle,el("p","caution",error.message)));
+}
+function openComparison(index=0,hand="",experiment=experiments.find(e=>example[e.file]) ??
+    experiments.find(e=>book.boards.some(b=>b[e.file]))) {
+  horizonPanel({book,example,dialog,modal,read,card,pair,el,button,press,share:dialogLink()},index,hand,experiment)
     .catch(error=>modal("リバーの先読み比較",el("p","caution",error.message)));
 }
 $("#horizonList").onclick=$("#horizon").onclick=()=>openComparison();
+for (const id of ["#costList","#cost"]) {
+  $(id).textContent=costTitle;
+  $(id).onclick=()=>openCosts("",id==="#costList");
+}
 $("#picker").onclick=picker;
 $("#compareBoards").onclick=compareBoards;
 $("#copyLink").onclick=async()=>{
@@ -416,8 +433,10 @@ function render(pick) {
   $("#picker span").textContent=example.type;
   $("#picker").setAttribute("aria-label",example.type+"　ボードを選択");
   $("#examples").replaceChildren(list());
-  $("#horizonList").hidden=!book.boards.some(b=>b.horizonFile);
-  $("#horizon").hidden=!example.horizonFile || depth!==0;
+  $("#horizonList").hidden=!experiments.some(e=>book.boards.some(b=>b[e.file]));
+  $("#horizon").hidden=!experiments.some(e=>example[e.file]) || depth!==0;
+  $("#costList").hidden=!book.costFile;
+  $("#cost").hidden=!book.costHands?.[example.id] || depth!==0;
   document.title=example.type+"｜"+streets[depth]+" "+(end?"終了":hero)+"｜NP Solver";
   $("#pre").href="./#"+book.stack+"/"+book.opening+"-o-f/A5s";
   pathBar();

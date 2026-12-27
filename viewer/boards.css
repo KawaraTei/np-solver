@@ -286,14 +286,19 @@ button.break-row span:first-child {padding-inline:8px 0;border-left:5px solid va
   .analysis .fold-change {gap:3px}
 }
 
-#qualityPanel .compare-link,#horizonList {margin:4px 0 0;display:block}
+#qualityPanel .compare-link,#horizonList,#costList {margin:4px 0 0;display:block}
 #horizonList {margin:-6px 14px 6px}
-#horizonList[hidden],#qualityPanel .compare-link[hidden] {display:none}
+#horizonList[hidden],#costList[hidden],#qualityPanel .compare-link[hidden] {display:none}
 .horizon {font-variant-numeric:tabular-nums}
 .hz-boards,.hz-boards>.text-button,.hz-counts {display:flex;align-items:center;gap:6px}
 .hz-boards {justify-content:space-between;flex-wrap:wrap}
 .hz-boards .segments {flex:0 1 53%}
 .hz-boards>.candidate-hand {padding:6px}
+.hz-experiments {width:100%}
+.hz-picker {display:flex;align-items:center;gap:10px}
+.hz-picker .segments {flex:1}
+.hz-facing>:first-child {color:var(--mint)}
+.hz-actions>div.hz-row:not(.analysis-head) {min-height:30px;color:var(--soft)}
 .hz-choices {display:grid;grid-template-columns:2fr 3fr;gap:8px}
 .hz-choices select {min-width:0;height:39px;color:var(--white);font:inherit;background:var(--panel);
   padding:2px 4px;border-radius:7px;border:1px solid #526780}
@@ -310,6 +315,7 @@ button.break-row span:first-child {padding-inline:8px 0;border-left:5px solid va
 .hz-row {display:grid;grid-template-columns:minmax(0,1fr) repeat(2,20%) 16%;width:100%;text-align:right;gap:6px;
   align-items:center;min-height:41px;border-bottom:1px solid var(--edge);padding:2px 4px}
 .hz-row>:first-child {text-align:left}
+dialog:has(.horizon) .dialog-head {z-index:2}
 .horizon .hz-row.analysis-head {z-index:1;white-space:nowrap}
 .horizon .hz-row.analysis-head span:first-child {padding-left:0}
 .hz-row[aria-pressed=true] {background:#273c4c;box-shadow:inset 3px 0 var(--mint)}
@@ -324,6 +330,26 @@ button.break-row span:first-child {padding-inline:8px 0;border-left:5px solid va
 .horizon input {min-width:0;padding:8px 12px;border-radius:7px}
 .horizon .kinds .mini-card {font-size:1rem}
 .horizon .hz-boards .mini-card {font-size:.95rem}
+.cost .hz-row {grid-template-columns:minmax(0,1.3fr) repeat(3,minmax(0,1fr));gap:4px}
+.cost .hz-row span {white-space:nowrap}
+.cost .least {color:var(--mint);font-weight:700;background:var(--tint);border-radius:4px;padding-block:5px}
+.cost .cost-mean {font-weight:650;border-bottom-color:#536677}
+.cost .hz-row[aria-current] {box-shadow:inset 3px 0 var(--mint);padding-left:8px}
+.cost .candidate-hand {gap:1px}
+.cost .hz-boards .candidate-hand {gap:5px}
+.cost .analysis-rate {gap:5px}
+.cost details[open] .hz-table {margin:10px 0}
+.cost .hz-row.analysis-head {font-size:.8rem}
+.cost button.hz-row {min-height:45px}
+.cost .cost-groups .hz-row {grid-template-columns:minmax(0,1.55fr) 16% 21% 24%;font-size:.85rem}
+.cost .cost-groups .hz-row>span:first-child {white-space:normal;line-height:1.35}
+.cost .cost-groups .candidate-hand {gap:5px}
+@media (max-width:370px) {
+  .cost .cost-groups .hz-row {font-size:.76rem}
+  .cost .hz-row {font-size:.8rem;gap:2px;padding-inline:1px}
+  .cost .hz-row.analysis-head {font-size:.76rem}
+  .cost .hz-row[aria-current] {box-shadow:none;padding-left:1px}
+}
 .horizon .kinds .candidate-hand {flex-shrink:0}
 @media(hover:hover) {
   button.hz-row:hover {background:#253b4d}
