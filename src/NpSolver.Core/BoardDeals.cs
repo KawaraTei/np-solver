@@ -172,17 +172,30 @@ internal sealed class BoardDeals
 internal sealed class Showdown
 {
     private readonly BoardRange[] ranges;
-    private readonly int[][] same;
-    private readonly ulong blocked;
+    // At most 1,326 private hands per seat, 52 different cards. The
+    // public cards and overlap indices stay fixed for every traversal.
+    private readonly record struct Hand(short Id, short Same, byte A, byte B);
+    private readonly Hand[][] live;
     // Matrix rows index the opponent. Entry = P(win) - P(loss).
     private readonly double[][]? advantage;
-    private readonly int[][]? events;
+    private readonly Hand[][]? events;
 
     public Showdown(BoardRange[] ranges, int[][] same, ulong blocked, int[][]? ranks)
     {
         this.ranges = ranges;
-        this.same = same;
-        this.blocked = blocked;
+        live = new Hand[2][];
+        for (int seat = 0; seat < 2; seat++)
+        {
+            var hands = ranges[seat].Hands;
+            var present = new List<Hand>(hands.Length);
+            for (int i = 0; i < hands.Length; i++)
+            {
+                var h = hands[i];
+                if ((h.Mask & blocked) == 0)
+                    present.Add(new((short)i, (short)same[seat][i], (byte)h.A, (byte)h.B));
+            }
+            live[seat] = present.ToArray();
+        }
         if (ranks == null)
         {
             int length = ranges[0].Width * ranges[1].Width;
@@ -191,18 +204,18 @@ internal sealed class Showdown
         }
         // At a known river, use a linear sweep. Each opponent weight is
         // added in halves on either side of all hands tying its rank.
-        events = new int[2][];
+        events = new Hand[2][];
         for (int h = 0; h < 2; h++)
         {
-            var items = new List<int>();
-            var byRank = ranks[h].Select((rank, i) => (rank, i)).Where(x => x.rank >= 0)
-                .Concat(ranks[1-h].Select((rank, i) => (rank, i:~i)).Where(x => x.rank >= 0))
-                .GroupBy(x => x.rank).OrderBy(g => g.Key);
+            var items = new List<Hand>(live[h].Length + 2 * live[1-h].Length);
+            var byRank = live[h].Select(p => (rank: ranks[h][p.Id], hand: p))
+                .Concat(live[1-h].Select(p => (rank: ranks[1-h][p.Id], hand: p with { Id = (short)~p.Id })))
+                .GroupBy(x => x.rank, x => x.hand).OrderBy(g => g.Key);
             foreach (var group in byRank)
             {
-                var opp = group.Where(x => x.i < 0).Select(x => x.i).ToArray();
+                var opp = group.Where(p => p.Id < 0).ToArray();
                 items.AddRange(opp);
-                items.AddRange(group.Where(x => x.i >= 0).Select(x => x.i));
+                items.AddRange(group.Where(p => p.Id >= 0));
                 items.AddRange(opp);
             }
             events[h] = items.ToArray();
@@ -213,27 +226,20 @@ internal sealed class Showdown
     {
         Span<double> cards = stackalloc double[52];
         cards.Clear();
-        var other = ranges[1-hero].Hands;
         double total = 0;
-        for (int j = 0; j < other.Length; ++j)
+        foreach (var h in live[1-hero])
         {
-            var h = other[j];
-            if ((h.Mask & blocked) != 0) continue;
-            double w = opp[j];
+            double w = opp[h.Id];
             total += w;
             cards[h.A] += w;
             cards[h.B] += w;
         }
-        var hands = ranges[hero].Hands;
-        var overlap = same[hero];
-        for (int i = 0; i < hands.Length; ++i)
+        Array.Clear(mass);
+        foreach (var h in live[hero])
         {
-            var h = hands[i];
-            int k = overlap[i];
-            double p = total - cards[h.A] - cards[h.B] + (k >= 0 ? opp[k] : 0);
-            mass[i] = (h.Mask & blocked) == 0 && p > 1e-13 * total ? p : 0;
+            double p = total - cards[h.A] - cards[h.B] + (h.Same >= 0 ? opp[h.Same] : 0);
+            mass[h.Id] = p > 1e-13 * total ? p : 0;
         }
-        Array.Clear(mass, hands.Length, ranges[hero].Width - hands.Length);
     }
 
     public void Accumulate(int[][] ranks)
@@ -298,17 +304,14 @@ internal sealed class Showdown
             return;
         }
 
-        var own = ranges[hero].Hands;
-        var other = ranges[1-hero].Hands;
-        var overlap = same[hero];
         Span<double> lower = stackalloc double[52];
         lower.Clear();
         double sum = 0;
-        foreach (int item in events![hero])
+        foreach (var h in events![hero])
         {
+            int item = h.Id;
             if (item < 0)
             {
-                var h = other[~item];
                 double w = opp[~item];
                 lower[h.A] += w;
                 lower[h.B] += w;
@@ -316,9 +319,7 @@ internal sealed class Showdown
             }
             else
             {
-                var h = own[item];
-                int k = overlap[item];
-                double twiceWins = sum - lower[h.A] - lower[h.B] + (k >= 0 ? opp[k] : 0);
+                double twiceWins = sum - lower[h.A] - lower[h.B] + (h.Same >= 0 ? opp[h.Same] : 0);
                 output[item] = Math.Clamp(twiceWins - mass[item], -mass[item], mass[item]);
             }
         }
