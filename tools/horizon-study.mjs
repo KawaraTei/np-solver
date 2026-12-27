@@ -4,10 +4,12 @@ import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { boardBytes, boardCatalog } from "./board-catalog.mjs";
 import { roundJson } from "./board-stats.mjs";
-import { actions, selection, split, improvement, advantage, across } from "../viewer/board-horizon.js";
+import { actions, selection, split, improvement, advantage, across, experiments } from "../viewer/board-horizon.js";
 
-const [library,output]=process.argv.slice(2);
-if (!library) throw Error("node tools/horizon-study.mjs <library> [report.json]");
+const args=process.argv.slice(2);
+const mode=experiments[Number(args.includes("--sizes"))];
+const [library,output]=args.filter(a=>a!=="--sizes");
+if (!library) throw Error("node tools/horizon-study.mjs <library> [report.json] [--sizes]");
 const catalog=JSON.parse(await readFile(join(library,"data","index.json")));
 const {book}=await boardCatalog(library,catalog,true);
 const read=async name=>JSON.parse(gunzipSync(await boardBytes(library,name)));
@@ -15,8 +17,10 @@ const sum=(items,fn)=>items.reduce((s,r)=>s+fn(r),0);
 const near=(a,b,e=.00015)=>assert(Math.abs(a-b)<e,a+" vs "+b);
 const show=(n,d=2)=>n==null?"—":(100*n).toFixed(d);
 const reports=[];
-const profiles=await read(book.profilesFile), holdings=await read(book.holdingsFile);
-assert.deepEqual(profiles.map(p=>p.id),book.boards.filter(b=>b.horizonFile).map(b=>b.id));
+const subjects=book.boards.filter(b=>b[mode.file]);
+assert(subjects.length,"Pack the paired runs before comparing.");
+const profiles=await read(book[mode.profiles]), holdings=await read(book[mode.hands]);
+assert.deepEqual(profiles.map(p=>p.id),subjects.map(b=>b.id));
 
 // Measure opposite changes in the two raise frequencies on the *same*
 // holding. These marginal changes do not identify a transition matrix.
@@ -43,8 +47,8 @@ function raiseShifts([small,big]) {
   }
   return result;
 }
-for (const subject of book.boards.filter(b=>b.horizonFile)) {
-  const data=await read(subject.horizonFile), counts=await read(subject.equityFile);
+for (const subject of subjects) {
+  const data=await read(subject[mode.file]), counts=await read(subject.equityFile);
   const {menu,later,board,stages}=data;
   assert.equal(data.source,book.source);
   assert.deepEqual(board,subject.cards.slice(0,3));
@@ -52,7 +56,9 @@ for (const subject of book.boards.filter(b=>b.horizonFile)) {
   const profile=profiles.find(p=>p.id===subject.id);
   assert.equal(profile.steps,stages.at(-1).steps);
   assert.equal(profile.previous,stages.at(-2)?.steps);
-  const raises=[];
+  const slots=decisions.flatMap(({slot},i)=>slot===i?[i]:[]);
+  assert.equal(slots.length,menu.flop.cbet.length);
+  const raises=new Map(slots.map(slot=>[slot,[]]));
   const checkpoints=[];
   for (const [k,stage] of stages.entries()) {
     const both=[stage.turn,stage.river];
@@ -81,11 +87,13 @@ for (const subject of book.boards.filter(b=>b.horizonFile)) {
         const response=both[arm].nodes[v.action.next].actions[0].frequency;
         near(sum(v.rows,r=>r.fold*r.chosen),v.total*response);
       }
-      const base={name,to,rate,change,play,reach,movement,overlap,drift};
+      const facing=slots.length>1?{cb:decisions[action.slot].to,slot:action.slot}:{};
+      const base={name,...facing,to,rate,change,play,reach,movement,overlap,drift};
       if (!last) return base;
       const summary=profile.moves[index];
       assert.equal(summary.name,name);
-      if (views[0].action.move==="Raise") raises.push(pairs);
+      assert.equal(summary.slot,action.slot);
+      if (views[0].action.move==="Raise") raises.get(action.slot).push(pairs);
       near(summary.all.movement,movement,1e-7);
       near(summary.all.overlap,overlap,1e-7);
       const table=holdings[subject.id][index];
@@ -129,20 +137,33 @@ for (const subject of book.boards.filter(b=>b.horizonFile)) {
         "↑", increases[0]?.combo,"↓",decreases[0]?.combo);
       return {...base,made:group("made"),draw:group("draw"),low,increases,decreases,refs};
     });
-    for (const field of ["play","reach"]) near(sum(moves.slice(1),m=>m[field]),0,1e-9);
+    for (const [i,s] of both.entries()) {
+      const check=s.nodes[decisions[0].id].actions[0];
+      assert.equal(check.move,"Check");
+      near(check.frequency+sum(slots,j=>moves[j].rate[i]),1,1e-6);
+    }
+    for (const slot of slots) {
+      const replies=moves.filter((m,i)=>decisions[i].slot===slot && i!==slot);
+      for (const i of [0,1]) near(sum(replies,m=>m.rate[i]),1,1e-6);
+      for (const field of ["play","reach"]) near(sum(replies,m=>m[field]),0,1e-9);
+    }
     checkpoints.push({steps:stage.steps,measures,moves});
   }
-  assert.equal(raises.length,2);
-  reports.push({id:subject.id,board,menu,later,checkpoints,offsets:raiseShifts(raises)});
+  const perBet=slots.map(slot=>{
+    assert.equal(raises.get(slot).length,2);
+    return {cb:decisions[slot].to,...raiseShifts(raises.get(slot))};
+  });
+  const {cb,...one}=perBet[0];
+  reports.push({id:subject.id,board,menu,later,checkpoints,offsets:slots.length===1?one:perBet});
 }
-assert(reports.length,"Pack the paired runs before comparing.");
 const directions=profiles[0].moves.map((m,i)=>{
   const groups=axis=>[...new Set(profiles.flatMap(p=>Object.keys(p.moves[i][axis])))].map(name=>{
     const {rows,tally}=across(profiles,i,axis,name);
     return {name,...tally,upOn:rows.filter(r=>r.status==="up").map(r=>r.id),
       downOn:rows.filter(r=>r.status==="down").map(r=>r.id)};
   });
-  return {name:m.name,all:across(profiles,i).tally,made:groups("made"),draw:groups("draw")};
+  const facing=reports[0].checkpoints[0].moves[i].cb;
+  return {name:m.name,cb:facing,all:across(profiles,i).tally,made:groups("made"),draw:groups("draw")};
 });
 if (output) await writeFile(output,roundJson({source:book.source,config:book.config,
   arms:["turn","river"],groupColumns:["category","weight0","weight1","rate0","rate1","weightedAbsoluteChange",

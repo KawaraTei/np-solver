@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { writeFile } from "node:fs/promises";
 import { gzipSync, gunzipSync } from "node:zlib";
-import { actions, selection, split } from "../viewer/board-horizon.js";
+import { actions, selection, split, experiments } from "../viewer/board-horizon.js";
 import { overlap } from "../viewer/board-study.js";
 import { boardBytes, filename } from "./board-catalog.mjs";
 import { roundJson } from "./board-stats.mjs";
@@ -44,7 +44,7 @@ function profile(id,{stages}) {
       const before=new Map(old?split(old.pairs,axis).map(g=>[g.name,g]):[]);
       return Object.fromEntries(split(now.pairs,axis).map(g=>[g.name,summarize(g,before.get(g.name))]));
     };
-    return {name:action.name,all:summarize(now,old),made:groups("made"),draw:groups("draw")};
+    return {name:action.name,slot:action.slot,all:summarize(now,old),made:groups("made"),draw:groups("draw")};
   });
   return {summary:{id,steps:current.steps,previous:previous?.steps,moves},hands};
 }
@@ -52,13 +52,19 @@ function profile(id,{stages}) {
 // One lazy, content-addressed file for the entire comparison. Rebuild
 // it from exactly the paired boards still present after each repack.
 export async function packProfiles(library,book,names) {
-  for (const key of ["profilesFile","holdingsFile"]) {
+  const sizes=[];
+  for (const mode of experiments) sizes.push(...await packExperiment(library,book,names,mode));
+  return sizes;
+}
+
+async function packExperiment(library,book,names,mode) {
+  for (const key of [mode.profiles,mode.hands]) {
     if (book[key]) names.delete(book[key]);
     delete book[key];
   }
   const profiles=[], holdings={};
-  for (const b of book.boards.filter(b=>b.horizonFile)) {
-    const data=JSON.parse(gunzipSync(await boardBytes(library,b.horizonFile)));
+  for (const b of book.boards.filter(b=>b[mode.file])) {
+    const data=JSON.parse(gunzipSync(await boardBytes(library,b[mode.file])));
     assert.equal(book.source,data.source);
     assert.deepEqual(b.cards.slice(0,3),data.board);
     const {summary:p,hands}=profile(b.id,data);
@@ -74,5 +80,5 @@ export async function packProfiles(library,book,names) {
     names.add(book[key]);
     return bytes.length;
   }
-  return [await save("profilesFile",profiles),await save("holdingsFile",holdings)];
+  return [await save(mode.profiles,profiles),await save(mode.hands,holdings)];
 }

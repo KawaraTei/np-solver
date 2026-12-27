@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { groupKey } from "../viewer/strategy.js";
+import { experiments } from "../viewer/board-horizon.js";
 import spec from "../viewer/boards-btn-bb.json" with { type: "json" };
 
 export const boardFile = /^b-[0-9a-f]{24}\.bin$/;
@@ -25,12 +26,14 @@ export async function boardCatalog(library, catalog, strict) {
   const names = new Set(files);
   assert.equal(names.size,files.length);
   assert(files.every(file=>boardFile.test(file)));
-  if (book.profilesFile) assert(names.has(book.profilesFile));
-  if (book.holdingsFile) assert(names.has(book.holdingsFile));
+  for (const mode of experiments) {
+    if (book[mode.profiles]) assert(names.has(book[mode.profiles]));
+    if (book[mode.hands]) assert(names.has(book[mode.hands]));
+  }
   for (const e of book.boards) {
     const b = spec.boards.find(b=>b.id===e.id);
     assert(names.has(e.file) && names.has(e.equityFile) && b && e.type===b.type);
-    if (e.horizonFile) assert(names.has(e.horizonFile));
+    for (const mode of experiments) if (e[mode.file]) assert(names.has(e[mode.file]));
     assert.deepEqual(e.cards,b.cards);
   }
   return {book, names};

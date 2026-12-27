@@ -168,6 +168,25 @@ internal static class BoardChecks
         var rules = new Rules(97.5, .05, 4);
         var checks = new BoardMenu([], [], false);
         var bet = new BoardMenu([75], [], false);
+        // All three flop bets compete for the same hands. At every size
+        // BB can fold, call, or add half / all of the pot after calling.
+        var menu = new BoardMenu([], [50,100], false, new([], [33,75,125], false));
+        var tree = new BoardGame(flop, weights, 5.5, rules, menu, 0, new(bet,bet));
+        tree.Train(3);
+        var joint = tree.Finish();
+        var btn = joint.Nodes[joint.Nodes[0].Actions.Single().Next!.Value];
+        Near(joint.Continuations.Length, 10);
+        Near(btn.Actions.Length, 4);
+        Near(btn.Actions.Sum(a=>a.Frequency), 1);
+        foreach (var (cb, amount) in btn.Actions.Skip(1).Zip(new[] {1.82,4.13,6.88}))
+        {
+            Near(cb.To, amount);
+            var bb = joint.Nodes[cb.Next!.Value];
+            Near(bb.Reach, cb.Frequency);
+            Near(bb.Actions.Length, 4);
+            Near(bb.Actions[2].To, amount + (5.5 + 2*amount)*.5);
+            Near(bb.Actions[3].To, amount + 5.5 + 2*amount);
+        }
         // If the river has no bets, dealing it explicitly must agree with
         // integrating out the remaining cards at the end of the turn.
         var shortcut = new BoardGame(flop, weights, 5.5, rules, checks, 0, new(bet, null));

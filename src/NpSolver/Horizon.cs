@@ -7,7 +7,7 @@ internal static partial class Batch
     // A controlled experiment, kept outside the ordinary street library.
     // Both arms use identical first two rounds, card removal and rake.
     public static void Horizon(string file, string library, string output, string mode, string id,
-        string stages, Action<string> log, CancellationToken cancel)
+        string stages, bool allSizes, Action<string> log, CancellationToken cancel)
     {
         if (mode is not ("turn" or "river")) throw new ArgumentException("Choose turn or river.");
         var book = JsonSerializer.Deserialize<Book>(File.ReadAllBytes(file), Json)!;
@@ -24,15 +24,17 @@ internal static partial class Batch
         var (initial, source) = StartBoard(book, index, data);
         var board = example.Cards[..3];
         double cutoff = BoardCards.EffectiveCutoff(board, initial.Ranges, book.Cutoff, book.MaxPairLoss);
-        var first = new BoardMenu([], book.Menu.RaisePot, false, new([], [book.Menu.Bets[0]], false));
+        var bets = allSizes ? book.Menu.Bets : [book.Menu.Bets[0]];
+        var first = new BoardMenu([], book.Menu.RaisePot, false, new([], bets, false));
         var betting = new BoardMenu([book.Menu.Bets[1]], [], false);
         var horizon = new BoardHorizon(betting, mode == "river" ? betting : null);
         var rules = new Rules(initial.Stack, index.Rake, index.Cap);
         string folder = Path.Combine(output, id);
+        if (allSizes) folder = Path.Combine(folder, "sizes");
         Directory.CreateDirectory(folder);
         var clock = Stopwatch.StartNew();
         var game = new BoardGame(board, initial.Ranges, initial.Pot, rules, first, cutoff, horizon);
-        log($"{id} {mode} ready, working set {Environment.WorkingSet / 1048576} MiB");
+        log($"{id} {mode} CB {string.Join("/", bets)} ready, working set {Environment.WorkingSet / 1048576} MiB");
         int completed = 0;
         foreach (int end in points)
         {
@@ -52,11 +54,15 @@ internal static partial class Batch
             double seconds = clock.Elapsed.TotalSeconds;
             SaveGzip(Path.Combine(folder, $"{mode}-{end}.json.gz"), new {version=2, street, horizon, seconds});
             var btn = r.Nodes[r.Nodes[0].Actions[0].Next!.Value];
-            var cb = btn.Actions.Single(a => a.Move == "Bet");
-            var bb = r.Nodes[cb.Next!.Value];
-            var replies = string.Join(" ", bb.Actions.Select(a => $"{a.Move}{a.To:F2}={100*a.Frequency:F2}%"));
+            var cbs = btn.Actions.Where(a => a.Move == "Bet").ToArray();
+            if (cbs.Length != bets.Length) throw new InvalidOperationException("CB amounts did not remain distinct.");
+            var lines = cbs.Select(cb => {
+                var bb = r.Nodes[cb.Next!.Value];
+                var replies = string.Join(" ", bb.Actions.Select(a => $"{a.Move}{a.To:F2}={100*a.Frequency:F2}%"));
+                return $"{cb.To:F2}bb={100*cb.Frequency:F2}% {replies}";
+            });
             log($"{id} {mode} {end} it {seconds:F1}s gain {100*r.Gain.Sum()/initial.Pot:F5}% pot " +
-                $"ev {r.Ev[0]:F6}/{r.Ev[1]:F6} CB={100*cb.Frequency:F2}% {replies}");
+                $"ev {r.Ev[0]:F6}/{r.Ev[1]:F6} CB={100*cbs.Sum(a=>a.Frequency):F2}% " + string.Join(" | ",lines));
         }
     }
 }

@@ -8,14 +8,18 @@ import { boardBytes, boardCatalog, filename } from "./board-catalog.mjs";
 import { startBoard, project } from "./board-pack.mjs";
 import { decodeRows } from "../viewer/board-data.js";
 import { packProfiles } from "./horizon-profile.mjs";
+import { experiments } from "../viewer/board-horizon.js";
 
-const [raw, library, ...ids]=process.argv.slice(2);
+const [raw, library, ...args]=process.argv.slice(2);
+const sizes=args.includes("--sizes");
+const ids=args.filter(a=>a!=="--sizes");
+const key=experiments[Number(sizes)].file;
 if (raw==="--ids") {
   console.log(spec.boards.map(b=>b.id).join(" "));
   process.exit(0);
 }
 if (!library || !ids.length || ids.length!==new Set(ids).size)
-  throw Error("node tools/horizon.mjs <comparisons or --check> <library> <board IDs...>");
+  throw Error("node tools/horizon.mjs <comparisons or --check> <library> [--sizes] <board IDs...>");
 const {entry,start,catalog}=await startBoard(library,spec);
 const index=await boardCatalog(library,catalog,true);
 assert(index,"Build the ordinary board book first.");
@@ -23,14 +27,14 @@ const {book,names}=index;
 for (const id of ids) assert(book.boards.some(b=>b.id===id),"Build the ordinary board first: "+id);
 if (raw==="--check") process.exit(0);
 const {menu:{bets,raisePot}}=spec;
-const menu={bets:[],raisePot,jam:false,flop:{lead:[],cbet:[bets[0]],jam:false}};
+const menu={bets:[],raisePot,jam:false,flop:{lead:[],cbet:sizes?bets:[bets[0]],jam:false}};
 const later={bets:[bets[1]],raisePot:[],jam:false};
 const folder=join(library,"boards");
-const original=new Set(book.boards.map(ex=>ex.horizonFile).filter(Boolean));
+const original=new Set(book.boards.map(ex=>ex[key]).filter(Boolean));
 
 for (const id of ids) {
   const example=book.boards.find(b=>b.id===id);
-  const dir=join(raw,id);
+  const dir=join(raw,id,sizes?"sizes":"");
   const files=await readdir(dir);
   const points=mode=>files.filter(name=>name.startsWith(mode+"-") && name.endsWith(".json.gz"))
     .map(name=>Number(name.slice(mode.length+1,-8))).sort((a,b)=>a-b);
@@ -71,12 +75,12 @@ for (const id of ids) {
   const stages=[];
   for (const n of steps) stages.push({steps:n,turn:await arm("turn",n),river:await arm("river",n)});
   const bytes=gzipSync(JSON.stringify({version:1,source:entry.digest,board,menu,later,stages}));
-  example.horizonFile=filename(bytes);
-  await writeFile(join(folder,example.horizonFile),bytes);
-  names.add(example.horizonFile);
+  example[key]=filename(bytes);
+  await writeFile(join(folder,example[key]),bytes);
+  names.add(example[key]);
   console.log(id,steps.join(" / "),bytes.length+" bytes");
 }
-for (const name of original) if (!book.boards.some(b=>b.horizonFile===name)) names.delete(name);
+for (const name of original) if (!book.boards.some(b=>b[key]===name)) names.delete(name);
 console.log("comparison",await packProfiles(library,book,names),"bytes");
 const temp=join(folder,"horizon-"+process.pid+".tmp");
 await writeFile(temp,JSON.stringify({...book,files:[...names]}));

@@ -2,6 +2,11 @@
 setlocal
 cd /d "%~dp0"
 set "subjects=%*"
+set "cb="
+if /i "%~1"=="--sizes" (
+  set "cb=--sizes"
+  set "subjects=%subjects:~8%"
+)
 if not defined subjects set "subjects=k-nine a-high"
 if /i "%subjects%"=="--all" (
   set "subjects="
@@ -9,19 +14,19 @@ if /i "%subjects%"=="--all" (
   if not defined subjects goto failed
 )
 set "points=120,240,480,720,960"
-node tools/horizon.mjs --check library %subjects%
+node tools/horizon.mjs --check library %cb% %subjects%
 if errorlevel 1 goto failed
 dotnet build -c Release src/NpSolver -p:UseSharedCompilation=false
 if errorlevel 1 goto failed
 for %%b in (%subjects%) do (
   for %%m in (turn river) do (
-    dotnet run -c Release --no-build --project src/NpSolver -- horizon viewer/boards-btn-bb.json library .local/horizon %%m %%b %points%
+    dotnet run -c Release --no-build --project src/NpSolver -- horizon viewer/boards-btn-bb.json library .local/horizon %%m %%b %points% %cb%
     if errorlevel 1 goto failed
   )
-  node tools/horizon.mjs .local/horizon library %%b
+  node tools/horizon.mjs .local/horizon library %cb% %%b
   if errorlevel 1 goto failed
 )
-node tools/horizon-study.mjs library .local/horizon/report.json
+node tools/horizon-study.mjs library .local/horizon/report%cb%.json %cb%
 if errorlevel 1 goto failed
 echo.
 echo Comparison is ready. Open the board list in Open-Viewer.cmd.

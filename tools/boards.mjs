@@ -6,6 +6,7 @@ import config from "../viewer/boards-btn-bb.json" with { type: "json" };
 import { boardBytes, boardCatalog, digest, filename } from "./board-catalog.mjs";
 import { project, overview, startBoard } from "./board-pack.mjs";
 import { packProfiles } from "./horizon-profile.mjs";
+import { experiments } from "../viewer/board-horizon.js";
 
 const [raw, library, ...ids] = process.argv.slice(2);
 if (!library) throw Error("node tools/boards.mjs <results> <library> [board IDs...]");
@@ -74,14 +75,17 @@ for (const example of selected) {
     return {file:await save(packed),packed,percent};
   }
   const {file, packed,percent} = await street("f",0,start,null);
-  const {horizonFile}=prior?.book.boards.find(b=>b.id===example.id && b.equityFile===equityFile)??{};
-  if (horizonFile) {
-    const old=await boardBytes(library,horizonFile);
-    files.add(horizonFile);
+  const previous=prior?.book.boards.find(b=>b.id===example.id && b.equityFile===equityFile);
+  const paired={};
+  for (const {file:key} of experiments) {
+    if (!previous?.[key]) continue;
+    const old=await boardBytes(library,previous[key]);
+    paired[key]=previous[key];
+    files.add(previous[key]);
     bytes+=old.length;
     maxBytes=Math.max(old.length,maxBytes);
   }
-  book.boards.push({...example,file,equityFile,horizonFile,summary,flop:{...overview(packed),
+  book.boards.push({...example,file,equityFile,...paired,summary,flop:{...overview(packed),
     iterations:packed.iterations,gap:percent,ev:packed.ev,gain:packed.gain}});
   console.log(example.id,summary.map(s=>s.count+" streets, "+s.nodes+" decisions, "+s.above+" at limit").join(" / "));
 }
