@@ -65,7 +65,8 @@ export async function inspector({state,example,pick,colors,dialog,modal,read,car
     return n;
   }
   function smallSample(r) {
-    return r.weight<.0001 || r.chosen>0 && r.chosen<.00001;
+    if (r.weight<.0001) return "この手の重みが0.01%未満です。頻度とEVは参考値です。";
+    if (r.chosen>0 && r.chosen<.00001) return "この手でこの額を選ぶ割合は、レンジ全体の0.001%未満です。";
   }
   function openHand(row) {
     scroll=dialog.scrollTop;
@@ -129,7 +130,7 @@ export async function inspector({state,example,pick,colors,dialog,modal,read,car
     if (limit<g.items.length) panel.append(button("さらに表示　"+limit+" / "+g.items.length,()=>{
       limit+=32; display(dialog.scrollTop);
     },"more-rows text-button"));
-    if (list.textContent.includes("※")) panel.append(note("※ 到達の少ない組み合わせです。"));
+    if (list.textContent.includes("※")) panel.append(note("※ この手の重みか、この額を選ぶ割合が小さい組です。"));
   }
   function detail(view,row) {
     const {combo:c,frequency,ev,weight,made,tags,delta}=row;
@@ -158,7 +159,8 @@ export async function inspector({state,example,pick,colors,dialog,modal,read,car
     panel.append(controls,variants,kinds,performance,
       note(play+" のEV "+signed(ev[index])+"bb"+(otherPlay<0?"":"（"+label(node.actions[otherPlay],node,true)+
         "との差 "+signed(ev[index]-ev[otherPlay])+"bb）")+"。この手の重み "+pct(weight)+"。"));
-    if (smallSample(row)) panel.append(el("p","caution","到達の少ない組み合わせです。頻度とEVは参考値です。"));
+    const caution=smallSample(row);
+    if (caution) panel.append(el("p","caution",caution));
     const effect=el("div","fold-change");
     const cards=el("strong","candidate-hand");
     cards.append(...pair(c));
