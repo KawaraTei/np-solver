@@ -179,7 +179,10 @@ export function riverInput(book, example, state, hand) {
     line.push(streets[d] + " " + trail.filter(t=>t.depth===d).map(t =>
       players[t.actor]+" "+label(t.action,t,true)).join(" → "));
   }
+  // Carry the river history as a display destination only. The solver
+  // must still receive the ranges and pot from the start of the street.
+  const river=trail.filter(t=>t.depth===2).map(({action:{move,to}})=>({move,to}));
   return {...book.menu, pot:street.pot, stack:street.stack, rake:book.rake, cap:book.cap,
     board:street.board.join(" "), oop,ip,hand,
-    source:{boardId:example.id, stack:book.stack, seats:players, line}};
+    source:{boardId:example.id, stack:book.stack, seats:players, line, river}};
 }

@@ -66,7 +66,7 @@ export function renderReport(solution, { card, el, button, press }) {
       status.gap.toFixed(5) + "bb。初期ポットの" + status.percent.toFixed(4) + "%です。" +
       (input.target ? "目標は" + input.target + "%です。" : "")),
     el("p", "secondary", "上のEVはリバー開始時点からの収支です。エクイティは相手の現在のレンジに対する取り分で、同着は半分として数えます。"));
-  let current, labels, rows, selected = input.hand, suit = null, valueMode = false;
+  let current, labels, rows, selected, suit = null, valueMode = false;
   const chosenBySeat = [];
   let byHand = false;
   $("#allMix").onclick = () => { byHand = false; actionBar(); };
@@ -74,7 +74,7 @@ export function renderReport(solution, { card, el, button, press }) {
   $("#strategy").onclick = () => { valueMode = false; grid(); };
   $("#showEv").onclick = () => { valueMode = true; grid(); };
 
-  function show(id) {
+  function show(id, pick, message="") {
     const returning = current && $("#path").getBoundingClientRect().top < 0;
     current = nodes[id];
     labels = describeActions(current);
@@ -83,11 +83,18 @@ export function renderReport(solution, { card, el, button, press }) {
       const stats = aggregate(current, indices);
       if (stats) rows.set(name, stats);
     }
-    selected = chosenBySeat[current.actor] ?? selected;
+    selected = handByName.get(pick) ?? pick ?? chosenBySeat[current.actor] ?? selected;
+    const exact = handByName.has(pick);
+    const i = exact ? hands.indexOf(pick) : -1;
+    suit = i>=0 && current.reach[i]>0 ? i : null;
+    if (pick && (!rows.has(selected) || (exact && suit==null)))
+      message="選んだ手札は再計算後のこの判断に残っていません。";
+    if (suit!=null) byHand=true;
+    $("#restoreNote").hidden=!message;
+    $("#restoreNote").textContent=message;
     if (!rows.has(selected))
       selected = [...rows].sort((a,b) => b[1].weight - a[1].weight)[0]?.[0];
     chosenBySeat[current.actor] = selected;
-    suit = null;
     const path = $("#path");
     path.replaceChildren();
     const trail = [];
@@ -217,5 +224,17 @@ export function renderReport(solution, { card, el, button, press }) {
       return p;
     }
   }
-  show(0);
+  // A user can change bet sizes or the effective stack before solving.
+  // Follow the actual moves and amounts, never the old action indices.
+  let start=0;
+  const path=input.source?.river;
+  if (Array.isArray(path)) for (const step of path) {
+    const move=nodes[start].actions.find(a=>a.move===step?.move && a.to===step?.to);
+    if (move?.next==null || !nodes[move.next].probability) {
+      show(0,null,"元の手順がこの条件にないため、リバー開始時を表示しています。");
+      return;
+    }
+    start=move.next;
+  }
+  show(start,input.hand);
 }

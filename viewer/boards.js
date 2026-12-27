@@ -52,11 +52,16 @@ function go(path,id=example.id,pick="") {
   if (hash !== location.hash) location.hash=hash;
   else refresh();
 }
-function recall() {
+function recall(requested) {
   if (state.end) return;
   const pick = suit?.combo.name || selected.name;
+  const note=$("#pickNote");
+  note.hidden=!requested || pick===requested;
+  if (!note.hidden) note.textContent="リンクの手札はこの判断に残っていません。"+selected.name+"を選択しました。";
   preferred.set(state.node.actor,pick);
   history.replaceState(null,"",route(example.id,moves,pick));
+  if (state.depth===2)
+    $("#editRiver").href="./river.html#boards/"+example.id+"/"+moves.join("")+"/"+pick;
 }
 function read(name) {
   if (!cache.has(name)) {
@@ -450,10 +455,8 @@ function render(pick) {
   $("#turn").hidden=$("#inspect").hidden=!!end;
   $("#end").hidden=!end;
   $("#editRiver").hidden=depth!==2;
-  if (depth===2) {
-    const start=state.trail.find(t=>t.depth===2)?.i ?? moves.length;
-    $("#editRiver").href="./river.html#boards/"+example.id+"/"+moves.slice(0,start).join("");
-  }
+  if (depth===2 && end)
+    $("#editRiver").href="./river.html#boards/"+example.id+"/"+moves.slice(0,-1).join("");
   accuracy();
   $("#info").disabled=false;
   if (end) ending();
@@ -467,7 +470,7 @@ function render(pick) {
     byHand=!!suit;
     details();
     grid();
-    recall();
+    recall(pick);
   }
 }
 async function init() {

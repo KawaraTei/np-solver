@@ -278,7 +278,7 @@ function fill(s) {
       !from.seats.every(s => ["SB","BB","UTG","HJ","CO","BTN"].includes(s))))
     throw Error("引き継ぎ元の形式が正しくありません");
   source = from || null;
-  hand = byClass.has(s.hand) ? s.hand : null;
+  hand = byClass.has(s.hand) || combos.some(c=>c.name===s.hand) ? s.hand : null;
   ranges = parsed;
   initial = parsed.map(r => r.slice());
   changes.length = 0;
@@ -295,7 +295,8 @@ function fill(s) {
     if (typeof source.id === "string" && Number.isFinite(source.probability) && rare(source))
       chain.append(el("span", "caution", "プリフロップ到達率 " + reaches(source) + "（参考）"));
     $("#carryNote").textContent = source.boardId ?
-      "リバー開始時のポットと両レンジです。頻度は各席で最大のコンボが100%になるよう換算しています。" :
+      "リバー開始時のポットと両レンジです。頻度は各席で最大のコンボが100%になるよう換算しています。"+
+      (source.river?.length?"計算後はボード表で選んだ判断を開きます。":"") :
       "引き継ぎ元はプリフロップ終了時です。フロップ・ターンの経過に合わせてレンジと金額を変更してください。" +
       (source.field ? " 途中で降りた席による手札の偏りは省略します。" :
         source.three ? " 降りた3人目の手札による偏りは省略します。" : "");
@@ -463,10 +464,10 @@ async function initialize() {
       const {follow,riverInput} = await import("./board-data.js");
       const book = await readJson("./data/boards.json");
       const b=book.boards.find(b=>b.id===id);
-      if (!b || !/^[0-7]{4,10}$/.test(move)) throw Error("ボードまたは手順を確認してください。");
+      if (!b || !/^[0-7]{4,15}$/.test(move)) throw Error("ボードまたは手順を確認してください。");
       const state = await follow(b,[...move].map(Number));
-      if (state.end || state.node!==state.street.nodes[0]) throw Error("リバーの開始時点を指定してください。");
-      $("#toBoards").href="./boards.html#"+id+"/"+move;
+      if (state.end || state.depth!==2) throw Error("リバーの判断を指定してください。");
+      $("#toBoards").href="./boards.html#"+id+"/"+move+(hand?"/"+encodeURIComponent(hand):"");
       $("#toBoards").textContent="‹ ボード表";
       $("#back").href="./#"+book.stack+"/"+book.opening+"-o-f/A5s";
       open(withDefaults(riverInput(book,b,state,hand)));
