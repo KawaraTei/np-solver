@@ -12,7 +12,7 @@ internal static partial class Batch
         if (mode is not ("turn" or "river")) throw new ArgumentException("Choose turn or river.");
         var book = JsonSerializer.Deserialize<Book>(File.ReadAllBytes(file), Json)!;
         var example = book.Boards.Single(b => b.Id == id);
-        if (!System.Text.RegularExpressions.Regex.IsMatch(id, "^[a-z][a-z0-9-]{0,47}$") || example.Cards.Length != 5)
+        if (!System.Text.RegularExpressions.Regex.IsMatch(id, "^[a-z][a-z0-9-]{0,47}$") || example.Cards.Length is not (3 or 5))
             throw new ArgumentException("Invalid board.");
         int[] points = stages.Split(',').Select(int.Parse).ToArray();
         if (points.Length == 0 || points[0] < 1 || !points.SequenceEqual(points.Distinct().Order()))
@@ -24,7 +24,12 @@ internal static partial class Batch
         var (initial, source) = StartBoard(book, index, data);
         var board = example.Cards[..3];
         double cutoff = BoardCards.EffectiveCutoff(board, initial.Ranges, book.Cutoff, book.MaxPairLoss);
-        var bets = allSizes ? book.Menu.Bets : [book.Menu.Bets[0]];
+        // An experiment may vary the flop alone. Never let an extra flop
+        // size change the shared turn or river bet.
+        var custom = book.Menu.Flop;
+        if (custom != null && (!allSizes || custom.Lead.Length != 0 || custom.Jam || custom.Cbet.Length == 0))
+            throw new ArgumentException("For a custom CB menu use --sizes, no leads and no jam.");
+        var bets = allSizes ? custom?.Cbet ?? book.Menu.Bets : [book.Menu.Bets[0]];
         var first = new BoardMenu([], book.Menu.RaisePot, false, new([], bets, false));
         var betting = new BoardMenu([book.Menu.Bets[1]], [], false);
         var horizon = new BoardHorizon(betting, mode == "river" ? betting : null);
@@ -32,6 +37,8 @@ internal static partial class Batch
         string folder = Path.Combine(output, id);
         if (allSizes) folder = Path.Combine(folder, "sizes");
         Directory.CreateDirectory(folder);
+        using var process = Process.GetCurrentProcess();
+        var cpuStart = process.TotalProcessorTime;
         var clock = Stopwatch.StartNew();
         var game = new BoardGame(board, initial.Ranges, initial.Pot, rules, first, cutoff, horizon);
         log($"{id} {mode} CB {string.Join("/", bets)} ready, working set {Environment.WorkingSet / 1048576} MiB");
@@ -61,7 +68,8 @@ internal static partial class Batch
                 var replies = string.Join(" ", bb.Actions.Select(a => $"{a.Move}{a.To:F2}={100*a.Frequency:F2}%"));
                 return $"{cb.To:F2}bb={100*cb.Frequency:F2}% {replies}";
             });
-            log($"{id} {mode} {end} it {seconds:F1}s gain {100*r.Gain.Sum()/initial.Pot:F5}% pot " +
+            double cpu = (process.TotalProcessorTime - cpuStart).TotalSeconds;
+            log($"{id} {mode} {end} it {seconds:F1}s CPU {cpu:F1}s gain {100*r.Gain.Sum()/initial.Pot:F5}% pot " +
                 $"ev {r.Ev[0]:F6}/{r.Ev[1]:F6} CB={100*cbs.Sum(a=>a.Frequency):F2}% " + string.Join(" | ",lines));
         }
     }
