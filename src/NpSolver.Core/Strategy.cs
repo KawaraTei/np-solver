@@ -15,11 +15,13 @@ internal sealed class Strategy
     private readonly double[][] regret;
     private readonly double[][] sum;
     private readonly double[] total;
+    private readonly bool sharedPlay;
     public int Count => Play.Length;
 
     public Strategy(int actions, int hands = Classes, Strategy? scratch = null)
     {
         Play = scratch?.Play ?? Matrix(actions, hands);
+        sharedPlay = scratch != null;
         Value = scratch?.Value ?? Matrix(actions, hands);
         regret = Matrix(actions, hands);
         sum = Matrix(actions, hands);
@@ -38,6 +40,26 @@ internal sealed class Strategy
         var second = Play[1];
         var x = regret[0];
         var y = regret[1];
+        // The final street restores two policies for each ordered runout
+        // on both traversals. The hands are independent; preserve the
+        // scalar reciprocal and multiplication order, including zero ties.
+        if (!average && Vector512.IsHardwareAccelerated && (total.Length & 7) == 0)
+        {
+            var zero = Vector512<double>.Zero;
+            var one = Vector512<double>.One;
+            var half = Vector512.Create(.5);
+            for (int i = 0; i < total.Length; i += 8)
+            {
+                var a = Vector512.Max(zero, Vector512.LoadUnsafe(ref x[i]));
+                var b = Vector512.Max(zero, Vector512.LoadUnsafe(ref y[i]));
+                var scale = a + b;
+                var any = Vector512.GreaterThan(scale, zero);
+                var inv = one / Vector512.ConditionalSelect(any, scale, one);
+                Vector512.ConditionalSelect(any, a * inv, half).StoreUnsafe(ref first[i]);
+                Vector512.ConditionalSelect(any, b * inv, half).StoreUnsafe(ref second[i]);
+            }
+            return;
+        }
         for (int i = 0; i < total.Length; ++i)
         {
             if (average && total[i] > 0)
@@ -196,6 +218,8 @@ internal sealed class Strategy
                 r.StoreUnsafe(ref old);
                 positive += Vector512.ConditionalSelect(mask, r, zero);
             }
+            // Scratch play will be restored before it is used again.
+            if (sharedPlay) continue;
             var any = Vector512.GreaterThan(positive, zero);
             var inv = Vector512<double>.One / Vector512.ConditionalSelect(any, positive, Vector512<double>.One);
             for (int a = 0; a < Count; a++)
