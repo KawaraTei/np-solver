@@ -1,6 +1,6 @@
 import { bb, pct } from "./strategy.js";
 import { label, players, streets, rareReach } from "./board-data.js";
-import { analyze, blockedHands, groups } from "./board-study.js";
+import { analyze, blockedHands, groups, compareRaises } from "./board-study.js";
 
 const percent = n => n==null ? "—" : pct(n);
 const signed = n => Math.abs(n)<.005 ? "0.00" : (n>0?"+":"−")+Math.abs(n).toFixed(2);
@@ -13,6 +13,7 @@ export async function inspector({state,example,pick,colors,dialog,modal,read,car
   const actor=players[node.actor], other=players[1-node.actor];
   const facing=node.facing>node.paid;
   const plays=node.actions.map((a,i)=>({...a,i})).filter(a=>["Raise","Bet","Jam"].includes(a.move));
+  const raises=plays.filter(a=>a.move==="Raise");
   const title=actor+" "+(facing?"レイズ":"ベット")+"の内訳";
   const panel=el("div","analysis");
   const note=text=>el("p","secondary",text);
@@ -28,11 +29,17 @@ export async function inspector({state,example,pick,colors,dialog,modal,read,car
   if (!panel.isConnected || !dialog.open) return;
   const results=new Map();
   let index=plays[0].i, axis="made", low=false, group, hand, limit=16;
-  let scroll=0;
+  let scroll=0, comparing=false, metric="rate";
   const denominator=()=> "構成比は"+label(node.actions[index],node,true)+"を選んだ全ての手に占める割合です。";
   function change(i) {
-    index=i;
-    if (!results.has(i)) results.set(i,analyze(street,node,i,counts));
+    comparing=i==="both";
+    if (comparing) {
+      if (low || !["made","draw"].includes(axis)) group=null;
+      if (axis!=="draw") axis="made";
+      low=false;
+    } else index=i;
+    for (const k of comparing?raises.map(a=>a.i):[i])
+      if (!results.has(k)) results.set(k,analyze(street,node,k,counts));
     display();
   }
   function segments(entries,active,choose,cls="") {
@@ -168,9 +175,100 @@ export async function inspector({state,example,pick,colors,dialog,modal,read,car
     }
     panel.append(note("内訳は各側の元の重みを分母にした上位4種類です。続行にはコールと再レイズを含みます。"));
   }
+  function comparison() {
+    const views=raises.map(a=>results.get(a.i));
+    const titles=raises.map(a=>label(a,node,true));
+    const sections=compareRaises(views,axis);
+    const selected=sections.find(g=>g.name===group);
+    const item=sections.flatMap(g=>g.pairs).find(p=>p.combo.id===hand);
+    const shortName=c=>{
+      const name=el("span","candidate-hand");
+      name.append(...pair(c));
+      return name;
+    };
+    function line(name,values,fn) {
+      const row=tableRow("group-line paired",[name,...values],fn);
+      if (!fn) row.classList.remove("analysis-head");
+      return row;
+    }
+    const raised=views[0].total+views[1].total;
+    const summary=el("div","analysis-rate");
+    summary.append(el("strong","","通常レイズ計 約"+pct(raised)),el("span","secondary","オールインを除く"));
+    const amounts=el("div","raise-totals");
+    for (const [i,a] of raises.entries()) {
+      const b=button("",()=>change(a.i));
+      b.style.setProperty("--size",colors[a.i]);
+      b.append(el("span","",titles[i]+" 計"+bb(a.to)),el("strong","",pct(views[i].total)));
+      amounts.append(b);
+    }
+    panel.append(summary,amounts);
+    const rare=titles.filter((_,i)=>views[i].total*node.reach<rareReach);
+    if (state.rare || rare.length) {
+      const subject=state.rare?"この手順には到達率0.1%未満の分岐があります。":
+        rare.join("・")+"はこのストリート開始からの到達率が0.1%未満です。";
+      panel.append(el("p","caution",subject+"頻度とEVは参考値です。"));
+    }
+    const controls=el("div","analysis-find");
+    const list=el("div","group-list");
+    if (item) {
+      controls.append(button("‹ "+(group?"手札一覧":"分類")+"に戻る",()=>{
+        hand=null;display(scroll);
+      },"text-button"),button("この手で表へ ›",()=>select(item.combo.name),"text-button"));
+      const row=item.rows[0];
+      const variants=el("div","variants");
+      const matches=views[0].rows.filter(r=>r.combo.hand===item.combo.hand).sort((a,b)=>a.combo.id-b.combo.id);
+      for (const r of matches) {
+        const b=button("",()=>{hand=r.combo.id;display();});
+        b.append(...pair(r.combo));
+        variants.append(press(b,r.combo.id===hand));
+      }
+      panel.append(controls,variants,note([row.made,...row.tags].join(" ／ ")));
+      list.append(tableRow("group-line paired",[shortName(item.combo),...titles]),
+        line("使用率",item.rows.map(r=>bar(r.frequency))),
+        line("構成比",item.rows.map((r,i)=>percent(ratio(r.chosen,views[i].total)))),
+        line("続行時の勝率",item.rows.map(r=>percent(r.equity))),
+        line("ΔFold (pt)",item.rows.map(r=>points(r.delta))),
+        line("EV (bb)",raises.map(a=>signed(row.ev[a.i]))));
+      panel.append(list,note("ΔFold は各額で"+other+"の応答を固定し、自分の手札と重なる組を除く前後のフォールド率の差です。勝率は各額で続行する相手が対象です。"));
+      if (row.weight<.0001) panel.append(note("この手札の到達は少なく、数値は参考値です。"));
+      return;
+    }
+    const mode=segments([["rate","使用率"],["share","構成比"]],metric,k=>{metric=k;display();});
+    if (selected) {
+      controls.append(button("‹ "+axes[axis]+"別",()=>{group=null;display();},"text-button"),mode);
+      panel.append(controls,el("strong","",selected.name+" · "+selected.pairs.length+"通り"));
+    } else {
+      if (depth<2) controls.append(segments([["made","役"],["draw","ドロー"]],axis,k=>{axis=k;display();}));
+      else controls.append(el("span","","現在の役"));
+      controls.append(mode);
+      panel.append(controls);
+    }
+    panel.append(note(metric==="rate"?"各行の手で、その額にレイズする割合です。":"それぞれの額にレイズした全ての手に占める割合です。"));
+    list.append(tableRow("group-line paired",[selected?"手札":axes[axis],...titles]));
+    if (selected) {
+      for (const p of selected.pairs.slice(0,limit)) {
+        const values=p.rows.map((r,i)=>metric==="rate"?r.frequency:ratio(r.chosen,views[i].total));
+        list.append(line(shortName(p.combo),values.map(bar),()=>openHand(p.rows[0])));
+      }
+    } else for (const g of sections)
+      list.append(line(g.name,g[metric].map(bar),()=>{group=g.name;limit=16;display();}));
+    panel.append(list);
+    if (selected && limit<selected.pairs.length) panel.append(button("さらに表示　"+limit+" / "+selected.pairs.length,
+      ()=>{limit+=32;display(dialog.scrollTop);},"text-button"));
+    panel.append(note("通常レイズに占める割合の高い順です。"+(axis==="draw"?"複合ドロー、単独のドロー、バックドアの順で分類します。":"")));
+  }
   function display(at=0) {
+    const options=plays.map(a=>[a.i,label(a,node,true)]);
+    if (raises.length===2) options.push(["both","2額比較"]);
+    const switches=segments(options,comparing?"both":index,change,"sizing");
+    if (comparing) {
+      panel.replaceChildren(subtitle(),switches);
+      panel.style.setProperty("--action","#187363");
+      comparison();
+      dialog.scrollTop=at;
+      return;
+    }
     const view=results.get(index);
-    const switches=segments(plays.map(a=>[a.i,label(a,node,true)]),index,change,"sizing");
     const summary=el("div","analysis-rate");
     summary.append(el("strong","",label(view.action,node,true)+" "+(facing?"計":"")+bb(view.action.to)),
       el("span","","全体の "+percent(view.total)));

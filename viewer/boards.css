@@ -215,6 +215,7 @@ button.break-row span:first-child {padding-inline:8px 0;border-left:5px solid va
 .analysis-find {padding-block:4px}
 .analysis .filter {flex:auto;max-width:64%}
 .analysis .filter button:last-child {flex:auto}
+.analysis .analysis-find .segments:not(.filter) button {flex:1 1 auto;min-width:52px;padding-inline:10px}
 .analysis .text-button {min-height:36px}
 .analysis .text-button .mini-card+.mini-card {margin-left:4px}
 .analysis .group-line,.analysis .candidate {display:grid;align-items:center;text-align:right;grid-template-columns:1fr 23% 23%;gap:11px;border-bottom:1px solid var(--edge);width:100%;min-height:42px}
@@ -242,6 +243,14 @@ button.break-row span:first-child {padding-inline:8px 0;border-left:5px solid va
 .analysis-metrics strong {font-size:1.05rem}
 .analysis .fold-change {padding-top:12px;border-top:1px solid var(--edge);flex-wrap:wrap}
 .analysis .positive {color:var(--mint)}
+.analysis .raise-totals {display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.analysis .raise-totals button {display:flex;gap:5px;align-items:center;flex-wrap:wrap;justify-content:space-between;background:#101722;border-radius:7px;box-shadow:inset 3px 0 var(--size);padding:9px 10px;min-height:43px}
+.analysis .raise-totals span {font-size:.86rem;color:var(--soft)}
+.analysis .paired {grid-template-columns:1fr 24% 24%}
+.analysis .variants button {min-height:37px}
+.analysis .paired .portion:nth-child(2) {background:linear-gradient(to left,#70412f var(--share),#172838 var(--share))}
+.analysis .paired .portion:nth-child(3) {background:linear-gradient(to left,#7b3646 var(--share),#172838 var(--share))}
+.analysis .paired:not(button):not(.analysis-head) {min-height:36px}
 .analysis .removed p {margin-top:2px}
 @media(hover:hover) {
   .analysis button:is(.candidate,.group-line):hover {background:#253b4d}
@@ -249,6 +258,8 @@ button.break-row span:first-child {padding-inline:8px 0;border-left:5px solid va
 }
 @media(max-width:780px) {
   .analysis .analysis-head {top:55px}
+  .analysis .raise-totals button {display:grid;grid-template-columns:1fr;justify-items:start;gap:2px}
+  .analysis .raise-totals strong {font-size:1rem}
   .analysis .group-line,.analysis .candidate {gap:5px}
   .analysis .candidate {font-size:.81rem}
   .analysis .candidate-hand {gap:2px}
@@ -269,5 +280,8 @@ button.break-row span:first-child {padding-inline:8px 0;border-left:5px solid va
   .analysis .segments button,.analysis .text-button,.analysis-metrics span,.analysis .analysis-head {font-size:.74rem}
   .analysis :is(.secondary,.caution),.analysis .fold-change {font-size:.77rem}
   .analysis .portion {padding-inline:2px}
+  .analysis .raise-totals button {padding-inline:9px 5px}
+  .analysis .raise-totals span {font-size:.74rem}
+  .analysis .analysis-find .segments:not(.filter) button {min-width:45px;padding-inline:7px}
   .analysis .fold-change {gap:3px}
 }

@@ -171,3 +171,21 @@ export function groups(study,key,lowOnly=false) {
   return [...bins.values()].map(g=>({...g,rate:g.chosen/g.weight,
     share:study.total?g.chosen/study.total:0})).sort((a,b)=>b.share-a.share || b.weight-a.weight);
 }
+
+// Hand strength and draw type stay fixed across sizes. Equity and removal
+// depend on the opponent's response, so only compare those per combo.
+export function compareRaises(views,axis) {
+  if (views.length!==2 || !["made","draw"].includes(axis)) throw Error("比較する額と分類を確認してください。");
+  const [left,right]=views;
+  const other=new Map(right.rows.map(r=>[r.combo.id,r]));
+  return groups(left,axis).map(g=>{
+    const pairs=g.items.map(a=>{
+      const b=other.get(a.combo.id);
+      if (!b || a.weight!==b.weight) throw Error("異なる判断のレンジは比較できません。");
+      return {combo:a.combo,rows:[a,b],weight:a.weight,chosen:a.chosen+b.chosen};
+    }).sort((a,b)=>b.chosen-a.chosen || b.weight-a.weight);
+    const weights=[g.chosen,pairs.reduce((sum,p)=>sum+p.rows[1].chosen,0)];
+    return {name:g.name,pairs,weight:g.weight,chosen:weights[0]+weights[1],rate:weights.map(w=>w/g.weight),
+      share:weights.map((w,i)=>views[i].total?w/views[i].total:null)};
+  }).sort((a,b)=>b.chosen-a.chosen || b.weight-a.weight);
+}

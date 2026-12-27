@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
 import { join } from "node:path";
 import { cards, combos, clashes, blocks, strength } from "../viewer/river-cards.js";
-import { features, reactions, blockedHands, matchup, analyze, groups } from "../viewer/board-study.js";
+import { features, reactions, blockedHands, matchup, analyze, groups, compareRaises } from "../viewer/board-study.js";
 import { follow } from "../viewer/board-data.js";
 
 const near=(a,b,epsilon=1e-10)=>assert(Math.abs(a-b)<=epsilon,a+" vs "+b);
@@ -57,6 +57,16 @@ if (folder) {
     near(fold,street.nodes[view.action.next].actions[0].frequency,.0002);
     near(groups(view,"made").reduce((s,g)=>s+g.share,0),1);
     near(groups(view,"draw",true).reduce((s,g)=>s+g.share,0),view.lowShare);
+    if (line==="01") {
+      const views=[view,analyze(street,node,i+1,counts)];
+      const pairs=compareRaises(views,"draw");
+      for (const [k,v] of views.entries()) {
+        near(pairs.reduce((s,g)=>s+g.rate[k]*g.weight,0),v.total);
+        near(pairs.reduce((s,g)=>s+g.share[k],0),1);
+      }
+      assert(pairs.every(g=>g.pairs.every(p=>p.rows.every(r=>r.combo===p.combo))));
+      assert.throws(()=>compareRaises(views,"blocker"));
+    }
     // Count all remaining boards independently of the native evaluator.
     const h=view.rows[0].combo;
     const v=view.rivals.find(r=>r.weight>0 && !clashes(r.combo,h)).combo;
