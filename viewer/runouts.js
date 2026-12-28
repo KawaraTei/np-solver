@@ -6,6 +6,8 @@ import {rangeEquity} from "./range-equity.js";
 import {getStudy,getTurn,turnRows,riverRows,studyRanges,regularPath} from "./runout-data.js";
 import {types,representatives} from "./runout-types.js";
 import {runoutNote} from "./runout-notes.js";
+import {examplePanel,selector,metricPicker,metricValue,spread} from "./runout-examples.js";
+import {strongThreshold} from "./range-equity.js";
 import {points,grid,segments,compareReport,guideReport,chartReport,betsReport,handsReport,qualityReport} from "./runout-report.js";
 
 const $=s=>document.querySelector(s),dialog=$("dialog");
@@ -65,18 +67,8 @@ function pickFlop() {
   modal("フロップを選択",list);
 }
 
-function pickStory() {
-  const list=el("div","flop-list stories");
-  for (const b of examples) {
-    const note=runoutNote(b);
-    if (!note) continue;
-    const link=button("",()=>go(b.id,note.turn,note.river));
-    const line=el("span");
-    line.append(...[...b.cards.slice(0,3),note.turn,note.river].map(c=>card(c,true)));
-    link.append(line,el("strong","",note.title));
-    list.append(link);
-  }
-  modal("実例と解説",list);
+function pickStory(initial) {
+  modal("実例と解説",examplePanel({examples,ctx,read,go,initial}));
 }
 
 function explain() {
@@ -112,9 +104,14 @@ const categories={
 function showCategories() {
   const {reps,river,turn}=ctx;
   const intro=el("div","explanation");
-  intro.append(el("p","","1枚に複数のタイプが当てはまることがあります。完成できる役はボードの形で判定します。「強い手の内訳」では、実際のレンジのうち勝率80%以上の手を役別に確認できます。"),
+  if (examples.length>1)
+    intro.append(button(examples.length+"フロップの代表例を比較",()=>pickStory(river?2:1),"text-action"));
+  const info=el("details");
+  info.append(el("summary","","分類と代表例の決め方"),
+    el("p","","1枚に複数のタイプが当てはまることがあります。完成できる役はボードの形で判定します。「強い手の内訳」では、実際のレンジのうち勝率"+100*strongThreshold+"%以上の手を役別に確認できます。"),
     el("p","","各タイプで、ほかの変化との重複が最も少ないカードから、下の3項目が平均に近い1枚を選びます。リバーでは両経路での差を合わせます。"),
     el("p","","各カードの出現確率で加重した平均です。BTNのベット率にはBBのチェック率も反映します。"));
+  intro.append(info,el("p","caption","表はタイプ内の加重平均です。表の下には"+(river?"経路差":"数値")+"の幅が最も大きい項目と、最小・最大のカードを示します。"));
   if (river) intro.append(el("p","","① ターン両者チェック　② BTN "+turn.lines[1].size+"%にBBコール"));
   for (const [key,label] of Object.entries(types)) {
     if (river && key==="draw") continue;
@@ -128,16 +125,9 @@ function showCategories() {
     title.append(pick);
     const lines=[[river?"①":"平均",...rep.center.map(pct)]];
     if (river) lines.push(["②",...rep.other.map(pct)]);
-    intro.append(grid(["","BTN勝率","BB先打ち","BTNベット"],lines));
+    intro.append(grid(["","BTN勝率","BB先打ち","BTNベット"],lines),spread(rep.members,pickCard));
   }
   modal("タイプ別の集計と分類方法",intro);
-}
-
-function selectControl(name,options) {
-  const box=el("select");
-  box.setAttribute("aria-label",name);
-  for (const [value,text] of Object.entries(options)) box.add(new Option(text,value));
-  return box;
 }
 
 function pickFromDeck(atRiver) {
@@ -145,13 +135,12 @@ function pickFromDeck(atRiver) {
   const current=atRiver?ctx.row.card:ctx.turn.board[3];
   const holder=el("div","deck-options"),list=el("div","deck-list"),headers=el("div","deck-head");
   const kinds=Object.fromEntries(Object.entries(types).filter(([key])=>rows.some(r=>r.flags.includes(key))));
-  const filter=selectControl("カードのタイプ",{"":"全タイプ",...kinds});
-  const metric=selectControl("比較する値",{eq:"BTN勝率",lead:"BB先打ち",bet:"BTNベット",btn:"BTN 80%以上",bb:"BB 80%以上",chance:"出現率"});
-  const values={eq:r=>r.eq,lead:r=>r.lead,bet:r=>r.bet,btn:r=>r.strong[1],bb:r=>r.strong[0],chance:r=>r.chance};
+  const filter=selector("カードのタイプ",{"":"全タイプ",...kinds});
+  const metric=metricPicker(true);
   const labels=atRiver?["カード","①","②","差 (pt)"]:["カード","BTN勝率","BB先打ち","BTNベット"];
   let sort=0,order=1;
   function redraw() {
-    const value=values[metric.value];
+    const value=metricValue(metric.value);
     const selected=rows.flatMap((r,i)=>{
       if (filter.value && !r.flags.includes(filter.value)) return [];
       const nums=atRiver?[value(r),value(r.other),value(r.other)-value(r)]:[r.eq,r.lead,r.bet];
@@ -239,7 +228,7 @@ function showBets(i) {
       $("#study-chart > .segments").children[j].click();
     },"ベット表の経路");
     $("#bets .caption").after(tabs);
-  } else $("#bets").replaceChildren(betsReport(ctx));
+  } else $("#bets").replaceChildren(betsReport(ctx,inspectHand));
 }
 
 function inspectHand(seat,combo) {
@@ -309,8 +298,8 @@ async function init() {
   book=await readJson("./data/boards.json");
   examples=book.boards.filter(b=>b.runoutFile);
   if (!examples.length) throw Error("ターン・リバーの比較は未収録です。");
-  $("#stories").hidden=!examples.some(runoutNote);
-  $("#stories").onclick=pickStory;
+  $("#stories").hidden=false;
+  $("#stories").onclick=()=>pickStory();
   addEventListener("hashchange",refresh);
   await refresh();
 }

@@ -6,7 +6,7 @@ import {boardBytes,filename} from "./board-catalog.mjs";
 import {percentage,project,overview} from "./board-pack.mjs";
 import {comparedBet} from "../viewer/board-data.js";
 import {rangeEquity} from "../viewer/range-equity.js";
-import {available,regularPath,studyRanges,turnMix} from "../viewer/runout-data.js";
+import {available,regularPath,studyRanges,turnDecision,turnMix} from "../viewer/runout-data.js";
 
 export const near=(a,b,tolerance=1e-8)=>assert(Math.abs(a-b)<=tolerance,a+" vs "+b);
 const round=x=>Math.round(x*1e6)/1e6;
@@ -138,6 +138,10 @@ export async function turnDetail(ctx,folder,card) {
     mixes:[mixes(r,r.nodes[0]),mixes(r,ip)],lines:[]};
   for (const node of [r.nodes[0],ip]) {
     const entries=turnMix(turn,node.actor);
+    const marginal=new Map(turnDecision(ctx.index,turn,row,node.actor).map(r=>[r.combo.id,r.weight]));
+    const massDiff=r.combos[node.actor].reduce((sum,id,i)=>sum+
+      Math.abs((marginal.get(id)||0)*node.reach-node.mass[i]),0);
+    near(massDiff,0,.00004);
     for (const [a,action] of node.actions.entries()) {
       const p=r.combos[node.actor].reduce((s,id,i)=>s+node.mass[i]*(entries.get(id)?.[a]||0),0)/node.reach;
       near(p,action.frequency,.00005);

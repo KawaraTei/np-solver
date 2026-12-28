@@ -1,12 +1,12 @@
 import {bb,pct} from "./strategy.js";
 import {cards,symbol} from "./river-cards.js";
 import {players,rareReach} from "./board-data.js";
-import {features} from "./board-study.js";
+import {features,groups} from "./board-study.js";
 import {button,el,press,pair} from "./board-ui.js";
 import {strongThreshold,handEquity} from "./range-equity.js";
 import {equityChart} from "./equity-chart.js";
 import {averages,weighted} from "./runout-types.js";
-import {turnMix,lineLabel} from "./runout-data.js";
+import {turnDecision,turnMix,lineLabel} from "./runout-data.js";
 
 const strong=100*strongThreshold+"%";
 const size=x=>typeof x==="number"?x+"%":x;
@@ -33,7 +33,8 @@ export function grid(headers,rows,cls="") {
   const body=table.createTBody();
   for (const [label,...values] of rows) {
     const row=body.insertRow();
-    const th=el("th","",label);
+    const th=el("th");
+    th.append(label);
     th.scope="row";
     row.append(th);
     for (const value of values) row.insertCell().append(value);
@@ -140,7 +141,49 @@ function response(point,sizes,s,root) {
     grid(["額","ベット率","Fold","Call","Raise"],rows,"responses"));
 }
 
-export function betsReport(ctx) {
+function betGroups({index,turn,row},seat,inspect) {
+  const panel=el("details","turn-groups");
+  panel.append(el("summary","",players[seat]+"の役・ドロー別のベット率"));
+  panel.ontoggle=()=>{
+    if (!panel.open || panel.childElementCount>1) return;
+    const board=turn.board.map(c=>cards.indexOf(c));
+    const hands=turnDecision(index,turn,row,seat).map(r=>({...r,...features(board,r.combo)}));
+    const select=el("select");
+    select.setAttribute("aria-label",players[seat]+"のベット額");
+    select.add(new Option("全ベット","0"));
+    for (const [i,amount] of turn.sizes.entries()) select.add(new Option(size(amount),i+1));
+    const bar=el("div","section-title"),report=el("div");
+    let key="made";
+    function draw() {
+      const j=+select.value;
+      const rows=hands.map(r=>({...r,chosen:r.weight*(j?r.mix[j]:1-r.mix[0])}));
+      const total=rows.reduce((v,r)=>v+r.chosen,0);
+      const classes=groups({rows,total},key);
+      const values=classes.map(g=>{
+        const label=el("span","group-name",g.name);
+        if (g.chosen>0) {
+          const {combo}=largest(g.items,r=>r.chosen);
+          const chip=button("",inspect(seat,combo));
+          chip.setAttribute("aria-label",players[seat]+" "+combo.name+"を比較");
+          chip.append(...pair(combo));
+          label.append(chip);
+        }
+        return [label,pct(g.weight),pct(g.rate),pct(g.chosen).slice(0,-1)];
+      });
+      report.replaceChildren(
+        caption((seat?"BBチェック後のBTN":"BBの先打ち")+"　"+select.selectedOptions[0].text+" "+pct(total)),
+        grid([key==="made"?"役":"ドロー","構成比","選択率","寄与 (pt)"],values),
+        caption("構成比はこの判断での手の割合、選択率はその中で"+(j?"選んだ額を":"")+"ベットする割合です。両者の積が全体のベット率への寄与です。手札を押すと各グループでベットに最も多く使う例を確認できます。"));
+    }
+    select.onchange=draw;
+    bar.append(segments(["役","ドロー"],0,i=>{key=i?"draw":"made";draw();},"ベットを分類する基準"),select);
+    panel.append(bar,report);
+    draw();
+  };
+  return panel;
+}
+
+export function betsReport(ctx,inspect) {
   const {river,path,row,index,turn}=ctx;
   const root=document.createDocumentFragment();
   const line=river?turn.lines[path]:index.start;
@@ -148,7 +191,10 @@ export function betsReport(ctx) {
   root.append(heading("ベット額と相手の対応"));
   if (river) root.append(caption("ターンの進め方を選んでリバーを比較します。"));
   root.append(caption("ポット "+bb(line.pot)+"　残り "+bb(line.stack)));
-  for (const s of [0,1]) response(p,river?line.sizes:turn.sizes,s,root);
+  for (const s of [0,1]) {
+    response(p,river?line.sizes:turn.sizes,s,root);
+    if (!river) root.append(betGroups(ctx,s,inspect));
+  }
   root.append(caption("右の3列は相手がその額にどう対応するかを示します。Raiseはオールインを含み、「—」は該当なしです。まれな額への対応は参考値です。"));
   if (river) {
     const link=el("a","replay","この経路をリバー解析で開く");

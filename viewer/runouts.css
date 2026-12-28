@@ -53,6 +53,12 @@ h3 {margin:14px 0 5px;font-size:.94rem;color:var(--soft)}
 .numbers td {white-space:nowrap;color:var(--white);font-weight:500;width:auto}
 .numbers.responses td:nth-child(2) {color:var(--mint);font-weight:650;border-right:1px solid #324357;padding-right:9px}
 .numbers.responses th:nth-child(2) {padding-right:9px}
+.turn-groups summary {cursor:pointer;color:var(--mint);padding:5px 0}
+.turn-groups .section-title {margin:8px 0}
+.turn-groups th:not(:first-child) {white-space:nowrap}
+.turn-groups th:first-child {width:42%}
+.group-name {display:flex;flex-wrap:wrap;align-items:center;gap:4px;line-height:1.4}
+.group-name button {display:flex;gap:3px;padding:4px 6px;background:#101926;border:1px solid #394961;border-radius:6px;min-height:33px;align-items:center}
 .numbers.comparison tbody td {font-weight:600}
 .numbers.comparison tr>:last-child {width:17%}
 .numbers.comparison th:not(:first-child) {width:22%}
@@ -85,8 +91,27 @@ select:focus-visible {outline:2px solid var(--mint)}
 .stories button>span .mini-card {margin:0;font-size:1rem}
 .stories button .mini-card:nth-child(n+4) {margin-left:10px}
 .stories strong {line-height:1.5;font-size:.93rem;font-weight:500}
+.examples-panel .segments {margin-bottom:10px}
+.examples-panel .segments button {flex:1;font-size:.87rem;padding-inline:4px;min-height:36px}
+.examples-panel .deck-options+.segments {margin-top:8px}
+.examples-panel .sort {font-size:.86rem;min-height:36px;color:var(--soft);padding:4px 8px;border:1px solid #40516a;border-radius:6px}
+.examples-panel .sort[aria-pressed=true] {color:var(--mint);border-color:var(--mint);background:var(--tint)}
+.example-labels,.cross-board>* {display:grid;grid-template-columns:41% 20% 20% 19%;width:100%;text-align:right;align-items:center}
+.example-labels {font-size:.82rem;padding:6px 0;color:var(--muted)}
+.example-labels span:first-child {text-align:left}
+.cross-board>* {font-size:.94rem;border-top:1px solid #36455a;min-height:45px}
+.cross-board button:hover {background:#1e2f44}
+.deal-label {display:grid;gap:3px;padding:6px 0;text-align:left}
+.deal-label small {color:var(--muted);font-size:.78rem}
+.cross-board .sequence {display:flex;gap:4px}
+.sequence .mini-card:nth-child(n+4) {margin-left:6px}
+.no-choice small {grid-column:2/-1;color:var(--muted)}
 .explanation {font-size:.94rem;color:var(--soft)}
-.explanation>p+p {margin-top:8px}
+.explanation p+p {margin-top:8px}
+.explanation summary {cursor:pointer;color:var(--mint);padding:6px 0}
+.within-type {display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:.86rem}
+.within-type>span {margin-right:auto}
+.within-type button {display:flex;align-items:center;gap:6px;background:#101926;border:1px solid #34445b;padding:5px 9px;border-radius:7px;min-height:36px}
 .explanation h3 {margin:0}
 .explanation .section-title {margin-top:16px;border-top:1px solid #394b60;padding-top:10px}
 dialog:has(.deck-list) {overflow:hidden}
@@ -144,6 +169,11 @@ dialog[open]:has(.deck-list),#body:has(.deck-list) {display:flex;flex-direction:
   #examples button {font-size:.89rem}
   #deck .section-title h2 {font-size:1rem}
   #body {padding:12px}
+  .cross-board>* {font-size:.85rem}
+  .within-type>span {width:100%}
+  .within-type button {flex:1;justify-content:center}
+  .cross-board .sequence {gap:2px}
+  .sequence .mini-card:nth-child(n+4) {margin-left:2px}
 }
 @media(max-width:380px) {
   main.wrap,.wrap {width:calc(100% - 16px)}
@@ -166,6 +196,10 @@ dialog[open]:has(.deck-list),#body:has(.deck-list) {display:flex;flex-direction:
   .hand-picker h3 {font-size:.86rem}
   #bets>.segments button,#study-chart>.segments button {font-size:.81rem}
   .deck-options select {font-size:.84rem;padding:3px}
+  .examples-panel .segments button {font-size:.81rem}
+  .cross-board>* {font-size:.79rem}
+  .example-labels {font-size:.78rem}
+  .cross-board .sequence {gap:1px}
   .deck-head button {font-size:.76rem}
   .deck-head,.deck-list button {padding:0 2px}
   .flop-list button {padding:8px}

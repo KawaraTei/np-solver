@@ -1,4 +1,5 @@
 import {cards,combos,blocks,formatRange} from "./river-cards.js";
+import {RiverChance} from "./river-solver.js";
 import {loadGroup,players} from "./board-data.js";
 import {bb} from "./strategy.js";
 import {cardTypes} from "./runout-types.js";
@@ -77,19 +78,46 @@ export async function getTurn(index,card,read=loadGroup) {
   return turn;
 }
 
-// Charts use the untrimmed range on both sides of a deal. The re-solve
-// uses the street-specific cutoff and normalizes again after card removal.
+// Action groups and re-solves use the same cut after removal as BoardRange.
+// The comparison charts use the untrimmed prior on both sides of a deal.
+function liveRanges(start,board,cutoff) {
+  const mask=board.map(c=>cards.indexOf(c));
+  return studyRanges(start).map(range=>{
+    for (const c of combos) if (blocks(c,mask)) range[c.id]=0;
+    const max=Math.max(...range);
+    if (!max) throw Error("このカードに残る手札がありません。");
+    return range.map(w=>w>=cutoff*max?w/max:0);
+  });
+}
+
+// At the second decision only hands with which BB checked remain. The
+// compatible mass for each BTN combo changes, even before BTN acts.
+export function turnDecision(index,turn,point,seat) {
+  const ranges=liveRanges(index.start,turn.board,point.cutoff);
+  if (seat) {
+    const lead=turnMix(turn,0);
+    for (const [id,x] of ranges[0].entries()) ranges[0][id]=x*(lead.get(id)?.[0]??0);
+  }
+  const mass=new Float64Array(combos.length);
+  new RiverChance(combos).evaluate(ranges[1-seat],mass);
+  const rows=[];
+  let total=0;
+  for (const [id,mix] of turnMix(turn,seat)) {
+    const weight=mass[id]*ranges[seat][id];
+    if (weight>0) {
+      total+=weight;
+      rows.push({combo:combos[id],weight,mix});
+    }
+  }
+  for (const row of rows) row.weight/=total;
+  return rows;
+}
+
 export function studyRiverInput(book,index,turn,card,path) {
   const line=turn.lines[path],point=line?.rivers.find(r=>r.card===card);
   if (!point) throw Error("比較したリバーのカードと経路を確認してください。");
   const board=[...turn.board,card];
-  const mask=board.map(c=>cards.indexOf(c));
-  const [oop,ip]=studyRanges(line).map(range=>{
-    for (const c of combos) if (blocks(c,mask)) range[c.id]=0;
-    const max=Math.max(...range);
-    if (!max) throw Error("このカードに残る手札がありません。");
-    return formatRange(range.map(w=>w>=point.cutoff*max?w/max:0));
-  });
+  const [oop,ip]=liveRanges(line,board,point.cutoff).map(formatRange);
   return {...book.menu,board:board.join(" "),stack:line.stack,pot:line.pot,rake:book.rake,cap:book.cap,oop,ip,
     source:{boardId:index.id,stack:book.stack,seats:players,line:[
       "BTN "+bb(book.open)+" → SB フォールド → BB コール",
