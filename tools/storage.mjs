@@ -1,8 +1,8 @@
-// Read the two catalogues, but never load the binary deals or strategy files.
+// Describe the assets referenced by the active catalogues.
 import assert from "node:assert/strict";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { boardCatalog } from "./board-catalog.mjs";
+import { viewerBoards } from "./runout-library.mjs";
 import { experiments } from "../viewer/board-horizon.js";
 
 const [library="library", cache, site] = process.argv.slice(2);
@@ -45,7 +45,7 @@ const result = {
   strategies:catalog.entries.length,
   data:split(data,await measure(data),catalog.entries.map(e=>e.file))
 };
-const boards = await boardCatalog(library,catalog,true);
+const boards = await viewerBoards(library,catalog,true);
 if (boards) {
   const folder = join(library,"boards");
   const sizes = await measure(folder);
@@ -55,6 +55,9 @@ if (boards) {
   const paired = book.boards.filter(b=>b[mode.file]);
   const files = new Set([book[mode.profiles], book[mode.hands], ...paired.map(b=>b[mode.file])].filter(Boolean));
   result.boards.threeSizesIncluded = {count:paired.length, ...total([...files].map(k=>sizes.get(k)))};
+  if (boards.runouts) result.boards.runoutsIncluded = {
+    count:book.boards.filter(b=>b.runoutFile).length,...total([...boards.runouts].map(k=>sizes.get(k)))
+  };
 }
 if (cache) result.cache = total([...(await measure(cache,true)).values()]);
 if (site) result.site = total([...(await measure(site,true)).values()]);

@@ -82,7 +82,7 @@ function table(ids, n, floatEv) {
   return data.subarray(0,i).toString("base64");
 }
 
-function percentage(pot,n,a,menu) {
+export function percentage(pot,n,a,menu) {
   if (a.move !== "Raise" && a.move !== "Bet") return;
   const bet = a.move === "Bet";
   const candidates = !bet ? menu.raisePot : !menu.flop ? menu.bets :

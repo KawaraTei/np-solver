@@ -2,7 +2,7 @@ import {cards} from "./river-cards.js";
 
 export const types = {
   over:"オーバーカード", brick:"ブリック", flush:"フラッシュ完成",
-  straight:"ストレート完成", pair:"ボードペア", draw:"新しいFD", high:"最高位より下のT〜K"
+  straight:"ストレート完成", pair:"ボードペア", draw:"新しいFD", high:"その他のT〜K"
 };
 const high = "AKQJT98765432";
 const runs = Array.from({length:10},(_,i)=>[...(high+"A").slice(i,i+5)]);
@@ -41,28 +41,34 @@ export function cardTypes(board,card) {
 
 // Use probability of the actual board card, not a uniform count of the
 // available names. No fold, call or check after this card weights the draw.
-export function weighted(rows,value) {
+export function weighted(rows,value,reach=()=>1) {
   let sum=0, mass=0;
   for (const item of rows) {
     const v=value(item);
     if (v==null) continue;
-    sum+=v*item.chance;
-    mass+=item.chance;
+    const weight=item.chance*reach(item);
+    sum+=v*weight;
+    mass+=weight;
   }
   return mass>0?sum/mass:null;
 }
 
-// A representative is a real card. Prefer a single change, then minimize
-// distance to the group's equity, lead and barrel rates (one point each).
+export function averages(rows) {
+  return [weighted(rows,r=>r.eq),weighted(rows,r=>r.lead),weighted(rows,r=>r.bet,r=>1-r.lead)];
+}
+
+// Use the same physical river on both paths. Prefer a single change, then
+// minimize distance to each path's equity, lead and barrel rates equally.
 export function representatives(rows) {
   return Object.keys(types).flatMap(key=>{
     const members=rows.filter(row=>row.flags.includes(key));
     if (!members.length) return [];
-    const stats=[r=>r.eq,r=>r.lead,r=>r.bet];
-    const center=stats.map(stat=>weighted(members,stat));
-    const score=r=>stats.reduce((sum,fn,i)=>sum+Math.abs(fn(r)-center[i]),0);
+    const center=averages(members);
+    const other=members[0].other && averages(members.map(m=>m.other));
+    const distance=(r,a)=>Math.abs(r.eq-a[0])+Math.abs(r.lead-a[1])+Math.abs(r.bet-a[2]);
+    const score=r=>distance(r,center)+(other?distance(r.other,other):0);
     const least=Math.min(...members.map(r=>r.flags.length));
     const choice=members.filter(r=>r.flags.length===least).sort((a,b)=>score(a)-score(b))[0];
-    return [{key,members,choice,center,chance:members.reduce((p,r)=>p+r.chance,0)}];
+    return [{key,members,choice,center,other,chance:members.reduce((p,r)=>p+r.chance,0)}];
   });
 }
