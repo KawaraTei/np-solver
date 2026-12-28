@@ -25,6 +25,8 @@ try
         Batch.Solve(Batch.ReadSettings(config), output, cache, Log, stop.Token, targets);
     else if (args is ["boards", var book, var lib, var result, .. var boards])
         Batch.Boards(book, lib, result, boards, Log, stop.Token);
+    else if (args is ["runout-study", var bookFile, var catalog, var original, var planFile, var root, var jobs])
+        Batch.RunoutStudy(bookFile, catalog, original, planFile, root, int.Parse(jobs), Log, stop.Token);
     else if (args is ["horizon", var specFile, var libPath, var studyFolder, var mode, var flop, var stages, .. var cbArgs]
         && cbArgs is [] or ["--sizes"] or ["--sizes", "--probe", _])
         Batch.Horizon(specFile, libPath, studyFolder, mode, flop, stages, cbArgs.Length>0,
@@ -41,6 +43,7 @@ try
     {
         Console.Error.WriteLine("NpSolver solve <config.json> <output folder> <cache folder> [stack or stack-tree] ...");
         Console.Error.WriteLine("NpSolver boards <config.json> <library> <result folder> [board IDs...] [--probe=n|--equity-only|--flop-only]");
+        Console.Error.WriteLine("NpSolver runout-study <boards.json> <library> <board results> <plan.json> <output> <workers>");
         Console.Error.WriteLine("NpSolver horizon <boards.json> <library> <result folder> turn|river <board ID> <steps,steps,...> [--sizes [--probe turn-bets|turn-raises]]");
         Console.Error.WriteLine("NpSolver cache <config.json> <cache folder> <stack>");
         Console.Error.WriteLine("NpSolver sizes <config.json> <library> <cache folder> <scan.json> <results folder>");

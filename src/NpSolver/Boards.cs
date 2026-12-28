@@ -16,6 +16,29 @@ internal static partial class Batch
         double Stack, double Reach, Limits Limits, BoardResult Result);
     private sealed record Showdowns(string Source, string[] Cards, double Cutoff, BoardEquity Counts);
 
+    // The same inputs must identify a street reached through the normal book
+    // and through a comparison of alternative public cards.
+    private static (Limits Limits, string Key) BoardInputs(Book book, IndexFile index, string source,
+        string? parent, BoardPass start, string[] board, int probe = 0)
+    {
+        int depth = board.Length - 3;
+        double cutoff = BoardCards.EffectiveCutoff(board, start.Ranges, book.Cutoff, book.MaxPairLoss);
+        var limits = new Limits(book.Menu, cutoff, index.Rake, index.Cap,
+            probe > 0 ? probe : book.Iterations[depth], book.Interval[depth],
+            probe > 0 ? 0 : book.TargetPercent[depth]);
+        string key = Hash(JsonSerializer.SerializeToUtf8Bytes(new {
+            version = "board-2", source, parent, start, board, limits
+        }, Json));
+        return (limits, key);
+    }
+
+    private static Street ReadStreet(string path)
+    {
+        using var input = File.OpenRead(path);
+        using var gz = new GZipStream(input, CompressionMode.Decompress);
+        return JsonSerializer.Deserialize<Street>(gz, Json)!;
+    }
+
     private static void SaveGzip<T>(string path, T value)
     {
         using var buffer = new MemoryStream();
@@ -113,21 +136,13 @@ internal static partial class Batch
             {
                 cancel.ThrowIfCancellationRequested();
                 string[] board = b.Cards[..(3 + depth)];
-                int n = probe > 0 ? probe : book.Iterations[depth];
-                double cutoff = BoardCards.EffectiveCutoff(board, start.Ranges, book.Cutoff, book.MaxPairLoss);
-                if (cutoff != book.Cutoff) log($"{b.Id}/{name} adjusted cutoff {cutoff:G4} after card removal");
-                var limits = new Limits(book.Menu, cutoff, index.Rake, index.Cap, n,
-                    book.Interval[depth], probe > 0 ? 0 : book.TargetPercent[depth]);
-                string key = Hash(JsonSerializer.SerializeToUtf8Bytes(new {
-                    version = "board-2", source, parent, start, board, limits
-                }, Json));
+                var (limits, key) = BoardInputs(book, index, source, parent, start, board, probe);
+                if (limits.Cutoff != book.Cutoff) log($"{b.Id}/{name} adjusted cutoff {limits.Cutoff:G4} after card removal");
                 string target = Path.Combine(path, name + ".json.gz");
                 BoardPass[]? next = null;
                 if (probe == 0 && File.Exists(target))
                 {
-                    using var input = File.OpenRead(target);
-                    using var gz = new GZipStream(input, CompressionMode.Decompress);
-                    var old = JsonSerializer.Deserialize<Street>(gz, Json)!;
+                    var old = ReadStreet(target);
                     if (old.Key == key) next = old.Result.Continuations;
                 }
                 if (next == null)
