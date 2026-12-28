@@ -161,7 +161,7 @@ export class Library {
   }
   overview(seat) {
     if (!this.overviews.has(seat)) {
-      const request = readJson("./data/" + seat + "-summary.json")
+      const request = readJson("./data/" + seat + "-summary.bin")
         .then(rows => new Map(rows.map(t => [t.stack, t])))
         .catch(err => { this.overviews.delete(seat); throw err; });
       this.overviews.set(seat, request);
@@ -173,7 +173,7 @@ export class Library {
     if (!this.cache.has(id)) {
       // Only IDs supplied by the catalogue's navigation tree become file names.
       if (![...headers.values()].some(t => t.nodes.some(n => n.id === id))) throw new Error("Unknown decision");
-      const promise = readJson("./data/" + id + "-hands.json").then(rows => {
+      const promise = readJson("./data/" + id + "-hands.bin").then(rows => {
         const group = new Map();
         for (const row of rows) {
           const t = headers.get(row.stack);
@@ -220,8 +220,16 @@ export class Library {
     return tree;
   }
 }
+export async function unpackResponse(response) {
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes[0]!==31 || bytes[1]!==139) return bytes;
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
 export async function readJson(path) {
   const response = await fetch(path);
   if (!response.ok) throw new Error(response.statusText);
+  if (path.endsWith(".bin")) return JSON.parse(new TextDecoder().decode(await unpackResponse(response)));
   return response.json();
 }

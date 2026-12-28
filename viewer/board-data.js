@@ -1,5 +1,5 @@
 import { combos, formatRange } from "./river-cards.js";
-import { bb } from "./strategy.js";
+import { bb, unpackResponse } from "./strategy.js";
 import { unpackBoard } from "./board-transfer.js";
 
 export const streets = ["フロップ", "ターン", "リバー"];
@@ -24,10 +24,7 @@ export async function loadGroup(name) {
   if (!/^b-[0-9a-f]{24}\.bin$/.test(name)) throw Error("計算ファイル名を確認してください");
   const res = await fetch("./data/" + name);
   if (!res.ok) throw Error("アクション表を読み込めませんでした");
-  const bytes = new Uint8Array(await res.arrayBuffer());
-  const raw = new Blob([bytes]).stream();
-  const stream = bytes[0] === 31 && bytes[1] === 139 ? raw.pipeThrough(new DecompressionStream("gzip")) : raw;
-  return unpackBoard(new Uint8Array(await new Response(stream).arrayBuffer()));
+  return unpackBoard(await unpackResponse(res));
 }
 
 function reader(data) {

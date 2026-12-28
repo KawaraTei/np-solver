@@ -6,7 +6,7 @@ import {unpackBoard} from "../viewer/board-transfer.js";
 // wire changes. Group like bytes together before gzip so sparse flags, high
 // bytes and recurring values can match even across different row lengths.
 export function boardTransfer(bytes) {
-  if (bytes.length < 96*1024) return bytes;
+  if (bytes.length < 24*1024) return bytes;
   const original=gunzipSync(bytes).toString("utf8");
   const street=JSON.parse(original);
   if (!street.nodes?.[0]?.table || street.floatEv) return bytes;

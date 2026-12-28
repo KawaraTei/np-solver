@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { gzipSync } from "node:zlib";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readFile, writeFile, mkdir, readdir } from "node:fs/promises";
@@ -29,7 +30,7 @@ const [cmd, folder = "library", arg] = process.argv.slice(2);
 const data = resolve(folder, "data");
 const group = "(?:UTG|HJ|CO|BTN|SB)(?:\\.field|\\.(?:HJ|CO|BTN|SB)\\.BB(?:\\.joint)?)?";
 const namePattern = new RegExp("^\\d+-" + group + "-[a-f0-9]{16}\\.json$");
-const packPattern = new RegExp("^(" + group + ")(?:-summary|(?:-(?:HJ|CO|BTN|SB|BB|[ocfrjl]))*-hands)\\.json$");
+const packPattern = new RegExp("^(" + group + ")(?:-summary|(?:-(?:HJ|CO|BTN|SB|BB|[ocfrjl]))*-hands)\\.bin$");
 const encode = value => Buffer.from(JSON.stringify(value));
 
 // Benchmarks are annotations, never solver inputs. Ship a row only with
@@ -120,7 +121,7 @@ function bundle(trees, catalog, prices) {
   const rows = trees.map(t => {
     const optimized = continuationValues(t, catalog);
     const nodes = t.nodes.map(({ own, actions, ...n }) => {
-      const file = n.id + "-hands.json";
+      const file = n.id + "-hands.bin";
       assert(packPattern.test(file));
       if (!details.has(file)) details.set(file, []);
       const values = n.level <= 2 && n.id !== "SB-BB-l" ? optimized?.get(n.id) : undefined;
@@ -137,8 +138,8 @@ function bundle(trees, catalog, prices) {
     return { stack: t.stack, opener: t.opener, history: [t.history.at(-1)], nodes };
   });
   const files = new Map();
-  files.set(trees[0].nodes[0].id + "-summary.json", encode(rows));
-  for (const [file, hands] of details) files.set(file, encode(hands));
+  files.set(trees[0].nodes[0].id + "-summary.bin", gzipSync(encode(rows)));
+  for (const [file, hands] of details) files.set(file, gzipSync(encode(hands)));
   return files;
 }
 
@@ -301,8 +302,8 @@ async function inspect(writeTo) {
     if (writeTo) {
       if (!trees.has(key(e))) trees.set(key(e), []);
       trees.get(key(e)).push(tree);
-      allowance.add(key(e) + "-summary.json");
-      for (const id of ids) allowance.add(id + "-hands.json");
+      allowance.add(key(e) + "-summary.bin");
+      for (const id of ids) allowance.add(id + "-hands.bin");
     }
   }
   assert.equal(priceRows, prices?.rows.size ?? 0, "Unknown decision in squeeze report");
