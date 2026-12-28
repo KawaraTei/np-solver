@@ -28,7 +28,9 @@ dialog:has(.equity-panel) .dialog-head {z-index:3}
 .eq-ticks span {top:calc(100% + 8px);transform:translateX(-50%)}
 .eq-rule {position:absolute;inset:0 auto 0 0;border-left:1px dashed #e0effcbb;pointer-events:none}
 .eq-dot {position:absolute;border:2px solid #111d2e;background:var(--seat);width:11px;height:11px;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none}
-.eq-subtitle {text-align:center;color:var(--soft);font-size:.875rem;margin:0 0 5px}
+.eq-subtitle,.eq-basis,.eq-action {text-align:center;color:var(--soft);font-size:.875rem}
+.eq-basis {margin:6px 0 4px}
+.eq-action {margin-top:4px;color:var(--muted)}
 .eq-sample {font-size:.95rem;gap:3px;padding:6px;min-height:39px;border-radius:6px;background:#0d1725}
 .eq-sample small {font-size:.856rem;margin-right:3px}
 .eq-sample strong {margin-left:auto}
@@ -44,6 +46,10 @@ button.eq-sample:hover {outline-color:var(--mint)}
 .eq-help {font-size:.9rem;line-height:1.62;margin-top:6px;color:var(--soft)}
 .eq-help summary {cursor:pointer;color:var(--mint);padding:6px 0}
 .eq-help p+p {margin-top:6px}
+@media(max-width:415px) {
+  .eq-seat {flex-direction:column;gap:1px;padding:4px}
+  .eq-seat span {font-size:.875rem}
+}
 @media(max-width:395px) {
   .eq-scores,.eq-readout {gap:6px}
   .eq-sample {font-size:.875rem}

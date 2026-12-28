@@ -10,7 +10,8 @@ import { groupKey as key, comboCount, comparisonSpots, directId, firstMix, Libra
 import { responseToThreeBet, threeBetReplies } from "./fold-response.mjs";
 import { continuationReader } from "./continuation.mjs";
 import { sizeReports, sizeGuide, seatGuide } from "./size-reports.mjs";
-import { boardCatalog, boardBytes, boardFile } from "./board-catalog.mjs";
+import { boardBytes, boardFile } from "./board-catalog.mjs";
+import { viewerBoards } from "./runout-library.mjs";
 
 const ui = fileURLToPath(new URL("../viewer/", import.meta.url));
 const assets = ["index.html", "mark.svg", "app.js", "strategy.js", "defense.js", "sizes.js", "raise-hands.js", "theme.css",
@@ -18,6 +19,7 @@ const assets = ["index.html", "mark.svg", "app.js", "strategy.js", "defense.js",
   "river-cards.js", "river-solver.js", "river-source.js", "boards-btn-bb.json",
   "boards.html", "boards.css", "boards.js", "board-data.js", "board-study.js", "board-inspector.js",
   "board-ui.js", "range-equity.js", "equity-chart.js", "equity-chart.css", "runout-types.js",
+  "runout-data.js", "runouts.html", "runouts.css", "runouts.js", "runout-report.js", "runout-notes.js",
   "board-horizon.js", "board-compare.js", "board-blockers.js", "board-cost.js", "board-cost-hands.js",
   "board-guide.js", "board-notes.js", "board-import.js", "hand-history.js", "history-match.js", "history-line.js"];
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml" };
@@ -156,7 +158,7 @@ async function servePack(name) {
   if (!seat && !sizing && !ranges && !postflop && name !== "index.json") throw new Error();
   const catalog = JSON.parse(await readFile(join(data, "index.json")));
   if (postflop) {
-    const boards = await boardCatalog(folder,catalog,false);
+    const boards = await viewerBoards(folder,catalog,false);
     if (!boards) return;
     if (name==="boards.json") return encode(boards.book);
     if (boards.names.has(name)) return boardBytes(folder,name);
@@ -166,7 +168,7 @@ async function servePack(name) {
     const rangeFiles = new Map();
     const sizes = await sizeReports(catalog, folder, false, rangeFiles);
     if (ranges) return rangeFiles.get(name);
-    return sizing ? encode(sizes.get(sizing)) : catalogBytes(catalog, sizes, await boardCatalog(folder,catalog,false));
+    return sizing ? encode(sizes.get(sizing)) : catalogBytes(catalog, sizes, await viewerBoards(folder,catalog,false));
   }
   const entries = catalog.entries.filter(e => key(e) === seat);
   if (!entries.length) throw new Error();
@@ -187,7 +189,7 @@ async function inspect(writeTo) {
   const catalog = JSON.parse(index);
   const rangeFiles = new Map();
   const sizes = await sizeReports(catalog, folder, true, rangeFiles);
-  const boards = await boardCatalog(folder,catalog,true);
+  const boards = await viewerBoards(folder,catalog,true);
   const packedIndex = await catalogBytes(catalog, sizes, boards);
   const prices = await priceStudies(catalog);
   let priceRows = 0;

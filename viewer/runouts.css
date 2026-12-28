@@ -1,0 +1,173 @@
+main.wrap,.wrap {max-width:1280px}
+#problem {margin:28px 0}
+#problem button+button {margin-left:16px}
+h2,.section-title h2 {font-size:1.04rem}
+h3 {margin:14px 0 5px;font-size:.94rem;color:var(--soft)}
+.panel {padding:16px;min-width:0}
+.stage-bar,#spot {display:flex;align-items:center;gap:14px}
+.stage-bar {padding:18px 0}
+#spot {gap:0 14px;flex-wrap:wrap;font-size:.93rem;color:var(--soft)}
+#spot span:first-child {color:var(--muted)}
+#stories {margin-left:auto;white-space:nowrap;font-weight:600}
+.insight {margin-bottom:12px;padding-bottom:11px;border-bottom:1px solid #354359}
+#study-guide .insight h2 {color:var(--mint)}
+#flop {gap:6px;font-size:1.14rem;line-height:1}
+#flop span:last-child {padding-left:4px;color:var(--muted)}
+.stage-bar .segments {flex:none}
+#screen[aria-busy=true] {pointer-events:none}
+#study-grid {display:grid;grid-template-columns:minmax(306px,.83fr) minmax(356px,1fr) minmax(360px,1.06fr);gap:16px;align-items:start}
+#rail,#results,#distribution {display:grid;gap:16px;min-width:0}
+#deck .board {gap:5px;justify-content:center;padding:3px 0 7px}
+#deck .board button,#deck .playing-card {width:clamp(39px,3.44vw,52px);height:clamp(53px,4.67vw,70px)}
+#board .active-card {outline:2px solid var(--mint);outline-offset:2px}
+#board button:not(:has(.playing-card)) {font-size:.76rem}
+#tags {display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}
+.tag {color:var(--mint);background:var(--tint);border-radius:5px;padding:3px 8px;font-size:.86rem}
+#card-note {color:var(--soft);font-size:.88rem}
+#card-note:not(:empty) {margin-top:6px}
+#deck .section-title {margin:10px 0 4px;gap:5px}
+#deck .section-title h2 {font-size:.94rem}
+.text-action {color:var(--mint);font-size:.9rem;min-height:36px;display:inline-flex;align-items:center;gap:4px}
+.text-action:hover,header a:hover {text-decoration:underline;text-underline-offset:3px}
+#examples {display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+#examples button,.flop-list button,.suits button {border-radius:7px;border:1px solid #334258;background:#101926;display:flex;align-items:center}
+#examples button {font-size:.83rem;line-height:1.3;gap:6px;text-align:left;padding:7px;min-height:43px}
+#examples .mini-card {font-size:1rem;min-width:25px}
+#examples [aria-pressed=true],.flop-list [aria-pressed=true],.suits [aria-pressed=true] {background:#133432;border-color:var(--mint)}
+@media (hover:hover) {
+  #examples button:hover,.flop-list button:hover,.suits button:hover,.deck-list button:hover {border-color:var(--mint)}
+}
+#categories {margin-top:7px}
+#study-guide {font-size:.91rem;line-height:1.65;color:var(--soft)}
+#study-guide h2 {color:var(--white)}
+#study-guide p {margin-top:9px}
+#study-guide .text-action {display:flex;width:fit-content;text-align:left}
+#study-guide a {border-top:1px solid var(--edge);margin-top:9px;padding-top:8px}
+.caption {color:#afbed2;line-height:1.52;font-size:.85rem;margin:6px 0}
+.numbers {width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums;margin:6px 0 10px}
+.numbers th,.numbers td {border-bottom:1px solid var(--line);padding:6px 3px;text-align:right}
+.numbers th {font-weight:500;color:var(--soft);white-space:normal}
+.numbers thead th {font-size:.84rem;line-height:1.35;color:var(--muted)}
+.numbers tr>:first-child {text-align:left;padding-left:0}
+.numbers tr>:last-child {padding-right:0}
+.numbers td {white-space:nowrap;color:var(--white);font-weight:500;width:auto}
+.numbers.responses td:nth-child(2) {color:var(--mint);font-weight:650;border-right:1px solid #324357;padding-right:9px}
+.numbers.responses th:nth-child(2) {padding-right:9px}
+.numbers.comparison tbody td {font-weight:600}
+.numbers.comparison tr>:last-child {width:17%}
+.numbers.comparison th:not(:first-child) {width:22%}
+.up {color:var(--mint)}
+.down {color:#ffbc83}
+.flat {color:var(--muted)}
+#bets>.segments,#study-chart>.segments {margin:10px 0;width:100%;gap:4px}
+#bets>.segments button,#study-chart>.segments button {flex:1;font-size:.86rem;min-height:36px;white-space:nowrap;padding:0 4px}
+.replay {display:block;padding:10px 5px;border:1px solid #41685e;color:var(--mint);border-radius:8px;text-align:center;margin-top:14px;font-size:.93rem;font-weight:600}
+.replay:hover {background:var(--tint)}
+.hand-picker {margin-top:18px;padding-top:14px;border-top:1px solid #3a485c}
+.hand-picker h3 {margin:0}
+select,#body input {font:inherit;font-size:.92rem;padding:5px 9px;border:1px solid #40516a;background:#101927;color:var(--white);border-radius:6px;min-height:38px}
+select:focus-visible {outline:2px solid var(--mint)}
+.suits {display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:12px 0}
+.suits button {min-height:37px;justify-content:center;gap:4px}
+.one-hand {font-size:.9rem}
+.one-hand .numbers {margin-bottom:5px}
+#quality {font-size:.87rem;line-height:1.64;color:var(--soft);padding:0 6px}
+#quality summary {cursor:pointer;color:var(--mint);min-height:33px}
+#quality p {margin:0 0 8px}
+.warn {color:#ffd597}
+#body {padding:15px 18px 19px}
+#body input {width:100%}
+.flop-list {display:grid;gap:6px}
+.flop-list button {gap:6px;padding:9px 14px;min-height:46px}
+.flop-list button span:last-child {margin-left:auto;font-size:.91rem}
+.stories button {display:grid;text-align:left;gap:3px}
+.stories button>span {display:flex;gap:5px}
+.stories button>span .mini-card {margin:0;font-size:1rem}
+.stories button .mini-card:nth-child(n+4) {margin-left:10px}
+.stories strong {line-height:1.5;font-size:.93rem;font-weight:500}
+.explanation {font-size:.94rem;color:var(--soft)}
+.explanation>p+p {margin-top:8px}
+.explanation h3 {margin:0}
+.explanation .section-title {margin-top:16px;border-top:1px solid #394b60;padding-top:10px}
+dialog:has(.deck-list) {overflow:hidden}
+dialog[open]:has(.deck-list),#body:has(.deck-list) {display:flex;flex-direction:column;min-height:0}
+.deck-options {display:flex;gap:8px}
+.deck-options select {flex:1;min-width:0}
+.deck-head,.deck-list button {display:grid;grid-template-columns:18% 26% 28% 28%;align-items:center;text-align:right;width:100%;padding:0 9px}
+.deck-head {border-bottom:1px solid #354359}
+.deck-head button {font-size:.85rem;min-height:38px;text-align:right;color:var(--mint)}
+.deck-head button:first-child,.deck-list .mini-card {text-align:left}
+.deck-list {overflow-y:auto;overscroll-behavior:contain}
+.deck-list button {min-height:40px;border-bottom:1px solid var(--edge);font-size:.94rem}
+.deck-list [aria-pressed=true] {background:var(--tint)}
+.deck-list .mini-card {font-size:1.03rem}
+@media(max-width:1200px) {
+  .wrap {width:calc(100% - 32px)}
+  .panel {padding:13px}
+  #study-grid,#rail,#results,#distribution {gap:12px}
+  #results .numbers,#distribution .numbers {font-size:.87rem}
+}
+@media(max-width:1100px) {
+  .wrap {max-width:936px}
+  #study-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #rail,#results,#distribution {display:contents}
+  #deck,#comparison {grid-row:1}
+  #study-chart,#bets {grid-row:2}
+  #study-chart {grid-column:2}
+  #hands {grid-row:3/5;grid-column:2}
+  #quality {grid-column:1}
+  #deck .board button,#deck .playing-card {width:46px;height:61px}
+  #spot {font-size:.86rem}
+}
+@media(max-width:750px) {
+  main.wrap,.wrap {max-width:528px;width:calc(100% - 24px)}
+  .topbar {gap:10px;min-height:52px}
+  .topbar h1 {font-size:.97rem;border:none;padding:0;white-space:nowrap}
+  .topbar .brand {font-size:0;gap:0}
+  .tools {gap:10px}
+  .tools #copy,.tools #normal {font-size:.85rem;padding:0}
+  .stage-bar {display:grid;grid-template-columns:auto auto;justify-content:space-between;gap:9px 5px;padding:12px 0}
+  #flop {font-size:1rem;min-height:41px;padding:0 10px;gap:3px;justify-content:center}
+  #spot {grid-column:1/-1;display:grid}
+  #stories {grid-column:2;grid-row:2;align-self:start;min-height:22px;font-size:.82rem}
+  #spot span:first-child {padding-right:80px}
+  #spot {grid-row:2}
+  .stage-bar .segments button {padding:0 14px}
+  #study-grid {display:flex;flex-direction:column;gap:12px;align-items:stretch}
+  #deck {order:0}
+  #comparison {order:1}
+  #study-chart {order:2}
+  #study-guide {order:3}
+  #bets {order:4}
+  #hands {order:5}
+  #quality {order:6}
+  #examples button {font-size:.89rem}
+  #deck .section-title h2 {font-size:1rem}
+  #body {padding:12px}
+}
+@media(max-width:380px) {
+  main.wrap,.wrap {width:calc(100% - 16px)}
+  .panel {padding:11px}
+  .tools {gap:7px}
+  .topbar {gap:6px}
+  .topbar h1 {font-size:.88rem}
+  .topbar .brand img {width:23px}
+  .tools #copy,.tools #normal {font-size:.79rem}
+  #spot {font-size:.81rem}
+  .stage-bar .segments button {padding:0 8px}
+  #deck .board button,#deck .playing-card {width:40px;height:55px}
+  #examples button {font-size:.81rem;gap:4px;padding:6px}
+  #deck .section-title h2 {font-size:.92rem}
+  #results .numbers,#distribution .numbers,.numbers thead th {font-size:.81rem}
+  .numbers th,.numbers td {padding:6px 2px}
+  .numbers.comparison th:not(:first-child) {width:21%}
+  .numbers.comparison tr>:last-child {width:16%}
+  .suits button {font-size:.9rem;gap:2px}
+  .hand-picker h3 {font-size:.86rem}
+  #bets>.segments button,#study-chart>.segments button {font-size:.81rem}
+  .deck-options select {font-size:.84rem;padding:3px}
+  .deck-head button {font-size:.76rem}
+  .deck-head,.deck-list button {padding:0 2px}
+  .flop-list button {padding:8px}
+  .flop-list button span:last-child {font-size:.82rem}
+}

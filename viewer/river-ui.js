@@ -446,7 +446,7 @@ $("#files").onclick = filePrompt;
 
 async function initialize() {
   $("#files").disabled = true;
-  const [d, id, move, hand] = location.hash.slice(1).split("/");
+  const [d, id, move, hand, path] = location.hash.slice(1).split("/");
   const catalog = await readJson("./data/index.json");
   const library = new Library(catalog);
   $("#toBoards").hidden=!catalog.boardCount;
@@ -459,7 +459,23 @@ async function initialize() {
     $("main").hidden = false;
     $("#files").disabled = false;
   };
-  if (d==="boards") {
+  if (d==="runout") {
+    try {
+      const {getStudy,getTurn,studyRiverInput}=await import("./runout-data.js");
+      const book=await readJson("./data/boards.json");
+      const index=await getStudy(book.boards.find(b=>b.id===id));
+      const turn=await getTurn(index,move);
+      if (!/^[01]$/.test(path)) throw Error("ターンの経路を確認してください。");
+      const data=studyRiverInput(book,index,turn,hand,Number(path));
+      $("#toBoards").href="./runouts.html#"+[id,move,hand,path].join("/");
+      $("#toBoards").textContent="カード比較";
+      $("#back").href="./#"+book.stack+"/"+book.opening+"-o-f/A5s";
+      open(withDefaults(data));
+    } catch (err) {
+      open(manual);
+      fail($("#error"),"引き継ぎに失敗しました。"+err.message);
+    }
+  } else if (d==="boards") {
     try {
       const {follow,riverInput} = await import("./board-data.js");
       const book = await readJson("./data/boards.json");

@@ -500,7 +500,8 @@ function render(pick) {
   $("#turn").hidden=$("#inspect").hidden=!!end;
   $("#equity").hidden=!!end;
   $("#runouts").hidden=!example.runoutFile;
-  $("#runouts").href="./runouts.html#"+example.id+(depth?"/"+s.board.slice(3).join("/"):"");
+  const called=depth===2 && example.runoutBetPath && moves.join("").startsWith(example.runoutBetPath);
+  $("#runouts").href="./runouts.html#"+example.id+(depth?"/"+s.board.slice(3).join("/"):"")+(called?"/1":"");
   $("#end").hidden=!end;
   $("#editRiver").hidden=depth!==2;
   if (depth===2 && end)

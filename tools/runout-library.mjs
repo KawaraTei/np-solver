@@ -5,6 +5,24 @@ import {gunzipSync} from "node:zlib";
 import assert from "node:assert/strict";
 import {boardBytes,boardCatalog,boardFile} from "./board-catalog.mjs";
 import {getStudy,getTurn,turnRows,riverRows,regularPath} from "../viewer/runout-data.js";
+import {follow} from "../viewer/board-data.js";
+
+// The ordinary viewer and the study share one canonical turn and two
+// river decisions. Check those links against the actual packed actions.
+async function checkBranch(b,path,start,row,read) {
+  const {street,node}=await follow(b,[...path].map(Number),read);
+  assert.equal(street.board.at(-1),row.card);
+  assert.equal(street.pot,start.pot);
+  assert.equal(street.stack,start.stack);
+  assert.equal(street.reach,start.reach);
+  const after=street.nodes[node.actions[0].next];
+  for (const [s,choice] of [node,after].entries()) {
+    assert.equal(choice.actor,s);
+    assert.equal(choice.actions.length,row.actions[s].length);
+    for (const [i,a] of choice.actions.entries())
+      assert(Math.abs(a.frequency-row.actions[s][i])<=.00000051,"Ordinary frequency mismatch: "+b.id+" "+path);
+  }
+}
 
 // Keep the extra book separate from the original 3,965 street starts.
 // A rebuild of the original book cannot silently point at an older solve.
@@ -37,7 +55,12 @@ export async function viewerBoards(library,catalog,strict) {
     for (const row of turnRows(index)) {
       assert(group.files.includes(row.file));
       const turn=await getTurn(index,row.card,read);
-      if (row.card===b.cards[3]) assert.equal(regularPath(index,turn,1),group.betPath);
+      if (row.card===b.cards[3]) {
+        assert.equal(regularPath(index,turn,1),group.betPath);
+        await checkBranch(b,index.path,index.start,row,read);
+        for (const [i,line] of turn.lines.entries())
+          await checkBranch(b,regularPath(index,turn,i),line,line.rivers.find(r=>r.card===b.cards[4]),read);
+      }
       assert(turn.lines[0].size===null && turn.lines[1].size!==null);
       riverRows(turn);
     }

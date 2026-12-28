@@ -20,7 +20,7 @@ function trace(seat,start) {
   return d;
 }
 
-export function equityChart(profile,{actor,name,select}={}) {
+export function equityChart(profile,{actor,name,select,inspect,view}={}) {
   const {seats}=profile;
   const root=el("div","eq-chart");
   const toolbar=el("div","eq-toolbar");
@@ -34,7 +34,7 @@ export function equityChart(profile,{actor,name,select}={}) {
   const header=el("div","eq-scores");
   for (const i of [0,1]) {
     const tile=el("div","eq-seat eq-seat-"+i);
-    tile.append(el("span","",players[i]+" 平均"),el("b","",pct(seats[i].mean)));
+    tile.append(el("span","",players[i]+" 全体平均"),el("b","",pct(seats[i].mean)));
     header.append(tile);
   }
   const axes=el("div","eq-axes");
@@ -68,13 +68,14 @@ export function equityChart(profile,{actor,name,select}={}) {
   stats.prepend(caption);
   const help=el("details","eq-help");
   help.append(el("summary","","チャートの読み方"),el("p","",
-    "各席の手を相手レンジへの勝率順に並べています。横幅はその手が残る重みと、相手に重ならない手を配れる確率の積で決まります。左右の手は同じ順位の例で、直接対戦した勝率ではありません。"),
-    el("p","","上位"+tail+"の平均は右端の"+tail+"だけの平均です。勝率"+threshold+"以上の割合は、各レンジのうちその水準に達する手の厚みです。"),
+    "各席の手を弱い順に並べています。各手の横幅には、この局面まで残る頻度と相手に配れる手の組み合わせを反映しています。左右の手はそれぞれのレンジで同じ順位にある例です。"),
+    el("p","","グラフを横になぞると、各位置の手と勝率を確認できます。「上位"+tail+"」で横軸の右端を拡大できます。上の全体平均は拡大しても変わりません。"),
     el("p","","残りのカードをすべて開いた場合の勝ちを1、引き分けを0.5とします。以後のベットやフォールド、レーキは含みません。同率の手は一例です。"));
-  let low=0, cursor=current?.rows?.length===1?
-    (current.rows[0].start+current.rows[0].end)/2:1-tailFraction;
+  let low=0, cursor=view?.position??(current?.rows?.length===1?
+    (current.rows[0].start+current.rows[0].end)/2:1-tailFraction);
   function point(q) {
     cursor=Math.min(1,Math.max(low,q));
+    if (view) Object.assign(view,{position:cursor,upper:low>0});
     const percent=+((cursor-low)*100/(1-low)).toFixed(4)+"%";
     guide.style.left=percent;
     const p=(100*cursor).toFixed(1);
@@ -82,18 +83,19 @@ export function equityChart(profile,{actor,name,select}={}) {
     const sample=seats.map(s=>atPercentile(s,cursor));
     plot.setAttribute("aria-valuetext","弱い方から"+p+"%。"+sample.map((r,i)=>
       players[i]+" "+r.combo.name+" "+pct(r.equity)).join("、"));
-    subtitle.textContent="弱い方から "+p+"% の手";
+    subtitle.textContent="弱い方から "+p+"%";
     readout.replaceChildren(...sample.map((r,i)=>{
       dots[i].style.left=percent;
       dots[i].style.top=y(r.equity)+"%";
-      const b=i===actor && select?button("",()=>select(r.combo.name)):el("div");
+      const onPress=inspect?inspect(i,r.combo):i===actor && select?()=>select(r.combo.name):null;
+      const b=onPress?button("",onPress):el("div");
       b.className="eq-sample eq-seat-"+i;
       b.append(el("small","",players[i]),...pair(r.combo),el("strong","",pct(r.equity)));
-      if (b.tagName==="BUTTON") b.setAttribute("aria-label",r.combo.name+"の戦略を開く");
+      if (onPress) b.setAttribute("aria-label",inspect?players[i]+" "+r.combo.name+"を比較":r.combo.name+"の戦略を開く");
       return b;
     }));
   }
-  function redraw(zoom) {
+  function redraw(zoom,restore=false) {
     low=zoom?1-tailFraction:0;
     press(all,!zoom);press(upper,zoom);
     plot.setAttribute("aria-valuemin",Math.round(low*100));
@@ -110,7 +112,7 @@ export function equityChart(profile,{actor,name,select}={}) {
     }
     for (const level of [0,25,50,75,100]) drawing.append(svg("path",{class:"eq-grid",d:"M0 "+level+"H100"}));
     for (const [i,s] of seats.entries()) drawing.append(svg("path",{class:"eq-line eq-seat-"+i,d:trace(s,low)}));
-    point(zoom && cursor<=low?1-tailFraction/2:cursor);
+    point(zoom && cursor<=low && !restore?1-tailFraction/2:cursor);
   }
   const locate=e=>{
     const rect=plot.getBoundingClientRect();
@@ -132,10 +134,14 @@ export function equityChart(profile,{actor,name,select}={}) {
       ...(current.rows.length===1?pair(current.rows[0].combo):[el("strong","",name)]),
       el("strong","",pct(current.equity)));
   }
-  root.append(toolbar,header,axes,subtitle,readout,stats);
+  root.append(toolbar,header,axes,subtitle,
+    el("div","eq-basis","相手レンジに対する各手の勝率"),readout);
+  if (select && actor!=null) root.append(el("p","eq-action",players[actor]+"の手を押すと戦略が開きます。"));
+  if (inspect) root.append(el("p","eq-action","手札を押すと、その手の勝率を比較できます。"));
+  root.append(stats);
   if (current) root.append(focus);
   root.append(help);
-  redraw(false);
+  redraw(!!view?.upper,true);
   return root;
 }
 

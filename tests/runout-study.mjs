@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
+import {existsSync} from "node:fs";
 import {join} from "node:path";
 import {gunzipSync} from "node:zlib";
-import {cardTypes,representatives} from "../viewer/runout-types.js";
+import {cardTypes,representatives,averages} from "../viewer/runout-types.js";
+import {getStudy,getTurn,riverRows,turnRows,studyRanges,studyRiverInput} from "../viewer/runout-data.js";
+import {solveRiver} from "../viewer/river-solver.js";
+import {strongGroups} from "../viewer/runout-report.js";
 import {cards,combos,parseRange,clashes,strength,blocks} from "../viewer/river-cards.js";
 import {nodeRanges,decodeRows,follow} from "../viewer/board-data.js";
 import {rangeEquity,atPercentile,handEquity,distribution} from "../viewer/range-equity.js";
@@ -25,6 +29,7 @@ near(bucket.top,.65); near(bucket.strong,.05); near(atPercentile(bucket,.91).equ
 const fixture=[{flags:["flush","over"],eq:.5,lead:.6,bet:.6,chance:.3},
   {flags:["flush"],eq:.55,lead:.6,bet:.6,chance:.7}];
 assert.equal(representatives(fixture).find(group=>group.key==="flush").choice,fixture[1]);
+near(averages([{chance:.25,lead:1,bet:0},{chance:.75,lead:.5,bet:.8}])[2],.8);
 
 const tied=rangeEquity(["As","Ks","Qs","Js","Ts"],[parseRange("2h3d"),parseRange("5h6d")]);
 near(tied.seats[1].top,.5);near(tied.seats[0].mean,.5);
@@ -70,6 +75,34 @@ if (library) {
         near(raw.seats[s].mean,seats[s].mean);
         near(raw.seats[s].top,seats[s].top);
       }
+    }
+  }
+  if (existsSync(join(library,"runouts.json"))) {
+    const refs=JSON.parse(await readFile(join(library,"runouts.json")));
+    const group=refs.boards.find(g=>g.id===b.id);
+    if (group) {
+      const index=await getStudy({...b,runoutFile:group.file},read);
+      const turn=await getTurn(index,b.cards[3],read);
+      assert.equal(turnRows(index).length,49);
+      assert.equal(riverRows(turn).length,48);
+      const final=riverRows(turn).find(r=>r.card===b.cards[4]);
+      const profiles=turn.lines.map(l=>rangeEquity(b.cards,studyRanges(l)));
+      const groups=strongGroups([b.cards,b.cards],profiles.map(p=>p.seats[1]));
+      for (const [i,point] of [final,final.other].entries()) {
+        const seat=profiles[i].seats[1];
+        near(seat.mean,point.eq,1e-6);
+        near(seat.strong,groups.reduce((sum,g)=>sum+g[i+1],0));
+        // Drive the independent JS tree from the exact ranges sent to the
+        // editable river page. Both turn paths must reproduce the C# rates.
+        const input=studyRiverInput(book,index,turn,final.card,i);
+        const solved=solveRiver({...input,target:0,iterations:point.steps});
+        for (const [s,actions] of point.actions.entries()) {
+          const node=solved.nodes[s];
+          assert.equal(node.actor,s);
+          for (const [j,x] of actions.entries()) near(node.actions[j].frequency,x,5e-5);
+        }
+      }
+      console.log("Packed turn and both editable river lines match independent equity and strategy calculations.");
     }
   }
 }
