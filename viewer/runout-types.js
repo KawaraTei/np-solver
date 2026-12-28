@@ -50,8 +50,16 @@ function relatedFilters(board,row) {
     labels.set(name.length===1?name+"持ち":name,(a,b)=>name.length===1?
       a[0]===name || b[0]===name:a[0]+b[0]===name || b[0]+a[0]===name);
   }
-  rankRule(rank);
-  if (!row.straightRanks.length && board.filter(c=>c[0]===rank).length<=2) rankRule(rank+rank);
+  // On a five-card straight, compare holdings that can beat the board
+  // by one rank or two. The last run is the wheel, below 65432.
+  const run=runs.findIndex(sequence=>sequence.every(r=>board.some(c=>c[0]===r)));
+  if (run>0) {
+    rankRule(runs[run-1][0]);
+    if (run>1) rankRule(runs[run-2].slice(0,2).join(""));
+  } else {
+    rankRule(rank);
+    if (!row.straightRanks.length && board.filter(c=>c[0]===rank).length<=2) rankRule(rank+rank);
+  }
   for (const name of row.straightRanks) rankRule(name);
   if (row.flags.includes("flush")||row.flags.includes("draw")) {
     const named=symbol(row.card).slice(1);

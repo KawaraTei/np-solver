@@ -35,6 +35,12 @@ const checks=sample(["QhTh","QsTc","AsAh"]).rows.map((r,i)=>({
 }));
 const qt=relatedActions(jRiver,jRow,checks).get("QT");
 near(qt.share,.5);near(qt.mix[0],.6);near(qt.mix[1],.4);
+const run=["7s","6s","5d","4h","3d"];
+const runRow={card:"3d",...cardTypes(run.slice(0,4),"3d")};
+assert.deepEqual(relatedHands(run,runRow,[sample(["9s8c","Ah8h"])]),[["8持ち",1],["98",.5]]);
+const wheel=["As","2h","3s","4c","5c"];
+assert.deepEqual(relatedHands(wheel,{card:"5c",...cardTypes(wheel.slice(0,4),"5c")},[sample(["7s6c"])]),
+  [["6持ち",1],["76",1]]);
 assert(cardTypes(["5s","4h","Kd"],"3c").straightRanks.includes("A2"));
 assert.throws(()=>tags("As 7d 2c","As"));
 assert.equal(turnPlan().length,13*49);
