@@ -11,13 +11,14 @@ import { responseToThreeBet, threeBetReplies } from "./fold-response.mjs";
 import { continuationReader } from "./continuation.mjs";
 import { sizeReports, sizeGuide, seatGuide } from "./size-reports.mjs";
 import { boardBytes, boardFile } from "./board-catalog.mjs";
+import { boardTransfer } from "./board-transfer.mjs";
 import { viewerBoards } from "./runout-library.mjs";
 
 const ui = fileURLToPath(new URL("../viewer/", import.meta.url));
 const assets = ["index.html", "mark.svg", "app.js", "strategy.js", "defense.js", "sizes.js", "raise-hands.js", "theme.css",
   "river.html", "river.css", "river-ui.js", "river-report.js", "river-worker.js",
   "river-cards.js", "river-solver.js", "river-source.js", "boards-btn-bb.json",
-  "boards.html", "boards.css", "boards.js", "board-data.js", "board-study.js", "board-inspector.js",
+  "boards.html", "boards.css", "boards.js", "board-data.js", "board-transfer.js", "board-study.js", "board-inspector.js",
   "board-ui.js", "range-equity.js", "equity-chart.js", "equity-chart.css", "runout-types.js",
   "runout-data.js", "runouts.html", "runouts.css", "runouts.js", "runout-report.js", "runout-notes.js",
   "runout-examples.js", "runout-actions.js", "runout-solve.js",
@@ -162,7 +163,7 @@ async function servePack(name) {
     const boards = await viewerBoards(folder,catalog,false);
     if (!boards) return;
     if (name==="boards.json") return encode(boards.book);
-    if (boards.names.has(name)) return boardBytes(folder,name);
+    if (boards.names.has(name)) return boardTransfer(await boardBytes(folder,name));
     return;
   }
   if (!seat) {
@@ -310,7 +311,7 @@ async function inspect(writeTo) {
     for (const name of boards.names) {
       allowance.add(name);
       const buf = await boardBytes(folder,name);
-      if (writeTo) await writeFile(join(writeTo,"data",name),buf);
+      if (writeTo) await writeFile(join(writeTo,"data",name),boardTransfer(buf));
     }
     if (writeTo) await writeFile(join(writeTo,"data","boards.json"),encode(boards.book));
   }

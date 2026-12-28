@@ -1,5 +1,6 @@
 import { combos, formatRange } from "./river-cards.js";
 import { bb } from "./strategy.js";
+import { unpackBoard } from "./board-transfer.js";
 
 export const streets = ["フロップ", "ターン", "リバー"];
 export const players = ["BB", "BTN"];
@@ -26,7 +27,7 @@ export async function loadGroup(name) {
   const bytes = new Uint8Array(await res.arrayBuffer());
   const raw = new Blob([bytes]).stream();
   const stream = bytes[0] === 31 && bytes[1] === 139 ? raw.pipeThrough(new DecompressionStream("gzip")) : raw;
-  return new Response(stream).json();
+  return unpackBoard(new Uint8Array(await new Response(stream).arrayBuffer()));
 }
 
 function reader(data) {
