@@ -18,47 +18,48 @@
   <div class="wrap topbar">
     <a class="brand" href="./"><img src="./mark.svg" alt="">NP Solver</a>
     <h1>ターン・リバー比較</h1>
-    <div class="tools"><a id="normal" href="./boards.html">ボード別</a>
-      <button id="copy" disabled aria-label="この比較のリンクをコピー">リンク</button>
-    </div>
+    <nav class="tools" aria-label="比較メニュー">
+      <a id="normal" href="./boards.html">ボード別</a>
+      <button id="stories" aria-haspopup="dialog" hidden>実例</button>
+      <button id="copy" disabled aria-label="リンクをコピー" title="リンクをコピー">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 007.5.5l3-3a5 5 0 00-7-7l-1.8 1.8M14 11a5 5 0 00-7.5-.5l-3 3a5 5 0 007 7l1.8-1.8"/></svg>
+      </button>
+      <span id="copied" role="status"></span>
+    </nav>
   </div>
 </header>
 <main class="wrap">
   <p id="loading" role="status">ボードを読み込んでいます…</p>
   <div id="problem" role="alert" hidden></div>
   <div id="screen" hidden>
-    <div class="stage-bar">
-      <button class="selector" id="flop" aria-haspopup="dialog"></button>
-      <div class="segments" role="group" aria-label="比較するストリート">
-        <button id="turn">ターン</button><button id="river">リバー</button>
-      </div>
-      <div id="spot"></div>
-      <button id="stories" class="text-action" aria-haspopup="dialog" hidden>実例と解説</button>
-    </div>
     <div id="study-grid">
-      <div id="rail">
-        <section class="panel" id="deck">
-          <div class="board" id="board"></div>
-          <div id="tags"></div>
-          <div id="card-note"></div>
-          <div class="section-title"><h2>タイプ別の代表例</h2>
-            <button class="text-action" id="all" aria-haspopup="dialog"></button>
+      <section id="runout-spot" aria-label="局面">
+        <div class="stage-bar">
+          <div id="spot"></div>
+          <div class="segments" role="group" aria-label="比較するストリート">
+            <button id="turn">ターン</button><button id="river">リバー</button>
           </div>
-          <div id="examples"></div>
-          <button id="categories" class="text-action" aria-haspopup="dialog">タイプ別の集計と分類方法</button>
-        </section>
-        <section class="panel" id="study-guide"></section>
-        <section id="quality"></section>
+        </div>
+        <div id="board"></div>
+        <div id="comparison"></div>
+      </section>
+      <div id="details">
+        <div id="tabs" role="group" aria-label="表示内容">
+          <button data-page="study-chart">エクイティ</button>
+          <button data-page="bets">ベット</button>
+          <button data-page="hands">ハンド</button>
+          <button data-page="examples">カード別</button>
+        </div>
+        <section id="study-chart" aria-label="エクイティチャート"></section>
+        <section id="bets" aria-label="ベットと応答" hidden></section>
+        <section id="hands" aria-label="ハンドの比較" hidden></section>
       </div>
-      <div id="results">
-        <section class="panel" id="comparison"></section>
-        <section class="panel" id="bets"></section>
-      </div>
-      <div id="distribution">
-        <section class="panel" id="study-chart"></section>
-        <section class="panel" id="hands"></section>
-      </div>
+      <section id="examples" aria-label="カード別"></section>
     </div>
+    <footer>
+      <a id="flop-table">フロップのアクション表</a>
+      <button id="quality" aria-haspopup="dialog">計算条件</button>
+    </footer>
   </div>
 </main>
 <dialog aria-labelledby="title">

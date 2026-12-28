@@ -1,20 +1,20 @@
 import {pct} from "./strategy.js";
 import {symbol} from "./river-cards.js";
 import {button,card,el,press} from "./board-ui.js";
-import {getStudy,getTurn,riverRows,turnRows} from "./runout-data.js";
+import {lineLabel,getStudy,getTurn,riverRows,turnRows} from "./runout-data.js";
 import {representatives,types,weighted} from "./runout-types.js";
-import {segments,points} from "./runout-report.js";
+import {segments,points,rateLabels,turnNames} from "./runout-report.js";
 import {runoutNote} from "./runout-notes.js";
 import {strongThreshold} from "./range-equity.js";
-import {rareReach} from "./board-data.js";
+
 
 const cut=100*strongThreshold+"%";
 const metrics={
-  eq:{label:"BTN勝率",value:r=>r.eq},
-  lead:{label:"BB先打ち",value:r=>r.lead},
-  bet:{label:"BTNベット",value:r=>r.bet,weight:r=>1-r.lead},
-  btn:{label:"BTN "+cut+"以上",value:r=>r.strong[1]},
-  bb:{label:"BB "+cut+"以上",value:r=>r.strong[0]},
+  eq:{label:rateLabels[0],value:r=>r.eq},
+  lead:{label:rateLabels[1],value:r=>r.lead},
+  bet:{label:rateLabels[2],value:r=>r.bet,weight:r=>1-r.lead},
+  btn:{label:"BTN EQ "+cut+"以上",value:r=>r.strong[1]},
+  bb:{label:"BB EQ "+cut+"以上",value:r=>r.strong[0]},
   chance:{label:"出現率",value:r=>r.chance}
 };
 export function selector(name,options) {
@@ -29,29 +29,46 @@ export function metricPicker(chance) {
 }
 export const metricValue=k=>metrics[k].value;
 
-// Annotate a mean with actual cards when it hides different outcomes.
-// For rivers the quantity being compared is the signed gap on each card.
-export function spread(members,pick) {
-  const river=!!members[0].other;
-  let best;
-  for (const k of ["eq","lead","bet"]) {
-    const {label,value,weight}=metrics[k];
-    const valid=members.filter(r=>!weight || weight(r)>=rareReach && (!river || weight(r.other)>=rareReach));
-    if (valid.length<2) continue;
-    const xs=valid.map(r=>({card:r.card,v:river?value(r.other)-value(r):value(r)})).sort((a,b)=>a.v-b.v);
-    const diff=xs.at(-1).v-xs[0].v;
-    if (!best || diff>best.diff) best={label,diff,low:xs[0],high:xs.at(-1)};
+function delta(value) {
+  return el("span",Math.abs(value)<.0005?"flat":value>0?"up":"down",points(value).slice(0,-2));
+}
+
+export function cardReport(ctx,state,pickCard,pickFromDeck) {
+  const {river,turn,reps,rows,row}=ctx;
+  const root=document.createDocumentFragment(),bar=el("div","section-title");
+  const metric=metricPicker(false),list=el("div","types");
+  metric.value=state.metric;
+  function draw() {
+    const {value,weight}=metrics[state.metric];
+    const ref=river?null:weighted(rows,value,weight);
+    const labels=river?turnNames(turn):[state.mean?"タイプ平均":"代表"];
+    const header=el("div","type-labels");
+    list.classList.toggle("by-turn",!river);
+    const first=river?(state.mean?"タイプ・枚数":"タイプ・代表"):"49枚平均　"+pct(ref);
+    header.append(...[first,...labels,"差 (pt)"].map(x=>el("span","",x)));
+    list.replaceChildren(header);
+    for (const rep of reps) {
+      const {choice,members,key}=rep;
+      const a=river?(state.mean?weighted(members,value,weight):value(choice)):ref;
+      const b=state.mean?weighted(river?members.map(r=>r.other):members,value,weight):value(river?choice.other:choice);
+      const label=el("span","type-label",types[key]);
+      if (state.mean || !river) label.append(el("small","",members.length+"枚"));
+      if (!state.mean) label.append(card(choice.card,true));
+      const link=button("",()=>state.mean?pickFromDeck(river,key):pickCard(choice.card,river));
+      if (!state.mean) press(link,choice.card===row.card);
+      link.append(label,...(river?[el("span","",pct(a))]:[]),el("span","",pct(b)),delta(b-a));
+      list.append(link);
+    }
   }
-  const group=el("div","within-type");
-  if (!best || best.diff<.0005) return group;
-  const label=best.label.endsWith("率")?best.label:best.label+"率";
-  group.append(el("span","",label+(river?"の差（②−①）":"")));
-  for (const p of [best.low,best.high]) {
-    const b=button("",()=>pick(p.card,river));
-    b.append(card(p.card,true),el("span","",river?points(p.v):pct(p.v)));
-    group.append(b);
-  }
-  return group;
+  metric.onchange=()=>{state.metric=metric.value;draw();};
+  const chooser=segments(["代表","平均"],+state.mean,i=>{state.mean=!!i;draw();},"タイプ別の集計");
+  const all=button("全"+rows.length+"枚",()=>pickFromDeck(river),"text-action all-cards");
+  all.id="all";
+  all.setAttribute("aria-haspopup","dialog");
+  bar.append(chooser,metric,all);
+  root.append(bar,list);
+  draw();
+  return root;
 }
 
 function sequence(board) {
@@ -125,11 +142,6 @@ export function examplePanel({examples,ctx,read,go,initial}) {
     else kind.value="over";
     const options=el("div","deck-options");
     options.append(kind,metric);
-    const intro=el("p","caption");
-    intro.textContent=river?
-      "ターンは①両者チェック、②BTNが最もよく使う額にBBがコール。差は同じリバーでの②−①です。":
-      "各フロップで全ターンの加重平均と、そのタイプの代表1枚を比較します。差は代表値から平均を引いた値です。";
-    const note=el("p","caption","CBはフロップのベット額です。BTNベットはBBチェック後の頻度です。");
     const source=segments(["ターンを"+symbol(fixed)+"に固定","通常表のターン"],same?0:1,k=>{
       same=k===0;load();
     },"比較に使うターン");
@@ -140,9 +152,9 @@ export function examplePanel({examples,ctx,read,go,initial}) {
     },"sort"),sorted);
     bar.append(count,sort);
     const labels=el("div","example-labels");
-    labels.append(...["ボード・額",river?"①":"平均",river?"②":"代表","差 (pt)"].map(label=>el("span","",label)));
+    labels.append(...["ボード",river?"X-X":"49枚平均",river?"X-B-C":"代表","差 (pt)"].map(label=>el("span","",label)));
     const list=el("div","cross-board");
-    body.replaceChildren(options,...(river?[source]:[]),intro,bar,labels,list,note);
+    body.replaceChildren(options,...(river?[source]:[]),bar,labels,list);
     let data,request=0;
     async function load() {
       const token=++request;
@@ -181,9 +193,10 @@ export function examplePanel({examples,ctx,read,go,initial}) {
         }
         const link=button("",()=>river?go(...r.path,ctx.path):go(...r.path));
         const info=el("span","deal-label");
-        info.append(label,el("small","","CB "+r.cb+"%"+(river?" · ② "+r.barrel+"%":"")));
-        link.append(info,el("span","",pct(r.a)),el("span","",pct(r.z)),el("span",
-          Math.abs(r.difference)<.0005?"flat":r.difference>0?"up":"down",points(r.difference).slice(0,-2)));
+        info.append(label,el("small","","F "+lineLabel({size:r.cb})));
+        const other=el("span","",pct(r.z));
+        if (river) other.append(el("small","","T "+lineLabel({size:r.barrel})));
+        link.append(info,el("span","",pct(r.a)),other,delta(r.difference));
         return link;
       }));
     }

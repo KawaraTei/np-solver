@@ -2,17 +2,18 @@ import {bb,pct} from "./strategy.js";
 import {cards,symbol} from "./river-cards.js";
 import {players,rareReach} from "./board-data.js";
 import {features,groups} from "./board-study.js";
-import {button,el,press,pair} from "./board-ui.js";
-import {strongThreshold,handEquity} from "./range-equity.js";
+import {button,el,press,pair,card} from "./board-ui.js";
+import {strongThreshold,handEquity,tailFraction} from "./range-equity.js";
 import {equityChart} from "./equity-chart.js";
-import {averages,weighted} from "./runout-types.js";
-import {turnDecision,turnMix,lineLabel} from "./runout-data.js";
+import {averages,relatedHands,relatedActions} from "./runout-types.js";
+import {turnDecision,turnMix,lineLabel,lineDescription} from "./runout-data.js";
 
 const strong=100*strongThreshold+"%";
 const size=x=>typeof x==="number"?x+"%":x;
 const caption=text=>el("p","caption",text);
-const heading=text=>el("h2","",text);
-const routes=turn=>"ターン　① 両者チェック　② "+size(turn.lines[1].size)+"にコール";
+const tail=100*tailFraction+"%";
+export const rateLabels=["BTN EQ","BB ベット","BTN ベット"];
+export const turnNames=turn=>turn.lines.map(lineLabel);
 const signed=x=>Math.abs(x)<.0005?"0.0":(x>0?"+":"−")+(100*Math.abs(x)).toFixed(1);
 export const points=x=>signed(x)+"pt";
 export function segments(labels,choice,on,title) {
@@ -29,7 +30,7 @@ export function segments(labels,choice,on,title) {
 export function grid(headers,rows,cls="") {
   const table=el("table","numbers "+cls);
   const head=table.createTHead().insertRow();
-  for (const h of headers) head.append(el("th","",h));
+  for (const h of headers) { const th=el("th"); th.scope="col"; th.append(h); head.append(th); }
   const body=table.createTBody();
   for (const [label,...values] of rows) {
     const row=body.insertRow();
@@ -46,84 +47,52 @@ function compare(labels,rows) {
   return grid(["",...labels,"差 (pt)"],rows.map(([label,a,b,format=pct])=>{
     const diff=b-a;
     const delta=el("span",Math.abs(diff)<.0005?"flat":diff>0?"up":"down",signed(diff));
-    return [label,format(a),format(b),format===bb?"—":delta];
+    return [label,format(a),format(b),delta];
   }),"comparison");
 }
 
-export function compareReport(ctx) {
-  const {river,row,turn,index,priors,rows}=ctx;
-  const root=document.createDocumentFragment();
-  const title=el("div","section-title");
-  title.append(heading(river?"同じリバーでの経路差":"ターン49枚との比較"));
-  root.append(title);
+export function historyLabel(line) {
+  const label=el("span","notation",lineLabel(line));
+  label.title=lineDescription(line);
+  label.setAttribute("aria-label",label.title);
+  return label;
+}
+
+function meter(value,seat) {
+  const label=el("div","value eq-seat-"+seat,pct(value));
+  const track=el("div","track"),fill=el("div");
+  fill.style.width=value*100+"%";
+  track.append(fill);
+  label.append(track);
+  return label;
+}
+
+export function compareReport({river,row,turn,index,rows}) {
+  const labels=river?turn.lines.map(historyLabel):["49枚平均",card(row.card,true)];
+  const other=river?row.other:row;
+  const base=river?[row.eq,row.lead,row.bet]:averages(rows);
+  const current=[other.eq,other.lead,other.bet];
+  const summary=rateLabels.map((title,i)=>{
+    const seat=i===1?0:1;
+    const name=el("span","metric",title);
+    if (i===2) name.append(el("small","","BBチェック後"));
+    const d=current[i]-base[i];
+    return [name,meter(base[i],seat),meter(current[i],seat),
+      el("span",Math.abs(d)<.0005?"flat":d>0?"up":"down",signed(d))];
+  });
+  const table=grid(["ターン",...labels,"差 (pt)"],summary,"headline");
+  const cols=table.tHead.rows[0].cells;
   if (river) {
-    const [a,b]=turn.lines;
-    const [q,r]=priors.map(p=>p.seats[1].mean);
-    const m=row.other;
-    root.append(caption("ターンはBBチェックから、① BTNもチェック、② BTN "+size(b.size)+"にBBコール。差は②−①です。"),
-      compare(["①チェック","②コール"],[
-        ["経路の頻度",a.reach,b.reach],["ポット",a.pot,b.pot,bb],
-        ["直前のBTN勝率",q,r],["リバーのBTN勝率",row.eq,m.eq],
-        ["この1枚の効果",row.eq-q,m.eq-r,points],
-        ["BTN "+strong+"以上",row.strong[1],m.strong[1]],
-        ["BB "+strong+"以上",row.strong[0],m.strong[0]],
-        ["BB 先打ち",row.lead,m.lead],["BTN ベット",row.bet,m.bet]
-      ]));
+    turn.lines.forEach((line,i)=>cols[i+1].append(el("small","",bb(line.pot))));
+    cols[0].append(el("small","","ポット"));
   } else {
-    const [eq,lead,bet]=averages(rows);
-    root.append(caption("フロップでこの経路を通る頻度は"+pct(index.start.reach)+"。ポットは"+bb(index.start.pot)+"です。"),
-      compare(["全体平均",symbol(row.card)],[
-        ["BTN 勝率",eq,row.eq],
-        ["BTN "+strong+"以上",weighted(rows,r=>r.strong[1]),row.strong[1]],
-        ["BB "+strong+"以上",weighted(rows,r=>r.strong[0]),row.strong[0]],
-        ["BB 先打ち",lead,row.lead],["BTN ベット",bet,row.bet]
-      ]),caption("平均は各カードの出現確率で加重。差は"+symbol(row.card)+"から平均を引いた値です。"));
+    cols[0].append(el("small","",bb(index.start.pot)));
   }
-  root.append(caption("「"+strong+"以上」は相手レンジへの勝率が"+strong+"以上の手の割合。BTNのベット率はBBチェック後。"));
-  return root;
+  return table;
 }
 
 function largest(rows,value) {
   return rows.reduce((a,b)=>value(a)>=value(b)?a:b);
-}
-
-export function guideReport(ctx) {
-  const {river,row,rows,priors,turn,index,jump}=ctx;
-  const root=document.createDocumentFragment();
-  const add=text=>root.append(el("p","",text));
-  const c=symbol(row.card);
-  const eq=priors[0].seats[1].mean;
-  root.append(heading(river?"経路による差の読み方":c+"での変化"));
-  if (river) {
-    const b=priors[1].seats[1].mean;
-    const effect=(row.other.eq-b)-(row.eq-eq);
-    add("BTNの勝率差は、ターン終了時に"+points(b-eq)+"。"+c+"が落ちた後は"+points(row.other.eq-row.eq)+"です。");
-    add(c+"による変化は①で"+points(row.eq-eq)+"、②で"+points(row.other.eq-b)+"。この1枚が経路間の差に加えた分は"+points(effect)+"です。");
-    const delta=row.other.strong[1]-row.strong[1];
-    add("②では①に比べて、BTNの勝率"+strong+"以上の手の割合が"+points(delta)+"、BBチェック後のベット率が"+points(row.other.bet-row.bet)+"。両者のレンジとポットの大きさがともに変わります。");
-  } else {
-    const [,lead,bet]=averages(rows);
-    add("BTNの平均勝率は、フロップでBBがコールした直後に"+pct(eq)+"。"+c+"で"+pct(row.eq)+"（"+points(row.eq-eq)+"）になります。");
-    const first=Math.abs(row.lead-lead)>Math.abs(row.bet-bet);
-    const metric=first?"lead":"bet",average=first?lead:bet;
-    const rule=first?"BBの先打ち":"BBチェック後のBTNのベット";
-    const pick=largest(rows,r=>Math.abs(r[metric]-row[metric]));
-    add(rule+"は全ターン平均"+pct(average)+"に対し、"+c+"では"+pct(row[metric])+"。最も差のある"+symbol(pick.card)+"では"+pct(pick[metric])+"です。");
-    root.append(button(symbol(pick.card)+"のターンを開く",()=>jump(pick.card),"text-action"));
-  }
-  const candidate=largest(river?rows:turn.lines[0].rivers,r=>{
-    const other=river?r.other:turn.lines[1].rivers.find(s=>s.card===r.card);
-    return Math.abs(other.eq-r.eq);
-  });
-  const m=river?candidate.other:turn.lines[1].rivers.find(s=>s.card===candidate.card);
-  const name=symbol(candidate.card);
-  add("このターンでBTNの勝率が経路によって最も分かれるリバーは"+name+"。両者チェックで"+pct(candidate.eq)+"、"+size(turn.lines[1].size)+"にコールで"+pct(m.eq)+"です。");
-  if (!river || candidate.card!==row.card)
-    root.append(button(name+"のリバーを開く",()=>jump(turn.board[3],candidate.card),"text-action"));
-  const link=el("a","text-action","フロップのアクション表");
-  link.href="./boards.html#"+index.id+"/"+index.path.slice(0,-1);
-  root.append(link);
-  return root;
 }
 
 function response(point,sizes,s,root) {
@@ -136,14 +105,26 @@ function response(point,sizes,s,root) {
     const raised=Math.max(0,Math.round(1e6*(1-reply[0]-reply[1]))/1e6);
     return [size(n),frequency,...reply.map(pct),n==="All-in"?"—":pct(raised)];
   });
-  root.append(el("h3","",s?"BBチェック後のBTN":"BBの先打ち"),
-    caption("チェック "+pct(point.actions[s][0])+"　ベット "+pct(s?point.bet:point.lead)),
-    grid(["額","ベット率","Fold","Call","Raise"],rows,"responses"));
+  const table=grid(["サイズ","ベット率","Fold","Call","Raise"],rows,"responses eq-seat-"+s);
+  const head=table.tHead.insertRow(0);
+  const actor=el("th","",players[s]);
+  actor.append(el("small","","Check "+pct(point.actions[s][0])));
+  const other=el("th","",players[1-s]+"の対応");
+  actor.scope=other.scope="colgroup";
+  actor.colSpan=2;
+  other.colSpan=3;
+  head.append(actor,other);
+  table.setAttribute("aria-label",s?"BBチェック後のBTNのベット":"BBのベット");
+  if (s) table.createCaption().textContent="BBチェック後";
+  for (const [i,line] of [...table.tBodies[0].rows].entries()) {
+    if (point.actions[s][i+1]<rareReach) line.classList.add("rare-bet");
+  }
+  root.append(table);
 }
 
 function betGroups({index,turn,row},seat,inspect) {
   const panel=el("details","turn-groups");
-  panel.append(el("summary","",players[seat]+"の役・ドロー別のベット率"));
+  panel.append(el("summary","","役・ドロー別"));
   panel.ontoggle=()=>{
     if (!panel.open || panel.childElementCount>1) return;
     const board=turn.board.map(c=>cards.indexOf(c));
@@ -171,9 +152,7 @@ function betGroups({index,turn,row},seat,inspect) {
         return [label,pct(g.weight),pct(g.rate),pct(g.chosen).slice(0,-1)];
       });
       report.replaceChildren(
-        caption((seat?"BBチェック後のBTN":"BBの先打ち")+"　"+select.selectedOptions[0].text+" "+pct(total)),
-        grid([key==="made"?"役":"ドロー","構成比","選択率","寄与 (pt)"],values),
-        caption("構成比はこの判断での手の割合、選択率はその中で"+(j?"選んだ額を":"")+"ベットする割合です。両者の積が全体のベット率への寄与です。手札を押すと各グループでベットに最も多く使う例を確認できます。"));
+        grid([key==="made"?"役":"ドロー","構成比","ベット率","寄与 (pt)"],values));
     }
     select.onchange=draw;
     bar.append(segments(["役","ドロー"],0,i=>{key=i?"draw":"made";draw();},"ベットを分類する基準"),select);
@@ -183,23 +162,30 @@ function betGroups({index,turn,row},seat,inspect) {
   return panel;
 }
 
+function lineHeading(turn,i) {
+  const h=el("h3","line-heading");
+  const line=turn.lines[i];
+  h.append(historyLabel(line),el("span","",bb(line.pot)));
+  return h;
+}
+
 export function betsReport(ctx,inspect) {
-  const {river,path,row,index,turn}=ctx;
-  const root=document.createDocumentFragment();
-  const line=river?turn.lines[path]:index.start;
-  const p=river && path?row.other:row;
-  root.append(heading("ベット額と相手の対応"));
-  if (river) root.append(caption("ターンの進め方を選んでリバーを比較します。"));
-  root.append(caption("ポット "+bb(line.pot)+"　残り "+bb(line.stack)));
-  for (const s of [0,1]) {
-    response(p,river?line.sizes:turn.sizes,s,root);
-    if (!river) root.append(betGroups(ctx,s,inspect));
-  }
-  root.append(caption("右の3列は相手がその額にどう対応するかを示します。Raiseはオールインを含み、「—」は該当なしです。まれな額への対応は参考値です。"));
-  if (river) {
-    const link=el("a","replay","この経路をリバー解析で開く");
-    link.href="./river.html#runout/"+[index.id,turn.board[3],row.card,path].join("/");
-    root.append(link);
+  const {river,row,index,turn}=ctx;
+  const root=el("div","sides");
+  for (const i of [0,1]) {
+    const column=el("div","actions");
+    if (river) {
+      const line=turn.lines[i];
+      column.append(lineHeading(turn,i));
+      for (const s of [0,1]) response(i?row.other:row,line.sizes,s,column);
+      const link=el("a","replay","リバー解析を開く");
+      link.href="./river.html#runout/"+[index.id,turn.board[3],row.card,i].join("/");
+      column.append(link);
+    } else {
+      response(row,turn.sizes,i,column);
+      column.append(betGroups(ctx,i,inspect));
+    }
+    root.append(column);
   }
   return root;
 }
@@ -220,20 +206,51 @@ export function strongGroups(boards,seats) {
     .sort((x,y)=>Math.abs(y[2]-y[1])-Math.abs(x[2]-x[1]) || y[1]-x[1]);
 }
 
-export function handsReport(ctx,selected) {
-  const {river,profiles,priors,turn,board}=ctx;
+function holdingStrategy(ctx,seat,name,open) {
+  const {turn,index,board,row}=ctx;
+  const start=index.turns.find(t=>t.card===board[3]);
+  const hands=turnDecision(index,turn,start,seat);
+  const group=relatedActions(board,row,hands).get(name);
+  const body=el("div","holding-strategy"),line=el("div","turn-path");
+  line.append(...index.flop.map(c=>card(c,true)),historyLabel({size:index.cb}),card(board[3],true));
+  if (seat) line.append(el("span","","BB Check"));
+  body.append(line);
+  if (group) {
+    const who=players[seat];
+    const labels=["Check",...turn.sizes.map(x=>typeof x==="number"?"Bet "+size(x):x)];
+    const rows=group.mix.map((p,i)=>[labels[i],meter(p,seat)]);
+    body.append(grid([who+"のレンジ内",pct(group.share)],rows,"holding-mix"));
+  } else body.append(caption("このハンドの戦略データはありません。"));
+  open(players[seat]+" "+name+"｜ターン",body);
+}
+
+export function handsReport(ctx,open) {
+  const {river,profiles,priors,turn,board,selection}=ctx;
   const root=document.createDocumentFragment(),bar=el("div","section-title");
   const view=el("div","hand-report");
   const boards=river?[board,board]:[board.slice(0,3),board];
-  const labels=river?["①チェック","②コール"]:["直前",symbol(board[3])];
+  const labels=river?turnNames(turn):["フロップ",symbol(board[3])];
   const indices=board.map(c=>cards.indexOf(c));
   function redraw(s) {
+    selection.seat=s;
     const seats=(river?profiles:[priors[0],profiles[0]]).map(p=>p.seats[s]);
     const groups=strongGroups(boards,seats);
     const total=seats.map(p=>p.strong);
-    view.replaceChildren(...(river?[caption(routes(turn))]:[]),
-      caption(players[s]+"の全レンジに占める、勝率"+strong+"以上の手の割合です。"),
-      compare(labels,[["合計",...total],...groups]));
+    const related=relatedHands(board,ctx.row,seats).map(([name,...mass])=>{
+      const label=button(name,()=>holdingStrategy(ctx,s,name,open),"holding-action");
+      label.setAttribute("aria-label",players[s]+" "+name+"のターン戦略");
+      label.setAttribute("aria-haspopup","dialog");
+      label.append(el("span","","›"));
+      return [label,...mass];
+    });
+    const stats=el("div","range-breakdown"),single=el("div","single-hand");
+    view.replaceChildren(stats,single);
+    const relatedTitle=el("h3","",symbol(ctx.row.card)+"に関連するハンド");
+    relatedTitle.append(el("small","","保有率・重複あり"));
+    stats.append(el("h3","","EQ "+strong+"以上のハンド"),
+      compare(labels,[["合計",...total],...groups]),
+      relatedTitle,
+      compare(labels,related));
     const hands=el("select");
     hands.setAttribute("aria-label","ハンドを選択");
     const strip=el("div","suits"),box=el("div","one-hand");
@@ -244,22 +261,21 @@ export function handsReport(ctx,selected) {
     const names=new Set(all.map(c=>c.hand));
     for (const name of names) hands.add(new Option(name,name));
     const control=el("div","section-title hand-picker");
-    control.append(el("h3","","手札別の比較（全レンジ）"),hands);
-    view.append(control,strip,box);
+    control.append(el("h3","","コンボ別"),hands);
+    single.append(control,strip,box);
     function show(combo) {
       const type=features(indices,combo);
       const boardClass=type.made+(type.tags.length?"・"+type.tags.join("・"):"");
       const q=seats.map(seat=>handEquity(seat,combo.name));
-      const headings=river?["①両者チェック","②"+size(turn.lines[1].size)+"にコール"]:labels;
-      box.replaceChildren(el("p","",boardClass),grid(["",...headings],
-        [["勝率",...q.map(v=>v?pct(v.equity):"—")],["手の割合",...q.map(v=>v?pct(v.weight):"—")]]));
+      box.replaceChildren(el("p","",boardClass),grid(["",...labels],
+        [["EQ",...q.map(v=>v?pct(v.equity):"—")],["レンジ内の割合",...q.map(v=>v?pct(v.weight):"—")]]));
       const p=mix?.get(combo.id);
-      if (p) box.append(caption(s?"BBチェック後のBTNの選択":"BBの最初の選択"),
+      if (p) box.append(el("h3","",s?"BBチェック後のBTN":"BB"),
         grid(["Check",...turn.sizes.map(size)],[p.map(pct)]));
-      if (q.some(v=>!v)) box.append(caption("「—」はその経路で残らない手です。"));
-      if (!river && !p) box.append(caption("この手の戦略は集計対象外です。"));
+      if (!river && !p) box.append(caption("戦略データなし"));
     }
-    function choose(combo) {
+    function choose(combo,remember=true) {
+      if (remember) selection.combos[s]=combo;
       hands.value=combo.hand;
       strip.replaceChildren(...all.filter(c=>c.hand===combo.hand).map(c=>{
         const b=button("",()=>choose(c));
@@ -277,54 +293,86 @@ export function handsReport(ctx,selected) {
       return a?Math.abs(r.equity-a.equity)*Math.min(r.weight,a.weight):-1;
     });
     hands.onchange=()=>choose(all.find(c=>c.hand===hands.value));
-    const chosen=selected?.seat===s && rows.get(selected.combo.id);
-    choose(chosen||best.combo);
+    const chosen=selection.combos[s];
+    if (chosen && !rows.has(chosen.id)) {
+      const dead=indices.includes(chosen.a)||indices.includes(chosen.b);
+      const option=new Option("ハンドを選択","",true,true);
+      option.disabled=true;
+      hands.add(option,0);
+      const unavailable=el("p","unavailable");
+      unavailable.append(...pair(chosen),el("span","",dead?"ボードと重複":"レンジ外"));
+      box.append(unavailable);
+    } else choose(chosen||best.combo,false);
   }
-  const seat=selected?.seat??1;
-  bar.append(heading("強い手の内訳"),segments(players,seat,redraw,"内訳を見る席"));
+  const seat=selection.seat;
+  bar.append(segments(players,seat,redraw,"内訳を見る席"));
   root.append(bar,view);
   redraw(seat);
   return root;
 }
 
-export function chartReport(ctx,switchPath,inspect) {
-  const {river,profiles,priors,turn,path}=ctx;
-  const root=document.createDocumentFragment(),frame=el("div");
-  const view={};
-  const current=i=>equityChart(!river && !i?priors[0]:profiles[river?i:0],{
-    view,inspect:river||i?inspect:null
-  });
-  root.append(heading("エクイティチャート"));
-  function select(i) {
-    frame.replaceChildren(current(i));
-    if (river) switchPath(i);
+export function chartReport(ctx,inspect,view) {
+  const {river,profiles,priors,turn,board}=ctx;
+  const charts=river?profiles:[priors[0],profiles[0]];
+  const root=document.createDocumentFragment(),bar=el("div","chart-tools");
+  const pairBox=el("div","sides");
+  const controllers=[];
+  const zoom=segments(["全体","上位"+tail],view.upper?1:0,i=>{
+    for (const c of controllers) c.redraw(i===1);
+  },"チャートの範囲");
+  bar.append(el("span","axis-name","対レンジEQ"),zoom);
+  for (const [i,profile] of charts.entries()) {
+    const column=el("div","curve");
+    const comparison={
+      bind(controller) {controllers[i]=controller;},
+      onPoint(q) {controllers[1-i].point(q);}
+    };
+    const title=river?lineHeading(turn,i):el("h3","line-heading",i?"ターン "+symbol(board[3]):"フロップ");
+    const plot=equityChart(profile,{comparison,view,inspect:river||i?inspect:null});
+    const seats=profile.seats;
+    const stats=grid(["","BB","BTN"],[
+      ["上位"+tail+"の平均EQ",...seats.map(s=>pct(s.top))],
+      ["EQ "+strong+"以上の割合",...seats.map(s=>pct(s.strong))]
+    ],"tails");
+    column.append(title,plot,stats);
+    pairBox.append(column);
   }
-  if (river) root.append(caption("ターンの経路を選ぶとベット表も切り替わります。"));
-  const labels=river?["① 両者チェック","② "+size(turn.lines[1].size)+"にコール"]:["ターン直前",symbol(turn.board[3])+"が出た後"];
-  root.append(segments(labels,river?path:1,select,river?"ターンの経路":"ターンが出る前と後"),frame);
-  frame.replaceChildren(current(river?path:1));
+  root.append(bar,pairBox);
+  if (river) {
+    const before=priors.map(p=>p.seats[1].mean);
+    const after=profiles.map(p=>p.seats[1].mean);
+    const change=compare(turnNames(turn),[
+      ["リバー直前",...before], [symbol(board[4])+"の後",...after],
+      ["変化",after[0]-before[0],after[1]-before[1],points]
+    ]);
+    change.tHead.rows[0].cells[0].textContent="BTN EQ";
+    root.append(change);
+  }
   return root;
 }
 
 export function qualityReport({index,turn,river,row,book}) {
-  const root=document.createDocumentFragment();
+  const root=el("div","conditions");
   const lines=river?turn.lines:[index.start];
   const points=river?[row,row.other]:[row];
   const target=book.targetPercent[river?2:1];
+  root.append(grid(["プリフロップ","BTN vs BB"],[
+    ["オープン",bb(book.open)], ["スタック",bb(book.stack)],
+    ["レーキ",pct(book.rake)+"  /  上限 "+bb(book.cap)]
+  ]));
+  const label=line=>river?lineLabel(line):"ターン";
+  const lineRows=[[lineLabel({size:index.cb}),pct(index.start.reach)]];
+  if (river) for (const l of lines) lineRows.push([lineLabel(l),pct(l.reach)]);
+  root.append(grid(["アクション","各ストリートでの頻度"],lineRows),
+    caption("X チェック　B ベット（ポット比）　C コール"),
+    caption("BBから行動。BTNのベットはオールインを除く最多サイズ。"),
+    grid(["局面","ポット","残り","反復","誤差"],lines.map((l,i)=>[
+      label(l),bb(l.pot),bb(l.stack),points[i].steps+"回",points[i].gap.toFixed(3)+"%"])),
+    caption("誤差は両者が最善応答で改善できるEVの合計（ポット比）。目標 "+target+"%以下。"),
+    caption("フロップはターンまで、ターンはリバーまで先読み。次のカードごとに解き直しています。"),
+    caption("EQは以降のベットを含まないショーダウンの取り分。引き分けは折半。"),
+    caption("平均は出現率で加重。差は右の列から左の列を引き、最後に丸めています。"));
   if (lines.some(l=>l.reach<rareReach) || index.start.reach<rareReach)
-    root.append(el("p","warn","出現の少ない経路です。頻度の小さな差は参考値です。"));
-  if (points.some(p=>p.gap>target)) root.append(el("p","warn","収束の目標を超えた差が残っています。"));
-  const how=el("details");
-  how.append(el("summary","","経路・精度・計算条件"));
-  const add=text=>how.append(el("p","",text));
-  add("BTN "+bb(book.open)+"、SBフォールド、BBコール。フロップとターンではBBチェック後にBTNが最もよく使うベット額を採用します。オールインは除きます。");
-  add("フロップの経路の頻度は"+pct(index.start.reach)+"。ターンの経路の頻度はそのターンが出た後の値です。勝率は後の賭けを含まないエクイティです。");
-  add("勝率と手の割合は各ストリートの開始時点で比較します。差は表示用に丸める前の値で計算します。");
-  add("新しいカードごとに両者のレンジ、ポット、残りスタックを引き継いで解き直しました。通常表のフロップはターンの賭けまで、ターンはリバーの賭けまで先読みします。");
-  add("両者がそれぞれ最善応答に変えた場合の利得の合計を、開始ポット比で記載します。目標は"+target+"%以下です。");
-  for (const [i,p] of points.entries())
-    add((river?lineLabel(lines[i]):"ターン")+"　"+p.steps+"回、"+p.gap.toFixed(3)+"%");
-  add("レーキ "+pct(book.rake)+"、上限 "+bb(book.cap)+"。ベット表はごく低い頻度の手を間引きます。勝率はカードを配る直前の重みを使います。");
-  root.append(how);
+    root.append(el("p","warn","到達率が0.1%未満のラインを含みます。"));
   return root;
 }

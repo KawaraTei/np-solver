@@ -1,18 +1,19 @@
-import {pct,readJson} from "./strategy.js";
+import {bb,pct,readJson} from "./strategy.js";
 import {symbol} from "./river-cards.js";
 import {loadGroup} from "./board-data.js";
 import {button,card,el,press} from "./board-ui.js";
 import {rangeEquity} from "./range-equity.js";
-import {getStudy,getTurn,turnRows,riverRows,studyRanges,regularPath} from "./runout-data.js";
+import {getStudy,getTurn,turnRows,riverRows,studyRanges,regularPath,lineLabel} from "./runout-data.js";
 import {types,representatives} from "./runout-types.js";
 import {runoutNote} from "./runout-notes.js";
-import {examplePanel,selector,metricPicker,metricValue,spread} from "./runout-examples.js";
-import {strongThreshold} from "./range-equity.js";
-import {points,grid,segments,compareReport,guideReport,chartReport,betsReport,handsReport,qualityReport} from "./runout-report.js";
+import {examplePanel,selector,metricPicker,metricValue,cardReport} from "./runout-examples.js";
+import {points,grid,segments,turnNames,historyLabel,compareReport,chartReport,betsReport,handsReport,qualityReport} from "./runout-report.js";
 
 const $=s=>document.querySelector(s),dialog=$("dialog");
 const cache=new Map(),lastRiver=new Map();
-let book,examples,ctx,request=0,copyTimer;
+let book,examples,ctx,request=0,copyTimer,page="study-chart",turnSide=1;
+const state={mean:false,metric:"eq"},view={};
+const mobile=matchMedia("(max-width:760px)");
 function read(file) {
   if (!cache.has(file)) {
     if (cache.size>=7) cache.delete(cache.keys().next().value);
@@ -47,8 +48,8 @@ $("#copy").onclick=async()=>{
   try {
     await navigator.clipboard.writeText(location.href);
     clearTimeout(copyTimer);
-    $("#copy").textContent="コピー済";
-    copyTimer=setTimeout(()=>$("#copy").textContent="リンク",1800);
+    $("#copied").textContent="コピーしました";
+    copyTimer=setTimeout(()=>$("#copied").textContent="",1800);
   } catch {
     const field=el("input");
     field.type="url";field.value=location.href;field.readOnly=true;
@@ -68,23 +69,7 @@ function pickFlop() {
 }
 
 function pickStory(initial) {
-  modal("実例と解説",examplePanel({examples,ctx,read,go,initial}));
-}
-
-function explain() {
-  const note=runoutNote(ctx.example);
-  const guide=$("#study-guide");
-  guide.replaceChildren(guideReport(ctx));
-  if (!note) return;
-  const story=el("div","insight");
-  if (ctx.river && ctx.turn.board[3]===note.turn && ctx.row.card===note.river) {
-    story.append(el("h2","",note.title),el("p","",note.text));
-  } else {
-    story.append(el("h2","","このフロップの実例"),el("p","",note.title),
-      button(symbol(note.turn)+" → "+symbol(note.river)+" を開く",
-        ()=>ctx.jump(note.turn,note.river),"text-action"));
-  }
-  guide.prepend(story);
+  modal("フロップ別の実例",examplePanel({examples,ctx,read,go:showExample,initial}));
 }
 
 function pickCard(c,atRiver) {
@@ -92,52 +77,43 @@ function pickCard(c,atRiver) {
   else ctx.jump(c,ctx.river && c!==ctx.row.card?ctx.row.card:null);
 }
 
-const categories={
-  over:"今のボードの最高ランクを超えるカードです。",
-  brick:"9以下で、ほかの変化がどれも起きないカードです。特定の手を強くする場合はあります。",
-  flush:"同じスートの3枚目、4枚目、5枚目です。必要な同スートの手札が1枚ずつ減ります。",
-  straight:"この1枚で新たにストレートになる手札があります。Aは最上位と最下位の両方で判定します。",
-  pair:"ボードにすでにあるランクです。3枚目と4枚目も含みます。",
-  draw:"ターンに同じスートが2枚になり、新たにフラッシュドローが生じます。",
-  high:"最高ランクより下で、ボードにまだないT・J・Q・Kです。"
-};
-function showCategories() {
-  const {reps,river,turn}=ctx;
-  const intro=el("div","explanation");
-  if (examples.length>1)
-    intro.append(button(examples.length+"フロップの代表例を比較",()=>pickStory(river?2:1),"text-action"));
-  const info=el("details");
-  info.append(el("summary","","分類と代表例の決め方"),
-    el("p","","1枚に複数のタイプが当てはまることがあります。完成できる役はボードの形で判定します。「強い手の内訳」では、実際のレンジのうち勝率"+100*strongThreshold+"%以上の手を役別に確認できます。"),
-    el("p","","各タイプで、ほかの変化との重複が最も少ないカードから、下の3項目が平均に近い1枚を選びます。リバーでは両経路での差を合わせます。"),
-    el("p","","各カードの出現確率で加重した平均です。BTNのベット率にはBBのチェック率も反映します。"));
-  intro.append(info,el("p","caption","表はタイプ内の加重平均です。表の下には"+(river?"経路差":"数値")+"の幅が最も大きい項目と、最小・最大のカードを示します。"));
-  if (river) intro.append(el("p","","① ターン両者チェック　② BTN "+turn.lines[1].size+"%にBBコール"));
-  for (const [key,label] of Object.entries(types)) {
-    if (river && key==="draw") continue;
-    const rep=reps.find(r=>r.key===key);
-    const title=el("div","section-title");
-    title.append(el("h3","",label+"　"+(rep?.members.length||0)+"枚"));
-    intro.append(title,el("p","caption",categories[key]));
-    if (!rep) continue;
-    const pick=button("代表例 ",()=>pickCard(rep.choice.card,river),"text-action");
-    pick.append(card(rep.choice.card,true));
-    title.append(pick);
-    const lines=[[river?"①":"平均",...rep.center.map(pct)]];
-    if (river) lines.push(["②",...rep.other.map(pct)]);
-    intro.append(grid(["","BTN勝率","BB先打ち","BTNベット"],lines),spread(rep.members,pickCard));
-  }
-  modal("タイプ別の集計と分類方法",intro);
+function lineTable({book,index,turn,river}) {
+  const root=el("div");
+  const line=(street,l)=>{
+    const label=el("span","",street);
+    label.append(el("small","",lineLabel(l)));
+    return [label,"Check",l.size==null?"Check":"Bet "+l.size+"%",l.size==null?"—":"Call"];
+  };
+  const rows=[line("フロップ",{size:index.cb})];
+  if (river) for (const l of turn.lines) rows.push(line("ターン",l));
+  root.append(el("p","preflop","BTN "+bb(book.open)+"　 SB Fold　 BB Call"),grid(["","BB","BTN","BB"],rows,"line-table"));
+  return root;
 }
 
-function pickFromDeck(atRiver) {
+function definitions() {
+  const root=el("div","conditions");
+  root.append(grid(["タイプ","条件"],[
+    [types.over,"最高ランクを更新"],
+    [types.brick,"ほかの変化を伴わない9以下"],
+    [types.flush,"同じスートの3〜5枚目"],
+    [types.straight,"新たにストレートになる手がある"],
+    [types.pair,"同じランクの2〜4枚目"],
+    [types.draw,"ターンで同じスートが2枚"],
+    [types.high,"最高ランク未満の未出のT〜K"]
+  ]),el("p","caption","複数に当てはまるカードは各タイプに集計。代表は重複が最も少ないカードのうち、BTNのEQ・両者のベット率がタイプ平均に最も近い1枚。"));
+  return root;
+}
+
+function pickFromDeck(atRiver,kind="") {
   const rows=atRiver?ctx.rows:turnRows(ctx.index);
   const current=atRiver?ctx.row.card:ctx.turn.board[3];
   const holder=el("div","deck-options"),list=el("div","deck-list"),headers=el("div","deck-head");
   const kinds=Object.fromEntries(Object.entries(types).filter(([key])=>rows.some(r=>r.flags.includes(key))));
   const filter=selector("カードのタイプ",{"":"全タイプ",...kinds});
   const metric=metricPicker(true);
-  const labels=atRiver?["カード","①","②","差 (pt)"]:["カード","BTN勝率","BB先打ち","BTNベット"];
+  filter.value=kind;
+  metric.value=state.metric;
+  const labels=atRiver?["カード",...turnNames(ctx.turn),"差 (pt)"]:["カード","BTN EQ","BB ベット","BTN ベット"];
   let sort=0,order=1;
   function redraw() {
     const value=metricValue(metric.value);
@@ -163,10 +139,8 @@ function pickFromDeck(atRiver) {
   filter.onchange=metric.onchange=redraw;
   if (atRiver) holder.append(metric);
   holder.append(filter);
-  const hint=atRiver?"ターン① 両者チェック　② "+ctx.turn.lines[1].size+"%にコール。差は②−①です。":
-    ctx.river?"リバーは固定です。リバーと同じカードを選ぶとターンに戻ります。":"BTNベットはBBチェック後の頻度です。";
   redraw();
-  modal((atRiver?"リバー":"ターン")+"を選択",holder,el("p","caption",hint),headers,list);
+  modal((atRiver?"リバー":"ターン")+"を選択",holder,headers,list);
 }
 
 function defaultRiver({example,turn}) {
@@ -176,67 +150,138 @@ function defaultRiver({example,turn}) {
 }
 
 function renderDeck() {
-  const {river,example,turn,index,row,board,rows,reps,jump}=ctx;
-  $("#flop").replaceChildren(...index.flop.map(c=>card(c,true)),el("span","","▾"));
-  $("#flop").setAttribute("aria-label",example.type+"　フロップを選択");
-  $("#flop").onclick=pickFlop;
-  $("#turn").onclick=()=>river?jump(turn.board[3]):pickFromDeck(false);
+  const {river,turn,index,row,board,jump}=ctx;
   const toRiver=()=>{
     const last=lastRiver.get(turn.source+turn.board[3]);
     if (last) go(index.id,turn.board[3],last.card,last.path);
     else jump(turn.board[3],defaultRiver(ctx));
   };
-  $("#river").onclick=()=>river?pickFromDeck(true):toRiver();
+  $("#turn").onclick=()=>{if (river) jump(turn.board[3]);};
+  $("#river").onclick=()=>{if (!river) toRiver();};
   press($("#turn"),!river);press($("#river"),river);
-  $("#spot").replaceChildren(el("span","","BTN vs BB ・ SRP "+book.stack+"bb"),
-    el("span","","フロップ固定　BBチェック → BTN "+index.cb+"% → BBコール"));
-  const line=$("#board");
-  line.replaceChildren(...index.flop.map(c=>card(c)));
-  for (const [i,name] of [[3,"ターン"],[4,"リバー"]]) {
-    const c=board[i];
-    const b=button(c?"":name,c?()=>pickFromDeck(i===4):toRiver);
-    if (c) b.append(card(c));
-    b.setAttribute("aria-label",c?name+" "+symbol(c)+"を変更":name+"へ");
-    if (i===board.length-1) b.classList.add("active-card");
-    line.append(b);
-  }
-  $("#tags").replaceChildren(...row.flags.map(k=>el("span","tag",types[k])));
-  $("#card-note").textContent=row.notes.join("。");
-  $("#all").textContent="全"+rows.length+"枚から選ぶ";
-  $("#all").onclick=()=>pickFromDeck(river);
-  $("#examples").replaceChildren(...reps.map(r=>{
-    const c=r.choice.card;
-    const b=press(button("",()=>pickCard(c,river)),row.card===c);
-    b.append(card(c,true),el("span","",types[r.key]));
+  $("#spot").replaceChildren(el("strong","","BTN vs BB"),el("span","","SRP "+book.stack+"bb"));
+  const group=(id,label,on,cards)=>{
+    const b=button("",on,"street");
+    b.id=id;
+    b.setAttribute("aria-label",label);
+    b.setAttribute("aria-haspopup","dialog");
+    b.title=label;
+    b.append(...cards.map(c=>card(c)),el("span","arrow","▾"));
     return b;
-  }));
-  $("#categories").onclick=showCategories;
+  };
+  const flop=group("flop","フロップを変更",pickFlop,index.flop);
+  const fourth=group("turn-card","ターン "+symbol(board[3])+"を変更",()=>pickFromDeck(false),[board[3]]);
+  let fifth;
+  if (river) {
+    fifth=group("river-card","リバー "+symbol(board[4])+"を変更",()=>pickFromDeck(true),[board[4]]);
+  } else {
+    fifth=button("＋",()=>pickFromDeck(true),"add-card");
+    fifth.id="river-card";
+    fifth.setAttribute("aria-label","リバーを選択");
+    fifth.setAttribute("aria-haspopup","dialog");
+  }
+  (river?fifth:fourth).classList.add("active-card");
+  const line=historyLabel({size:index.cb}),tags=el("div","tags");
+  for (const k of row.flags) {
+    if (k==="high" && row.flags.length>1) continue;
+    let label=types[k];
+    if (k==="straight") label=(row.straightRanks.join("・")||"ボード")+"でストレート";
+    if (k==="flush") label=symbol(row.card).slice(-1)+board.filter(c=>c[1]===row.card[1]).length+"枚目";
+    if (k==="draw") label=symbol(row.card).slice(-1)+"のFD";
+    const tag=el("span","",label);
+    tag.title=row.notes.join("、");
+    tags.append(tag);
+  }
+  const history=button("",()=>modal("アクション履歴",lineTable(ctx)),"history");
+  history.append(line);
+  history.setAttribute("aria-label","アクション履歴 "+line.textContent);
+  history.setAttribute("aria-haspopup","dialog");
+  $("#board").replaceChildren(flop,fourth,fifth,history,tags);
+  $("#examples").replaceChildren(cardReport(ctx,state,pickCard,pickFromDeck));
+  $("#flop-table").href="./boards.html#"+index.id+"/"+index.path.slice(0,-1);
+  $("#quality").onclick=()=>modal("計算条件",qualityReport(ctx),definitions());
 }
 
-function showBets(i) {
-  const {turn,river,index,row,board,example}=ctx;
+function updateLinks() {
+  const {turn,index,board,river,example,path}=ctx;
   const sameTurn=board[3]===example.cards[3];
   const sameRiver=sameTurn && river && board[4]===example.cards[4];
-  const normal=sameRiver?regularPath(index,turn,i):sameTurn?index.path:"";
+  const normal=sameRiver?regularPath(index,turn,path):sameTurn?index.path:"";
   $("#normal").href="./boards.html#"+index.id+"/"+normal;
   if (river) {
-    ctx.path=i;
-    lastRiver.set(turn.source+turn.board[3],{card:row.card,path:i});
-    history.replaceState(null,"",url(index.id,turn.board[3],row.card,i));
-    $("#bets").replaceChildren(betsReport(ctx));
-    const tabs=segments(["① 両者チェック","② "+turn.lines[1].size+"%にコール"],i,j=>{
-      $("#study-chart > .segments").children[j].click();
-    },"ベット表の経路");
-    $("#bets .caption").after(tabs);
-  } else $("#bets").replaceChildren(betsReport(ctx,inspectHand));
+    lastRiver.set(turn.source+turn.board[3],{card:board[4],path});
+    history.replaceState(null,"",url(index.id,board[3],board[4],path));
+  }
+}
+
+function showPage(next) {
+  page=next==="examples"&&!mobile.matches?"study-chart":next;
+  for (const tab of document.querySelectorAll("#tabs button")) {
+    press(tab,tab.dataset.page===page);
+    $("#"+tab.dataset.page).hidden=tab.dataset.page!==page &&
+      (tab.dataset.page!=="examples" || mobile.matches);
+  }
 }
 
 function inspectHand(seat,combo) {
   return ()=>{
-    $("#hands").replaceChildren(handsReport(ctx,{seat,combo}));
-    $("#hands .hand-picker").scrollIntoView({block:"center"});
-    $("#hands select").focus({preventScroll:true});
+    ctx.selection.seat=seat;
+    ctx.selection.combos[seat]=combo;
+    $("#hands").replaceChildren(handsReport(ctx,modal));
+    showPage("hands");
+    const select=$("#hands select");
+    select.focus({preventScroll:true});
+    const r=select.getBoundingClientRect();
+    if (r.y<0 || r.bottom+120>innerHeight) select.scrollIntoView({block:"center"});
   };
+}
+
+function showSide(i) {
+  if (ctx.river) ctx.path=i;
+  else turnSide=i;
+  $("#screen").dataset.side=i;
+  updateLinks();
+}
+
+function renderDetails() {
+  const {river,turn,board}=ctx;
+  $("#study-chart").replaceChildren(chartReport(ctx,inspectHand,view));
+  $("#bets").replaceChildren(betsReport(ctx,inspectHand));
+  $("#hands").replaceChildren(handsReport(ctx,modal));
+  const labels=river?turnNames(turn):["フロップ","ターン "+symbol(board[3])];
+  const side=river?ctx.path:turnSide;
+  const chooser=segments(labels,side,showSide,river?"ターンのアクション":"ストリート");
+  chooser.classList.add("which-side");
+  $(".which-side")?.remove();
+  $("#tabs").after(chooser);
+  $("#screen").dataset.street=river?"river":"turn";
+  showSide(side);
+  showPage(page);
+}
+for (const tab of document.querySelectorAll("#tabs button")) tab.onclick=()=>showPage(tab.dataset.page);
+mobile.addEventListener("change",()=>showPage(page));
+
+let requestedStory;
+function showExample(...args) {
+  requestedStory=url(...args);
+  showPage("study-chart");
+  if (requestedStory===location.hash) {
+    dialog.close();
+    showSummary();
+    window.scrollTo(0,0);
+  } else go(...args);
+}
+
+function showSummary() {
+  const out=$("#comparison"),note=runoutNote(ctx.example);
+  out.replaceChildren(compareReport(ctx));
+  if (ctx.river && note && ctx.board[3]===note.turn && ctx.board[4]===note.river) {
+    const story=el("details","insight");
+    story.append(el("summary","",note.title),el("p","",note.text));
+    story.open=requestedStory===location.hash;
+    out.append(story);
+  }
+  requestedStory=null;
 }
 
 async function refresh() {
@@ -264,16 +309,14 @@ async function refresh() {
     const priors=ranges.map(pair=>rangeEquity(board.slice(0,-1),pair,counts));
     const profiles=ranges.map(pair=>rangeEquity(board,pair));
     const jump=(t,r)=>go(id||index.id,t,r,river?ctx.path:0);
-    ctx={book,example,index,turn,board,river,rows,row,profiles,priors,reps:representatives(rows),path:+path,jump};
+    const selection=ctx?.index.id===index.id?ctx.selection:{seat:1,combos:[]};
+    ctx={book,example,index,turn,board,river,rows,row,profiles,priors,selection,
+      reps:representatives(rows),path:+path,jump};
     history.replaceState(null,"",url(index.id,t,r,ctx.path));
     document.title=board.map(symbol).join(" ")+"｜ターン・リバー比較";
     renderDeck();
-    $("#comparison").replaceChildren(compareReport(ctx));
-    $("#study-chart").replaceChildren(chartReport(ctx,showBets,inspectHand));
-    showBets(ctx.path);
-    explain();
-    $("#hands").replaceChildren(handsReport(ctx));
-    $("#quality").replaceChildren(qualityReport(ctx));
+    showSummary();
+    renderDetails();
     $("#copy").disabled=false;
     $("#screen").hidden=false;
   } catch(e) {

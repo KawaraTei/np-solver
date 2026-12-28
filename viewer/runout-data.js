@@ -57,8 +57,12 @@ export function regularPath(index,turn,path) {
   return index.path+(size==null?"00":"0"+(move+1)+"1");
 }
 
-export function lineLabel(line) {
-  return line.size==null?"両者チェック":"BTN "+line.size+"%・BBコール";
+export function lineLabel({size}) {
+  return size==null?"X-X":"X-B"+size+"-C";
+}
+
+export function lineDescription({size}) {
+  return size==null?"BBチェック、BTNチェック":"BBチェック、BTN "+size+"%ベット、BBコール";
 }
 
 export async function getStudy(example,read=loadGroup) {
@@ -121,7 +125,6 @@ export function studyRiverInput(book,index,turn,card,path) {
   return {...book.menu,board:board.join(" "),stack:line.stack,pot:line.pot,rake:book.rake,cap:book.cap,oop,ip,
     source:{boardId:index.id,stack:book.stack,seats:players,line:[
       "BTN "+bb(book.open)+" → SB フォールド → BB コール",
-      "フロップ　BB Check → BTN "+index.cb+"% → BB Call",
-      "ターン　"+(line.size==null?"両者チェック":"BB Check → BTN "+line.size+"% → BB Call")
+      "フロップ　"+lineLabel({size:index.cb}),"ターン　"+lineLabel(line)
     ],river:[]}};
 }

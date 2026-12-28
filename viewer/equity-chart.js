@@ -20,7 +20,7 @@ function trace(seat,start) {
   return d;
 }
 
-export function equityChart(profile,{actor,name,select,inspect,view}={}) {
+export function equityChart(profile,{actor,name,select,inspect,view,comparison}={}) {
   const {seats}=profile;
   const root=el("div","eq-chart");
   const toolbar=el("div","eq-toolbar");
@@ -34,7 +34,7 @@ export function equityChart(profile,{actor,name,select,inspect,view}={}) {
   const header=el("div","eq-scores");
   for (const i of [0,1]) {
     const tile=el("div","eq-seat eq-seat-"+i);
-    tile.append(el("span","",players[i]+" 全体平均"),el("b","",pct(seats[i].mean)));
+    tile.append(el("span","",comparison?players[i]:players[i]+" 全体平均"),el("b","",pct(seats[i].mean)));
     header.append(tile);
   }
   const axes=el("div","eq-axes");
@@ -73,9 +73,10 @@ export function equityChart(profile,{actor,name,select,inspect,view}={}) {
     el("p","","残りのカードをすべて開いた場合の勝ちを1、引き分けを0.5とします。以後のベットやフォールド、レーキは含みません。同率の手は一例です。"));
   let low=0, cursor=view?.position??(current?.rows?.length===1?
     (current.rows[0].start+current.rows[0].end)/2:1-tailFraction);
-  function point(q) {
+  function point(q,linked=false) {
     cursor=Math.min(1,Math.max(low,q));
     if (view) Object.assign(view,{position:cursor,upper:low>0});
+    if (!linked) comparison?.onPoint(cursor);
     const percent=+((cursor-low)*100/(1-low)).toFixed(4)+"%";
     guide.style.left=percent;
     const p=(100*cursor).toFixed(1);
@@ -112,7 +113,7 @@ export function equityChart(profile,{actor,name,select,inspect,view}={}) {
     }
     for (const level of [0,25,50,75,100]) drawing.append(svg("path",{class:"eq-grid",d:"M0 "+level+"H100"}));
     for (const [i,s] of seats.entries()) drawing.append(svg("path",{class:"eq-line eq-seat-"+i,d:trace(s,low)}));
-    point(zoom && cursor<=low && !restore?1-tailFraction/2:cursor);
+    point(zoom && cursor<=low && !restore?1-tailFraction/2:cursor,true);
   }
   const locate=e=>{
     const rect=plot.getBoundingClientRect();
@@ -129,6 +130,12 @@ export function equityChart(profile,{actor,name,select,inspect,view}={}) {
       Home:low,End:1,PageUp:cursor+step*10,PageDown:cursor-step*10}[e.key];
     if (q!=null) {e.preventDefault();point(q);}
   };
+  if (comparison) {
+    comparison.bind({point:q=>point(q,true),redraw});
+    root.append(header,axes,subtitle,readout);
+    redraw(!!view?.upper,true);
+    return root;
+  }
   if (current) {
     focus.append(el("span","",players[actor]+" の選択中の手"),
       ...(current.rows.length===1?pair(current.rows[0].combo):[el("strong","",name)]),
