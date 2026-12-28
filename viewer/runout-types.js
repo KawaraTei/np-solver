@@ -1,4 +1,4 @@
-import {cards} from "./river-cards.js";
+import {cards,symbol} from "./river-cards.js";
 
 export const types = {
   over:"オーバーカード", brick:"ブリック", flush:"フラッシュ完成",
@@ -28,15 +28,71 @@ export function cardTypes(board,card) {
   if (count) flags.push("pair");
   if (suited===1 && board.length===3) flags.push("draw");
   if (!flags.length) flags.push("brick");
-  const notes=[];
+  const notes=[],straightRanks=[];
   if (suited>=2) notes.push("同じスートが"+(suited+1)+"枚");
   if (fresh.length) {
     const need=Math.min(...fresh.map(s=>s.length));
-    const ranks=[...new Set(fresh.filter(s=>s.length===need).map(s=>s.join("")))];
+    const ranks=[...new Set(fresh.filter(s=>s.length===need).map(s=>
+      s.slice().sort((a,b)=>high.indexOf(a)-high.indexOf(b)).join("")))];
+    if (need) straightRanks.push(...ranks);
     notes.push(need?"手札の"+ranks.join("・")+"でストレート":"ボードでストレート");
   }
   if (count) notes.push(count===1?rank+"のペア":count===2?rank+"のスリーカード":rank+"のフォーカード");
-  return {flags,notes};
+  return {flags,notes,straightRanks};
+}
+
+// Use the exact same hole-card predicates in both columns, even when
+// comparing the turn to the prior in which that card was still available.
+function relatedFilters(board,row) {
+  const rank=row.card[0],suit=row.card[1];
+  const labels=new Map();
+  function rankRule(name) {
+    labels.set(name.length===1?name+"持ち":name,(a,b)=>name.length===1?
+      a[0]===name || b[0]===name:a[0]+b[0]===name || b[0]+a[0]===name);
+  }
+  rankRule(rank);
+  if (!row.straightRanks.length && board.filter(c=>c[0]===rank).length<=2) rankRule(rank+rank);
+  for (const name of row.straightRanks) rankRule(name);
+  if (row.flags.includes("flush")||row.flags.includes("draw")) {
+    const named=symbol(row.card).slice(1);
+    const same=board.filter(c=>c[1]===suit);
+    const highest=cards.find(c=>c[1]===suit && !board.includes(c));
+    if (same.length===5) {
+      const last=Math.max(...same.map(c=>cards.indexOf(c)));
+      const beats=c=>c[1]===suit && cards.indexOf(c)<last;
+      labels.set(symbol(cards[last])+"より高い"+named,(a,b)=>beats(a)||beats(b));
+    } else if (same.length===4) {
+      labels.set(named+"が1枚以上",(a,b)=>a[1]===suit || b[1]===suit);
+    } else {
+      labels.set(named+"が2枚",(a,b)=>a[1]===suit && b[1]===suit);
+    }
+    labels.set(symbol(highest)+"持ち",(a,b)=>a===highest || b===highest);
+  }
+  return labels;
+}
+
+export function relatedHands(board,row,seats) {
+  return [...relatedFilters(board,row)].map(([name,match])=>[name,...seats.map(seat=>
+    Math.min(1,seat.rows.reduce((sum,{combo:c,weight})=>
+      sum+(match(cards[c.a],cards[c.b])?weight:0),0)))]);
+}
+
+// The current board identifies the hand group. Only the turn decision
+// determines its weights, even when the group was chosen on the river.
+export function relatedActions(board,row,decision) {
+  const actionCount=decision[0].mix.length;
+  const groups=new Map();
+  for (const [name,match] of relatedFilters(board,row)) {
+    const totals=new Array(actionCount).fill(0);
+    let share=0;
+    for (const {combo,weight,mix} of decision) {
+      if (!match(cards[combo.a],cards[combo.b])) continue;
+      share+=weight;
+      mix.forEach((p,i)=>{totals[i]+=weight*p;});
+    }
+    if (share>0) groups.set(name,{share,mix:totals.map(v=>Math.min(1,v/share))});
+  }
+  return groups;
 }
 
 // Use probability of the actual board card, not a uniform count of the

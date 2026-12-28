@@ -6,9 +6,12 @@ import {join} from "node:path";
 import {gunzipSync} from "node:zlib";
 import {boardBytes} from "./board-catalog.mjs";
 import {viewerBoards} from "./runout-library.mjs";
-import {turnRows,riverRows,getStudy,getTurn} from "../viewer/runout-data.js";
-import {types,averages,representatives,weighted} from "../viewer/runout-types.js";
+import {turnRows,riverRows,getStudy,getTurn,turnDecision,studyRanges} from "../viewer/runout-data.js";
+import {types,averages,representatives,weighted,relatedActions,relatedHands} from "../viewer/runout-types.js";
+import {strongGroups} from "../viewer/runout-report.js";
+import {rangeEquity} from "../viewer/range-equity.js";
 import {rareReach} from "../viewer/board-data.js";
+import {runoutNote} from "../viewer/runout-notes.js";
 
 const [library,output]=process.argv.slice(2);
 if (!library || !output) throw Error("node tools/runout-report.mjs <library> <report.json>");
@@ -76,6 +79,7 @@ const allPairs=[],flops=[];
 for (const b of book.boards.filter(x=>x.runoutFile)) {
   const index=await getStudy(b,read);
   const rows=turnRows(index),reps=representatives(rows);
+  const note=runoutNote(b);
   const record={id:b.id,file:b.runoutFile,flop:index.flop,cb:index.cb,reach:index.start.reach,
     turns:{},turnSizes:{},paired:{},excluded:0};
   for (const key of keys) {
@@ -92,8 +96,30 @@ for (const b of book.boards.filter(x=>x.runoutFile)) {
     const [a,d]=turn.lines;
     min=Math.min(min,a.reach,d.reach);
     record.turnSizes[d.size]=(record.turnSizes[d.size]||0)+1;
-    const before=averages(d.rivers)[0]-averages(a.rivers)[0];
-    for (const v of riverRows(turn)) {
+    const prior=turn.lines.map(l=>averages(l.rivers)[0]);
+    const before=prior[1]-prior[0];
+    const finals=riverRows(turn);
+    if (row.card===note?.turn) {
+      const river=finals.find(v=>v.card===note.river);
+      assert(river,"Unknown example river on "+b.id);
+      const pair=[river,river.other];
+      const board=[...turn.board,river.card];
+      const profiles=turn.lines.map(l=>rangeEquity(board,studyRanges(l)));
+      record.example={
+        turn:row.card,turnTypes:row.flags,turnEq:row.eq,turnLead:row.lead,turnBet:row.bet,
+        size:d.size,reach:turn.lines.map(l=>l.reach),prior,
+        river:river.card,riverTypes:river.flags,eq:pair.map(v=>v.eq),delta:river.other.eq-river.eq,
+        strong:pair.map(v=>v.strong[1]),lead:pair.map(v=>v.lead),bet:pair.map(v=>v.bet),
+        actions:["Check",...turn.sizes],
+        hands:["BB","BTN"].map((name,seat)=>{
+          const seats=profiles.map(p=>p.seats[seat]);
+          const actions=relatedActions(board,river,turnDecision(index,turn,row,seat));
+          return {name,strong:strongGroups([board,board],seats),
+            related:relatedHands(board,river,seats),turn:Object.fromEntries(actions)};
+        })
+      };
+    }
+    for (const v of finals) {
       const w=v.other;
       for (const r of [v,w]) logQuality(riverQuality,r);
       if (Math.min(index.start.reach,a.reach,d.reach)<rareReach) {
@@ -105,6 +131,7 @@ for (const b of book.boards.filter(x=>x.runoutFile)) {
     }
   }
   record.minTurnReach=min;
+  if (note) assert(record.example,"Unknown example turn on "+b.id);
   if (pairs.length) record.paired=comparePairs(pairs);
   assert.equal(pairs.length+record.excluded,49*48);
   allPairs.push(...pairs);
