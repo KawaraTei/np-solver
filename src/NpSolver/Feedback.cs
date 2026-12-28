@@ -7,7 +7,8 @@ internal static partial class Batch
     private sealed record Frozen(string Key, Squeeze.FrozenCalls Calls);
     private sealed record Comparison(string Prices, string[] Profiles);
     private sealed record Experiment(string Source, string[] Hands,
-        Dictionary<string,double[][]> Models, Comparison[] Tests);
+        Dictionary<string,double[][]> Models, Comparison[] Tests,
+        Dictionary<string,double[][]>? Centers = null);
 
     // A local experiment. Never replace the library's opening range or use
     // an experimental price as an input to the ordinary postflop collection.
@@ -76,7 +77,11 @@ internal static partial class Batch
 
         Squeeze.SrpStudy Tree(string name)
         {
-            var game = new Squeeze.SrpStudy(NewGame(), frozen, ranges);
+            // A second pass prices the same leaf against the ranges reached
+            // AFTER the first update. The original tree and all other calls
+            // still use the unchanged, verified snapshot.
+            var center = experiment.Centers?.GetValueOrDefault(name) ?? ranges;
+            var game = new Squeeze.SrpStudy(NewGame(), frozen, center);
             if (name != "base") game.Calibrate(experiment.Models[name]);
             return game;
         }
@@ -113,13 +118,25 @@ internal static partial class Batch
         var tests = experiment.Tests.Select(t =>
         {
             var test = Tree(t.Prices);
+            var prior = test.Score(control, control, control);
             var scores = t.Profiles.Select(name =>
             {
                 var r = trained[name];
-                var same = test.Score(r,r,r);
-                var btn = test.Score(r,control,control);
-                var bb = test.Score(control,control,r);
-                return new { name, same, btn, bb };
+                var same = name == "base" ? prior : test.Score(r,r,r);
+                var btn = name == "base" ? prior : test.Score(r,control,control);
+                var bb = name == "base" ? prior : test.Score(control,control,r);
+                var training = Tree(name);
+                var pricesAtTest = training.PricesAgainst(test);
+                // One move only. Replay the whole profile to retain all
+                // blocker effects and the original strategy after this node.
+                Result Swap(string id) => control with {
+                    Spots = control.Spots.Select((s,i) => s.Id == id ? r.Spots[i] : s).ToList()
+                };
+                double[] first = name == "base" ? [0,0] : [
+                    test.Score(control, control, Swap(bbId)).Value[2] - prior.Value[2],
+                    test.Score(Swap(openId), control, control).Value[0] - prior.Value[0]
+                ];
+                return new { name, same, btn, bb, first, pricesAtTest };
             }).ToArray();
             return new { t.Prices, scores };
         }).ToArray();

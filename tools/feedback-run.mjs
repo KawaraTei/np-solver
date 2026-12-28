@@ -9,14 +9,17 @@ import {startBoard} from "./board-pack.mjs";
 
 const [exe,library,planPath,output,mode,steps,first,last,workers]=process.argv.slice(2);
 const positive=s=>/^[1-9]\d*$/.test(s);
-if(!["turn","river"].includes(mode) || ![first,last,workers,...steps.split(",")].every(positive)
-  || +first>+last || +workers>(mode==="turn"?8:3))
-  throw Error("node tools/feedback-run.mjs <exe> <library> <plan.json> <output> turn|river <steps> <from> <through> <workers>");
+if(!["turn","river"].includes(mode) || ![first,last,workers].every(positive)
+  || +first>+last || +workers>(mode==="turn"?8:4))
+  throw Error("node tools/feedback-run.mjs <exe> <library> <plan.json> <output> turn|river <steps|matched> <from> <through> <workers>");
 const plan=JSON.parse(readFileSync(planPath));
 if(+last>plan.boards.length || (await startBoard(library,plan)).entry.digest!==plan.source)
   throw Error("Check range source and requested board count.");
 mkdirSync(output,{recursive:true});
-const {source,types,boards,...spec}=plan;
+const {source,parent,types,boards,...spec}=plan;
+const schedule=boards.map(b=>steps==="matched"?b[mode]?.join(","):steps);
+if(schedule.slice(+first-1,+last).some(s=>!s || !s.split(",").every(positive)))
+  throw Error("No valid measurement steps for this batch.");
 const book=join(output,mode+"-"+first+"-"+last+".json");
 writeFileSync(book,JSON.stringify({...spec,boards:boards.slice(+first-1,+last).map(({id,type,cards})=>({id,type,cards}))}));
 let index=+first-1,stop=false;
@@ -32,13 +35,13 @@ async function worker(id) {
     // Keep space for the OS and active work. Let started games finish.
     if(freemem()<2**30*(mode==="river"?14:6)) {await delay(10000); continue;}
     const n=index++,b=plan.boards[n];
-    const args=["horizon",book,library,output,mode,b.id,steps,"--sizes","--prices"];
+    const args=["horizon",book,library,output,mode,b.id,schedule[n],"--sizes","--prices"];
     const game=spawn(exe,args,{windowsHide:true,stdio:["ignore","pipe","pipe"]});
     if(game.pid) {
       try {setPriority(game.pid,constants.priority.PRIORITY_BELOW_NORMAL);}
       catch(e) {log(e.message);}
     }
-    log("#"+(n+1)+" "+b.id+" "+steps+" pid="+game.pid);
+    log("#"+(n+1)+" "+b.id+" "+schedule[n]+" pid="+game.pid);
     for(const pipe of [game.stdout,game.stderr])
       pipe.on("data",s=>log(s.toString().trimEnd()));
     const code=await new Promise((resolve,reject)=>game.once("error",reject).once("exit",resolve));

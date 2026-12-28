@@ -86,6 +86,12 @@ public sealed partial class Squeeze
             return new(reach, [Means(0, pay[0]), Means(1, pay[1])], [Means(0, check), Means(1, check)]);
         }
 
+        // Compare two price matrices under one and the same distribution of
+        // the other player's hands. Comparing their own means would include
+        // hand selection as well as the change in betting EV.
+        public double[][] PricesAgainst(SrpStudy test) =>
+            [test.Means(0, pay[0]), test.Means(1, pay[1])];
+
         // Control with the *same* 3-street betting tree and fixed ranges,
         // using only the coarser preflop chance model to play it.
         public sealed record AbstractPrice(double[][] Adjustment, double Gain);

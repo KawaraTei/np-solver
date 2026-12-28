@@ -81,7 +81,10 @@ async function plan(file,sequence) {
 await plan("plan.json",boards);
 // The proportional allocation alone would get no trips in 188 draws.
 // Reserve four draws for this rare stratum so every texture has a comparison.
-const deep=boards.filter((b,i)=>i<188 || (b.type==="トリップス" && b.draw<=4));
+const deep=boards.filter((b,i)=>i<188 || (b.type==="トリップス" && b.draw<=4)).map((b,i)=>{
+  const turn=i<24?[240,480,960]:[240,480];
+  return {...b,turn,river:[120,...turn]};
+});
 assert.equal(deep.length,192);
 await plan("deep.json",deep);
 console.table(counts);
