@@ -29,7 +29,7 @@ export async function horizonPanel(ui,index,hand,experiment) {
   let axis="made", group, pick, limit=18, position=0, listPosition=0, query="";
   let profiles, holdings, mode=0, lastSize=0;
   let blockerOrigin;
-  let fromGuide=false;
+  let fromGuide=false, showActionEV=false;
   const guideState={key:"cb",sorted:false,listTop:null,detailTop:0};
   const response=()=>index!==decision.slot;
   const facing=()=>options[decision.slot];
@@ -753,6 +753,37 @@ export async function horizonPanel(ui,index,hand,experiment) {
     };
     return info;
   }
+  function actionEV(node) {
+    const base=node.actions.findIndex(a=>a.move===(response()?"Call":"Check"));
+    const info=el("details","hz-ev");
+    info.open=showActionEV;
+    info.ontoggle=()=>{if (info.isConnected) showActionEV=info.open;};
+    const box=table("リバーの賭け");
+    box.firstChild.lastChild.remove();
+    let flagged=false;
+    for (const [i,action] of node.actions.entries()) {
+      const name=label(action,node,true)+(i===base?"（基準）":"");
+      const cells=pick.rows.map(r=>{
+        const thin=r.mix[i]<rareReach && action.move!=="Fold";
+        flagged ||= thin;
+        const cell=el("span","",(thin?"※":"")+r.ev[i].toFixed(4));
+        if (i!==base) cell.append(el("small","",signed(r.ev[i]-r.ev[base],4)));
+        return cell;
+      });
+      const line=row("hz-row",[name,...cells]);
+      if (i===decision.i) line.setAttribute("aria-current","true");
+      box.append(line);
+    }
+    info.append(el("summary","","全アクションのEV（bb）"),
+      row("analysis-rate",[flop(target),holder(pick.combo),response()?"BB 対"+facing().title:"BTN"]),
+      note("下段は、同じ列の"+(response()?"コール":"チェック")+"との差です。"),box);
+    if (flagged) {
+      const rareBase=pick.rows.some(r=>r.mix[base]<rareReach);
+      info.append(note("※ この手での使用率が"+100*rareReach+"%未満のため、EVは参考値です。"+
+        (rareBase?"基準に※が付く列では、下段の差も参考値です。":"")));
+    }
+    return info;
+  }
   function handView() {
     const [a,b]=pick.rows;
     const top=el("div","analysis-context");
@@ -817,10 +848,10 @@ export async function horizonPanel(ui,index,hand,experiment) {
       }
     } else if (rare()) warning();
     if (subjects.length>1) panel.append(button("この2枚のボード別の差 ›",()=>compareHand(pick.combo),"text-button"));
-    panel.append(box);
+    panel.append(box,actionEV(node));
     if (changes && !response()) panel.append(callEquity());
     panel.append(distribution,
-      note("EVはこの判断からの値です。他の選択肢で一番高いEVとの差をbbで示します。"));
+      note("EVはこの判断からの値です。「他の最善との差」は、選んだ行動のEVから他の行動で一番高いEVを引いた値です。"));
     const cb=response()?stage.turn.nodes[facing().id].actions[facing().i].pct:null;
     const link=ui.ordinaryLink(target,pick.combo.name,cb);
     if (link) panel.append(link);

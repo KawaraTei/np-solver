@@ -432,7 +432,12 @@ dialog:has(.horizon) .dialog-head {z-index:2}
 .horizon details {padding-top:6px}
 #body .hz-ordinary h3 {margin:10px 0 3px;font-size:.95em}
 .hz-ordinary .hz-table {margin:6px 0}
-.horizon .hz-detail .hz-row {grid-template-columns:minmax(0,1fr) 27% 27%}
+.horizon :is(.hz-detail,.hz-ev) .hz-row {grid-template-columns:minmax(0,1fr) 27% 27%}
+.hz-ev .hz-row[aria-current] {background:#273c4c;box-shadow:inset 3px 0 var(--mint)}
+.hz-ev .hz-row[aria-current]>:first-child {padding-left:4px;color:var(--mint)}
+.hz-ev .hz-row:not(.analysis-head) {padding-block:7px}
+.hz-ev small {display:block;margin-top:3px;color:var(--soft);font-size:.92em}
+.hz-ev p {margin-block:6px}
 .horizon .emphasis {font-weight:bold}
 .horizon input {min-width:0;padding:8px 12px;border-radius:7px}
 .horizon .kinds .mini-card {font-size:1rem}
