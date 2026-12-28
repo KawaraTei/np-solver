@@ -20,14 +20,14 @@ export const blocks = (c, board) => board.includes(c.a) || board.includes(c.b);
 export const clashes = (x, y) => x.a === y.a || x.a === y.b || x.b === y.a || x.b === y.b;
 export const symbol = name => name[0] + symbols[suits.indexOf(name[1])];
 
-function normalize(text) {
+export function normalizeCards(text) {
   return text.replace(/[♠♥♦♣]/gu, s => suits[symbols.indexOf(s)]).replace(/[\uFE0E\uFE0F]/gu, "")
     .replace(/10(?=[shdc])/gi, "T").replace(/([akqjt2-9])([shdc])/gi, (_, x, y) => x.toUpperCase() + y.toLowerCase());
 }
 
 export function parseBoard(text) {
   if (typeof text !== "string") throw Error("ボードを入力してください");
-  const s = normalize(text).replace(/[\s,、，]/gu, "");
+  const s = normalizeCards(text).replace(/[\s,、，]/gu, "");
   if (s.length !== 10) throw Error("ボードは5枚です。例 Ks 9h 5s 2d 8c");
   const board = s.match(/../g).map(name => {
     const i = cards.indexOf(name);
@@ -40,7 +40,7 @@ export function parseBoard(text) {
 
 function expand(spec) {
   if (/^(random|all|\*)$/i.test(spec)) return combos;
-  const name = normalize(spec);
+  const name = normalizeCards(spec);
   if (name.length === 4) {
     const order = [name.slice(0, 2), name.slice(2)].sort((a, b) => cards.indexOf(a) - cards.indexOf(b));
     const exact = byName.get(order.join(""));

@@ -2,6 +2,8 @@
 
 NLテキサスホールデムの局面をPCで計算し、[ブラウザで閲覧](https://np-preflop.hiyoko-typing.chatgpt.site/)できます。公開版にはプリフロップの戦略・EVと、[BTN対BBの13ボード](https://np-preflop.hiyoko-typing.chatgpt.site/boards.html)を収録しています。フロップからリバーまで進み、双方のレンジを手直しして[リバーを解析](docs/river.md)できます。
 
+[ハンド履歴](https://np-preflop.hiyoko-typing.chatgpt.site/boards#import)にPokerStarsの英語テキストを貼り付けるか、ファイルを選ぶと近いフロップが開けます。ボードの3〜5枚だけでも検索できます。[履歴と収録表の違い](docs/postflop.md#ハンド履歴から表を開く)を確認し、見返したいアクションを押してください。
+
 フロップで使う手を調べるには、[13ボードの先読み解説](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-high/cb/0/guide/list)からボードと座席を選びます。リバーでベットできるとBTNのCBやBBのチェックレイズがどう変わるかを、[役・ドロー別](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-high/cb/0/boards//sizes)やスート付きの2枚で確認できます。[通常のアクション表](docs/postflop.md)と[比較用の計算](docs/horizon.md)では、使えるベットと先読みの範囲が異なります。
 
 - [Q♦J♥T♠のBTN](https://np-preflop.hiyoko-typing.chatgpt.site/boards#broadway/cb/0/guide)でJ♠8♦とJ♠8♣を選び、「全アクションのEV（bb）」を開くと、125%のCB率に大差があってもチェックとのEV差が小さい例を確認できます。

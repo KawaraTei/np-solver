@@ -6,6 +6,7 @@ import { horizonPanel } from "./board-compare.js";
 import { reading } from "./board-notes.js";
 import { experiments } from "./board-horizon.js";
 import { costPanel, costTitle, costTitleShort } from "./board-cost.js";
+import { handImport } from "./board-import.js";
 
 const $ = s => document.querySelector(s);
 const dialog = $("dialog"), cache = new Map();
@@ -19,7 +20,7 @@ $("#close").before(dialogCopy);
 const sizeColors = ["#c16539","#bc4151","#ac397e","#824da3"];
 const suitMap = new Map(combos.map(c=>[c.name,c]));
 const preferred = new Map();
-let book, example, moves, state, rows, selected, suit, colors;
+let book, example, moves, state, rows, selected, suit, colors, importer;
 let valueMode=false, byHand=false, request=0;
 function el(tag,cls,text) {
   const n = document.createElement(tag);
@@ -102,7 +103,7 @@ async function refresh() {
     const compare=experiments.find(e=>e.route===section);
     const cost=section==="cost";
     const [path,pick]=compare||cost?["",""]:[section,arg];
-    const chosen=id ? book.boards.find(b=>b.id===id) : book.boards[0];
+    const chosen=id && id!=="import" ? book.boards.find(b=>b.id===id) : book.boards[0];
     if (compare && !chosen?.[compare.file]) throw Error("このボードには先読みの比較表がありません。");
     if (!chosen || !/^[0-7]{0,15}$/.test(path)) throw Error("リンク先のボードや手順を確認してください。");
     const steps=[...path].map(Number);
@@ -117,6 +118,7 @@ async function refresh() {
     study.hidden=study.inert=false;
     study.setAttribute("aria-busy","false");
     window.scrollTo(0,0);
+    if (id==="import") importer.open();
     if (compare) openComparison(Number(arg),detail.join("/"),compare);
     if (cost) openCosts(arg,detail[0]==="all",detail);
   } catch (err) { if(token===request) failure(err); }
@@ -494,6 +496,7 @@ function render(pick) {
   $("#stackLabel").textContent=end ? "状態" : hero+" 残り";
   $("#left").textContent=end ? "終了" : bb(s.stack-node.paid);
   $("#context").textContent="BTN vs BB · "+bb(book.stack)+" SRP";
+  importer.context(example);
   $("#picker span").textContent=example.type;
   $("#picker").setAttribute("aria-label",example.type+"　ボードを選択");
   $("#examples").replaceChildren(list());
@@ -529,6 +532,15 @@ function render(pick) {
 async function init() {
   book=await readJson("./data/boards.json");
   if (book.version!==1 || !book.boards.length) throw Error("ボードのデータを確認してください。");
+  importer=handImport({book,dialog,modal,read,card,el,button,back:$("#importBack"),
+    go(path,id,pick) {
+      preferred.clear();
+      valueMode=false;
+      go(path,id,pick);
+    }
+  });
+  $("#importHand").onclick=importer.open;
+  $("#importHand").disabled=false;
   addEventListener("hashchange",refresh);
   await refresh();
 }

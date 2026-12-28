@@ -18,7 +18,7 @@ const assets = ["index.html", "mark.svg", "app.js", "strategy.js", "defense.js",
   "river-cards.js", "river-solver.js", "river-source.js", "boards-btn-bb.json",
   "boards.html", "boards.css", "boards.js", "board-data.js", "board-study.js", "board-inspector.js",
   "board-horizon.js", "board-compare.js", "board-blockers.js", "board-cost.js", "board-cost-hands.js",
-  "board-guide.js", "board-notes.js"];
+  "board-guide.js", "board-notes.js", "board-import.js", "hand-history.js", "history-match.js", "history-line.js"];
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml" };
 const [cmd, folder = "library", arg] = process.argv.slice(2);
 const data = resolve(folder, "data");
