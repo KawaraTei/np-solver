@@ -5,6 +5,18 @@ using NpSolver;
 
 internal static partial class Batch
 {
+    private static (BoardMenu First, BoardMenu Later, int[] Bets) ComparisonMenus(Book book, bool allSizes)
+    {
+        if (book.Menu.Bets.Length < 2 || book.Menu.RaisePot.Length != 2)
+            throw new ArgumentException("This comparison needs two raise sizes and two different bets.");
+        var custom = book.Menu.Flop;
+        if (custom != null && (!allSizes || custom.Lead.Length != 0 || custom.Jam || custom.Cbet.Length == 0))
+            throw new ArgumentException("For a custom CB menu use --sizes, no leads and no jam.");
+        var bets = allSizes ? custom?.Cbet ?? book.Menu.Bets : [book.Menu.Bets[0]];
+        return (new([], book.Menu.RaisePot, false, new([], bets, false)),
+            new([book.Menu.Bets[1]], [], false), bets);
+    }
+
     private sealed record HorizonSample(int Version, Street Street, BoardHorizon Horizon, double Seconds,
         [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         BoardPrices[]? Prices = null);
@@ -22,8 +34,6 @@ internal static partial class Batch
         int[] points = stages.Split(',').Select(int.Parse).ToArray();
         if (points.Length == 0 || points[0] < 1 || !points.SequenceEqual(points.Distinct().Order()))
             throw new ArgumentException("Use increasing positive measurement steps.");
-        if (book.Menu.Bets.Length < 2 || book.Menu.RaisePot.Length != 2)
-            throw new ArgumentException("This comparison needs two raise sizes and two different bets.");
         var data = Path.Combine(library, "data");
         var index = JsonSerializer.Deserialize<IndexFile>(File.ReadAllBytes(Path.Combine(data, "index.json")), Json)!;
         var (initial, source) = StartBoard(book, index, data);
@@ -31,16 +41,11 @@ internal static partial class Batch
         double cutoff = BoardCards.EffectiveCutoff(board, initial.Ranges, book.Cutoff, book.MaxPairLoss);
         // An experiment may vary the flop alone. Never let an extra flop
         // size change the shared turn or river bet.
-        var custom = book.Menu.Flop;
-        if (custom != null && (!allSizes || custom.Lead.Length != 0 || custom.Jam || custom.Cbet.Length == 0))
-            throw new ArgumentException("For a custom CB menu use --sizes, no leads and no jam.");
-        var bets = allSizes ? custom?.Cbet ?? book.Menu.Bets : [book.Menu.Bets[0]];
-        var first = new BoardMenu([], book.Menu.RaisePot, false, new([], bets, false));
-        var betting = new BoardMenu([book.Menu.Bets[1]], [], false);
+        var (first, betting, bets) = ComparisonMenus(book, allSizes);
         // Turn-only control: leave every flop action unchanged.
         if (probe != null)
         {
-            if (mode != "turn" || !allSizes || custom != null || bets.Length < 3)
+            if (mode != "turn" || !allSizes || book.Menu.Flop != null || bets.Length < 3)
                 throw new ArgumentException("Use a standard multi-size menu with turn --sizes for a probe.");
             betting = probe switch
             {

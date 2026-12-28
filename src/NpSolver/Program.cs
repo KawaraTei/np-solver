@@ -33,6 +33,8 @@ try
             cbArgs.Length == 3 ? cbArgs[2] : null, cbArgs is [_, "--prices"], Log, stop.Token);
     else if (args is ["cache", var spec, var directory, var stack])
         Batch.Prepare(Batch.ReadSettings(spec), directory, int.Parse(stack), Log, stop.Token);
+    else if (args is ["feedback", var pf, var srp, var rootLib, var chance, var destStudy, .. var study] && study.Length <= 1)
+        Batch.Feedback(Batch.ReadSettings(pf), srp, rootLib, chance, destStudy, study.FirstOrDefault(), Log, stop.Token);
     else if (args is ["sizes", var cfg, var source, var tab, var plan, var dest])
         Batch.Sizes(Batch.ReadSettings(cfg), source, tab, plan, dest, Log, stop.Token);
     else if (args is ["audit", var settings, var cacheDir, var depth, var decision, .. var hands])
@@ -46,6 +48,7 @@ try
         Console.Error.WriteLine("NpSolver runout-study <boards.json> <library> <board results> <plan.json> <output> <workers>");
         Console.Error.WriteLine("NpSolver horizon <boards.json> <library> <result folder> turn|river <board ID> <steps,steps,...> [--sizes [--probe turn-bets|turn-raises | --prices]]");
         Console.Error.WriteLine("NpSolver cache <config.json> <cache folder> <stack>");
+        Console.Error.WriteLine("NpSolver feedback <config.json> <boards.json> <library> <cache> <experiment folder> [prices.json]");
         Console.Error.WriteLine("NpSolver sizes <config.json> <library> <cache folder> <scan.json> <results folder>");
         Console.Error.WriteLine("NpSolver audit <config.json> <cache folder> <stack> <decision ID> <hand> ...");
         Console.Error.WriteLine("NpSolver recall <library> <cache folder> <stack> <BB decision> [--table=name.bin] [--replay=name.bin] [--range-table|--range-river|--range-all|--range-opponent|--range-outcomes] [--flop-bets=33,75] [--steps=n] [hands...]");

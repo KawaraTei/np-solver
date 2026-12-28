@@ -412,7 +412,8 @@ public sealed record MultiAccuracy(int Rounds, int Warmup, int Preflop, int Head
 public static class SqueezeEngine
 {
     public static Result Solve(Squeeze tree, Runouts data, ThreeBoards boards, MultiAccuracy accuracy, int workers,
-        Action<Progress, Result>? onRound = null, CancellationToken cancel = default, RoundCheckpoint? checkpoint = null)
+        Action<Progress, Result>? onRound = null, CancellationToken cancel = default, RoundCheckpoint? checkpoint = null,
+        Action<Squeeze>? onFinished = null)
     {
         accuracy.Check();
         int start = checkpoint?.Restore(tree.Prices(), accuracy.Rounds) ?? 0;
@@ -442,6 +443,7 @@ public static class SqueezeEngine
                     / (2 * Pairs * (tree.SolveOpen ? 1 : result.OpenRate));
             Report(new(round, result.OpenRate, result.Gain, gain, delta));
         }
+        onFinished?.Invoke(tree);
         return result;
     }
 }

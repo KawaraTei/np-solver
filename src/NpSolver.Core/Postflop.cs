@@ -28,7 +28,8 @@ internal sealed partial class Postflop
     private readonly double[] ones;
     private int t, group;
 
-    public Postflop(Joint chance, Rules rules, double pot, double stack, int[]? flopPercent = null)
+    public Postflop(Joint chance, Rules rules, double pot, double stack, int[]? flopPercent = null,
+        BoardMenu[]? comparison = null)
     {
         this.chance = chance;
         this.rules = rules;
@@ -36,7 +37,7 @@ internal sealed partial class Postflop
         this.stack = stack;
         flopBets = FlopAmounts(pot, stack, flopPercent);
         ones = Enumerable.Repeat(1d, chance.Streets[0].Width).ToArray();
-        root = Build(0, 0, 0, 0, 0);
+        root = comparison == null ? Build(0, 0, 0, 0, 0) : MatchedTree(comparison);
     }
 
     internal static double[] FlopAmounts(double pot, double stack, int[]? percents)
@@ -78,7 +79,8 @@ internal sealed partial class Postflop
     // A call's output is consumed before the arrays are returned. Never
     // reuse policies or regrets when changing ranges or bet sizes.
     internal static double Reprice(Runouts data, Equity eq, Rules rules, double pot, double stack,
-        double[] oop, double[] ip, CallPayoff leaf, double blend, int steps, double[]? thirdFold = null)
+        double[] oop, double[] ip, CallPayoff leaf, double blend, int steps, double[]? thirdFold = null,
+        BoardMenu[]? comparison = null)
     {
         var buckets = data.Grouping == RangeGrouping.Table ? null :
             new RangeBuckets(data, eq, oop, ip, thirdFold, null, default, data.Grouping);
@@ -88,7 +90,7 @@ internal sealed partial class Postflop
             slot.Values.Clear();
         }
         else slot = (new Joint(data, eq, oop, ip, thirdFold, buckets: buckets), new ReturnTable(data.Cells));
-        var game = new Postflop(slot.Chance, rules, pot, stack);
+        var game = new Postflop(slot.Chance, rules, pot, stack, comparison: comparison);
         double gain = game.Solve(steps, slot.Values).Gain;
         slot.Values.Apply(data, leaf, eq, blend, buckets);
         data.Buffers.Push(slot);
