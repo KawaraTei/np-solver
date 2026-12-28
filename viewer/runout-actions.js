@@ -2,8 +2,9 @@ import {bb,pct} from "./strategy.js";
 import {classes} from "./river-cards.js";
 import {decodeRows,handRows,label,players,rareReach} from "./board-data.js";
 import {el,button,press,pair,actionColors,colorBar} from "./board-ui.js";
-import {grid,segments} from "./runout-report.js";
+import {grid,segments,mixBar} from "./runout-report.js";
 import {riverStrategy} from "./runout-solve.js";
+import {lineLabel} from "./runout-data.js";
 
 const fixed=n=>(Math.abs(n)<.005?0:n).toFixed(2).replace("-","−");
 const code=a=>a.move==="Check"?"X":a.move==="Jam"?"J":a.move[0]+a.pct;
@@ -29,9 +30,7 @@ function handPanel(node,colors,group,pick,select) {
   for (const item of group.mixes) {
     const chip=press(button("",()=>select(group.name,item===active?null:item.combo.name)),item===active);
     chip.setAttribute("aria-label",item.combo.name);
-    const bar=el("i");
-    bar.style.background=colorBar(item,colors);
-    chip.append(...pair(item.combo),bar);
+    chip.append(...pair(item.combo),mixBar(item.mix,colors));
     strip.append(chip);
   }
   body.append(title,strip);
@@ -51,7 +50,12 @@ function handPanel(node,colors,group,pick,select) {
     item.style.setProperty("--action",colors[i]);
     return [item,pct(a.frequency),pct(selection.mix[i]),fixed(selection.ev[i])];
   });
-  body.append(v,grid(["アクション","レンジ",who.cloneNode(true),"EV (bb)"],cells,"pick-mixes"));
+  const comparison=el("div","mix-comparison");
+  const full=el("div"),chosen=el("div");
+  full.append("レンジ",mixBar(node.actions.map(a=>a.frequency),colors));
+  chosen.append(who.cloneNode(true),mixBar(selection.mix,colors));
+  comparison.append(full,chosen);
+  body.append(v,comparison,grid(["アクション","レンジ",who,"EV (bb)"],cells,"pick-mixes"));
   return body;
 }
 
@@ -70,7 +74,7 @@ function follow(street,trail) {
 }
 
 export function strategyPanel(root,{read,detail,clear,advance,remember}) {
-  let controller,current,street,trail=[],pick,turnBet;
+  let controller,current,street,trail=[],pick,turnBet,previous;
   const solved=new Map();
 
   function cancel() {
@@ -86,9 +90,12 @@ export function strategyPanel(root,{read,detail,clear,advance,remember}) {
   }
 
   function showPick() {
-    const {node,colors,hands}=current;
+    const {node,colors,hands,taken}=current;
     const title=players[node.actor]+" ・ "+pick.hand;
-    detail(title,handPanel(node,colors,hands.get(pick.hand),pick,select),()=>select(null));
+    const body=handPanel(node,colors,hands.get(pick.hand),pick,select);
+    const line=[previous,...taken.map(({seat,action})=>seat+" "+name(action))];
+    body.prepend(el("div","pick-history",line.join("  ›  ")));
+    detail(title,body,()=>select(null));
   }
 
   function path(next) {
@@ -163,7 +170,7 @@ export function strategyPanel(root,{read,detail,clear,advance,remember}) {
       } else b.disabled=true;
       matrix.append(b);
     }
-    root.replaceChildren(bar,menu,matrix);
+    root.replaceChildren(bar,menu,mixBar(node.actions.map(a=>a.frequency),colors),matrix);
     if (node.reach<rareReach) root.append(el("div","rare-node","到達率 "+pct(node.reach)));
     if (pick) showPick();
     else clear();
@@ -178,6 +185,7 @@ export function strategyPanel(root,{read,detail,clear,advance,remember}) {
     trail=requested;
     street=current=null;
     turnBet=ctx.turn.lines[1].size;
+    previous=ctx.river?"ターン "+lineLabel(ctx.turn.lines[ctx.path]):"フロップ "+lineLabel({size:ctx.index.cb});
     const {row,example,board,river}=ctx;
     const key=board.join("")+"/"+ctx.path;
     const pending=el("div","play-loading");

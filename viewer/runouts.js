@@ -8,7 +8,7 @@ import {strategyPanel} from "./runout-actions.js";
 import {types,representatives} from "./runout-types.js";
 import {runoutNote} from "./runout-notes.js";
 import {examplePanel,selector,metricPicker,metricValue,cardReport} from "./runout-examples.js";
-import {points,grid,segments,turnNames,historyLabel,compareReport,chartReport,betsReport,handsReport,qualityReport} from "./runout-report.js";
+import {points,grid,segments,turnNames,historyLabel,compareReport,chartReport,betModes,betsReport,handsReport,qualityReport} from "./runout-report.js";
 
 const $=s=>document.querySelector(s),dialog=$("dialog");
 const cache=new Map(),lastRiver=new Map();
@@ -239,7 +239,17 @@ function updateLinks() {
   if (river) {
     lastRiver.set(turn.source+turn.board[3],{card:board[4],path});
   }
-  history.replaceState(null,"",url(index.id,board[3],board[4],path,trail));
+  let hash=url(index.id,board[3],board[4],path,trail);
+  if (panel==="bets" || panel==="picked" && page==="bets")
+    hash+=(trail.length?"&":"?")+"bets="+betModes[view.replyMode??0];
+  if (hash!==location.hash) history.replaceState(null,"",hash);
+  const sequence=trail.join("-");
+  for (const item of document.querySelectorAll("#bets button.response-link")) {
+    const action=item.dataset.action;
+    const active=Number(item.dataset.path)===path && (sequence===action || sequence.startsWith(action+"-"));
+    if (active) item.setAttribute("aria-current","step");
+    else item.removeAttribute("aria-current");
+  }
 }
 
 function showPage(next) {
@@ -299,14 +309,17 @@ function responseTable(i,seat,size) {
   const moves=seat?["X"]:[];
   moves.push(size==="All-in"?"J":"B"+size);
   selectLine(i,moves);
-  if (mobile.matches) showPage("play");
+  if (mobile.matches) {
+    showPage("play");
+    updateLinks();
+  }
   window.scrollTo(0,0);
 }
 
 function renderDetails() {
   const {river,board}=ctx;
   $("#study-chart").replaceChildren(chartReport(ctx,inspectHand,view));
-  $("#bets").replaceChildren(betsReport(ctx,inspectHand,responseTable));
+  $("#bets").replaceChildren(betsReport(ctx,inspectHand,responseTable,view,updateLinks));
   $("#hands").replaceChildren(handsReport(ctx,modal));
   $("#details>.which-side")?.remove();
   if (!river) {
@@ -325,10 +338,12 @@ function renderDetails() {
 for (const tab of document.querySelectorAll("#tabs button")) tab.onclick=()=>{
   dismiss?.();
   showPage(tab.dataset.page);
+  updateLinks();
 };
 mobile.addEventListener("change",()=>{
   dismiss?.();
   showPage(mobile.matches?"play":page);
+  if (ctx) updateLinks();
 });
 
 let requestedStory;
@@ -366,7 +381,8 @@ async function refresh() {
   const timer=setTimeout(()=>{$("#loading").hidden=false;},200);
   try {
     const [route,query]=location.hash.slice(1).split("?");
-    const moves=new URLSearchParams(query).get("act");
+    const params=new URLSearchParams(query);
+    const moves=params.get("act"),mode=betModes.indexOf(params.get("bets"));
     const [id,chosen,r,path="0",extra]=route.split("/");
     const example=id?examples.find(b=>b.id===id):examples[0];
     if (!example) throw Error("このフロップの比較は未収録です。");
@@ -388,6 +404,10 @@ async function refresh() {
     ctx={book,example,index,turn,board,river,rows,row,profiles,priors,selection,
       reps:representatives(rows),path:+path,jump};
     trail=moves?moves.split("-"):[];
+    if (mode>=0) {
+      view.replyMode=mode;
+      panel=page="bets";
+    }
     document.title=board.map(symbol).join(" ")+"｜ターン・リバー比較";
     renderDeck();
     showSummary();

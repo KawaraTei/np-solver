@@ -2,7 +2,7 @@ import {bb,pct} from "./strategy.js";
 import {cards,symbol} from "./river-cards.js";
 import {players,rareReach} from "./board-data.js";
 import {features,groups} from "./board-study.js";
-import {button,el,press,pair,card} from "./board-ui.js";
+import {button,el,press,pair,card,actionColors} from "./board-ui.js";
 import {strongThreshold,handEquity,tailFraction} from "./range-equity.js";
 import {equityChart} from "./equity-chart.js";
 import {averages,relatedHands,relatedActions} from "./runout-types.js";
@@ -95,33 +95,87 @@ function largest(rows,value) {
   return rows.reduce((a,b)=>value(a)>=value(b)?a:b);
 }
 
-function response(point,sizes,s,root,show) {
-  const rows=sizes.map((n,i)=>{
-    const p=point.actions[s][i+1], reply=point.replies[s][i];
-    // A nonempty response records positive reach before rounding to 6
-    // decimals. Do not present it as a reply to a zero-frequency bet.
-    const frequency=!p && reply?"<0.1%":pct(p);
-    if (!reply) return [size(n),frequency,"—","—","—"];
-    const raised=Math.max(0,Math.round(1e6*(1-reply[0]-reply[1]))/1e6);
-    const link=button(size(n),()=>show(s,n),"response-link");
-    link.setAttribute("aria-label",players[s]+"の"+size(n)+"に対する"+players[1-s]+"のアクション表");
-    return [link,frequency,...reply.map(pct),n==="All-in"?"—":pct(raised)];
-  });
-  const table=grid(["サイズ","ベット率","Fold","Call","Raise"],rows,"responses eq-seat-"+s);
-  const head=table.tHead.insertRow(0);
-  const actor=el("th","",players[s]);
-  actor.append(el("small","","Check "+pct(point.actions[s][0])));
-  const other=el("th","",players[1-s]+"の対応");
-  actor.scope=other.scope="colgroup";
-  actor.colSpan=2;
-  other.colSpan=3;
-  head.append(actor,other);
-  table.setAttribute("aria-label",s?"BBチェック後のBTNのベット":"BBのベット");
-  if (s) table.createCaption().textContent="BBチェック後";
-  for (const [i,line] of [...table.tBodies[0].rows].entries()) {
-    if (point.actions[s][i+1]<rareReach) line.classList.add("rare-bet");
+// Widths use the underlying frequencies, including small values which
+// round to zero on screen. Text or the associated keys carry the labels.
+export function mixBar(values,colors,labels=false) {
+  const bar=el("span","mix-bar");
+  bar.setAttribute("aria-hidden","true");
+  for (const [i,p] of values.entries()) {
+    if (!(p>0)) continue;
+    const segment=el("span","mix-segment");
+    segment.style.flexGrow=p;
+    segment.style.background=colors[i];
+    if (labels) segment.append(el("b","",pct(p)));
+    bar.append(segment);
   }
-  root.append(table);
+  return bar;
+}
+
+const replies=["Fold","Call","Raise"];
+const replyColors=["var(--fold)","var(--call)","var(--raise)"];
+const openColors=sizes=>actionColors({actions:[{move:"Check"},...sizes.map(x=>({move:x==="All-in"?"Jam":"Bet"}))]});
+
+function replyPlot(values,mode) {
+  if (!values) return el("span","no-reply","—");
+  if (mode===0) return mixBar(values,replyColors,true);
+  if (mode===4) {
+    const line=el("span","reply-values");
+    for (const v of values) line.append(el("span","",v==null?"—":pct(v)));
+    return line;
+  }
+  const i=mode-1,p=values[i];
+  if (p==null) return el("span","no-reply","—");
+  const plot=el("span","reply-single"),track=el("span");
+  const fill=el("i");
+  fill.style.width=p*100+"%";
+  fill.style.background=replyColors[i];
+  track.append(fill);
+  plot.append(track,el("b","",pct(p)));
+  return plot;
+}
+
+function response(point,sizes,s,path,show,plots) {
+  const box=el("div","responses eq-seat-"+s);
+  const actions=point.actions[s],colors=openColors(sizes);
+  const header=el("div","bet-head");
+  const caption=el("span","response-title");
+  header.append(el("span","","サイズ"),el("span","","頻度"),caption);
+  plots.push(mode=>{
+    caption.classList.toggle("reply-values",mode===4);
+    if (mode===4) caption.replaceChildren(...replies.map(name=>el("span","",name)));
+    else caption.textContent=players[1-s]+"の"+(mode===0?"対応":replies[mode-1]+"率");
+  });
+  box.append(header);
+  for (const [i,n] of sizes.entries()) {
+    const p=actions[i+1],reply=point.replies[s][i];
+    const frequency=!p && reply?"<0.1%":pct(p);
+    // Fold and call are recorded to six decimals. Raise includes shoves
+    // and is not an available action against a shove.
+    const values=reply?[...reply,n==="All-in"?null:Math.max(0,Math.round(1e6*(1-reply[0]-reply[1]))/1e6)]:null;
+    const row=reply?button("",()=>show(path,s,n),"response-link"):el("div","response-link");
+    const caption=players[s]+" "+size(n)+"　ベット率 "+frequency;
+    const text=values?players[1-s]+" "+values.map((v,j)=>v==null?"":replies[j]+" "+pct(v)).join(" ").trim():"";
+    row.title=caption+"　"+text;
+    if (reply) {
+      row.setAttribute("aria-label",players[s]+"の"+size(n)+"に対する"+players[1-s]+"のアクション表");
+      row.setAttribute("aria-description","ベット率 "+frequency+"　"+text);
+      row.dataset.path=path;
+      row.dataset.action=(s?"X-":"")+(n==="All-in"?"J":"B"+n);
+    }
+    row.classList.toggle("rare-bet",p<rareReach);
+    const label=el("span","bet-label",size(n));
+    label.style.setProperty("--action",colors[i+1]);
+    const use=el("span","bet-use",frequency);
+    const fill=el("i");
+    fill.style.width=p*100+"%";
+    fill.style.background=colors[i+1];
+    use.append(fill);
+    const plot=el("span","reply-plot");
+    plots.push(mode=>plot.replaceChildren(replyPlot(values,mode)));
+    row.append(label,use,plot);
+    box.append(row);
+  }
+  return box;
 }
 
 function betGroups({index,turn,row},seat,inspect) {
@@ -171,24 +225,63 @@ function lineHeading(turn,i) {
   return h;
 }
 
-export function betsReport(ctx,inspect,show) {
+export const betModes=["all",...replies.map(x=>x.toLowerCase()),"values"];
+
+export function betsReport(ctx,inspect,show,view,onMode) {
   const {river,row,index,turn}=ctx;
-  const root=el("div","sides");
-  for (const i of [0,1]) {
-    const column=el("div","actions");
-    if (river) {
-      const line=turn.lines[i];
-      column.append(lineHeading(turn,i));
-      for (const s of [0,1]) response(i?row.other:row,line.sizes,s,column,(seat,size)=>show(i,seat,size));
-      const link=el("a","replay","リバー解析を開く");
-      link.href="./river.html#runout/"+[index.id,turn.board[3],row.card,i].join("/");
-      column.append(link);
-    } else {
-      response(row,turn.sizes,i,column,(seat,size)=>show(0,seat,size));
-      column.append(betGroups(ctx,i,inspect));
+  const root=el("div","bet-report"),plots=[];
+  const labels=["全体",...replies,"数値"];
+  const update=i=>{
+    view.replyMode=i;
+    for (const draw of plots) draw(i);
+  };
+  const legend=segments(labels,view.replyMode??0,i=>{update(i);onMode();},"相手の応答");
+  legend.classList.add("reply-mode");
+  replyColors.forEach((color,i)=>{
+    legend.children[i+1].classList.add("reply-key");
+    legend.children[i+1].style.setProperty("--action",color);
+  });
+  root.append(legend);
+  const sections=el("div","bet-sections");
+  for (const seat of [0,1]) {
+    const section=el("section","bet-section");
+    const title=el("h3","bet-title eq-seat-"+seat);
+    if (seat) title.append(el("small","","BBチェック後の"));
+    const responder=el("span",""," → "+players[1-seat]+"の対応");
+    plots.push(mode=>responder.hidden=mode!==4);
+    title.append(el("strong","",players[seat]),seat?"":"のベット",responder);
+    const check=point=>el("small","check-rate",players[seat]+" Check "+pct(point.actions[seat][0]));
+    if (!river) title.append(check(row));
+    section.append(title);
+    const pair=el("div","bet-pair");
+    for (const path of river?[0,1]:[0]) {
+      const column=el("div","actions");
+      const point=path?row.other:row;
+      if (river) {
+        const head=lineHeading(turn,path);
+        head.append(check(point));
+        column.append(head);
+      }
+      const sizes=river?turn.lines[path].sizes:turn.sizes;
+      column.append(response(point,sizes,seat,path,show,plots));
+      if (!river) column.append(betGroups(ctx,seat,inspect));
+      pair.append(column);
     }
-    root.append(column);
+    section.append(pair);
+    sections.append(section);
   }
+  root.append(sections);
+  if (river) {
+    const links=el("div","bet-pair replays");
+    turn.lines.forEach((line,i)=>{
+      const link=el("a","replay");
+      link.append(historyLabel(line)," リバー解析");
+      link.href="./river.html#runout/"+[index.id,turn.board[3],row.card,i].join("/");
+      links.append(link);
+    });
+    root.append(links);
+  }
+  update(view.replyMode??0);
   return root;
 }
 
@@ -220,8 +313,13 @@ function holdingStrategy(ctx,seat,name,open) {
   if (group) {
     const who=players[seat];
     const labels=["Check",...turn.sizes.map(x=>typeof x==="number"?"Bet "+size(x):x)];
-    const rows=group.mix.map((p,i)=>[labels[i],meter(p,seat)]);
-    body.append(grid([who+"のレンジ内",pct(group.share)],rows,"holding-mix"));
+    const colors=openColors(turn.sizes);
+    const rows=group.mix.map((p,i)=>{
+      const value=meter(p,seat);
+      value.style.setProperty("--seat",colors[i]);
+      return [labels[i],value];
+    });
+    body.append(mixBar(group.mix,colors),grid([who+"のレンジ内",pct(group.share)],rows,"holding-mix"));
   } else body.append(caption("このハンドの戦略データはありません。"));
   open(players[seat]+" "+name+"｜ターン",body);
 }
@@ -272,8 +370,15 @@ export function handsReport(ctx,open) {
       box.replaceChildren(el("p","",boardClass),grid(["",...labels],
         [["EQ",...q.map(v=>v?pct(v.equity):"—")],["レンジ内の割合",...q.map(v=>v?pct(v.weight):"—")]]));
       const p=mix?.get(combo.id);
-      if (p) box.append(el("h3","",s?"BBチェック後のBTN":"BB"),
-        grid(["Check",...turn.sizes.map(size)],[p.map(pct)]));
+      if (p) {
+        const colors=openColors(turn.sizes);
+        const keys=["Check",...turn.sizes.map(size)].map((name,i)=>{
+          const key=el("span","move-key",name);
+          key.style.setProperty("--action",colors[i]);
+          return key;
+        });
+        box.append(el("h3","",s?"BBチェック後のBTN":"BB"),mixBar(p,colors),grid(keys,[p.map(pct)]));
+      }
       if (!river && !p) box.append(caption("戦略データなし"));
     }
     function choose(combo,remember=true) {
