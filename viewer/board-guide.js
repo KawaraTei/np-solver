@@ -218,13 +218,14 @@ export function renderGuide(ui,state,list,restore) {
   main.append(el("h3","",bb?chapter.reply:chapter.title),el("p","",section.text));
   const overviewBox=table("リバーの賭け","guide-stats guide-main");
   for(const [,title,select] of metrics) overviewBox.append(values(title,select(p).rate));
-  const categories=table(bb?"BB レイズ計":"BTNのCB計","guide-stats");
+  const raiseHeading="レイズ率（全CB）";
+  const categories=table(bb?raiseHeading:"BTNのCB計","guide-stats");
   for (const name of section.groups) {
     const axis=p.moves[bb?1:0].made[name]?"made":"draw";
     const g=bb?replyProfile(p,0,axis,name):cbProfile(p,axis,name);
     if (g) categories.append(values(name,g.all.rate));
   }
-  const hands=table(bb?"BB レイズ計":"実際の手札","guide-hands");
+  const hands=table(bb?raiseHeading:"実際の手札","guide-hands");
   for(const [i,h] of holdings.entries()) {
     const column=el("span","guide-combo");
     column.append(holder(h.combo),el("small","","CB額別 ›"));

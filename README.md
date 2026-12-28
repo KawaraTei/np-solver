@@ -2,7 +2,10 @@
 
 NLテキサスホールデムの局面をPCで計算し、[ブラウザで閲覧](https://np-preflop.hiyoko-typing.chatgpt.site/)できます。公開版にはプリフロップの戦略・EVと、[BTN対BBの13ボード](https://np-preflop.hiyoko-typing.chatgpt.site/boards.html)を収録しています。フロップからリバーまで進み、双方のレンジを手直しして[リバーを解析](docs/river.md)できます。
 
-フロップで使う手を調べるには、[先読み解説](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-high/cb/0/guide/list)からボードと座席を選びます。リバーでベットできるとBTNのCBやBBのチェックレイズがどう変わるかを、[役・ドロー別](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-high/cb/0/boards//sizes)やスート付きの2枚で確認できます。[通常のアクション表](docs/postflop.md)と[比較用の計算](docs/horizon.md)では、使えるベットと先読みの範囲が異なります。
+フロップで使う手を調べるには、[13ボードの先読み解説](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-high/cb/0/guide/list)からボードと座席を選びます。リバーでベットできるとBTNのCBやBBのチェックレイズがどう変わるかを、[役・ドロー別](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-high/cb/0/boards//sizes)やスート付きの2枚で確認できます。[通常のアクション表](docs/postflop.md)と[比較用の計算](docs/horizon.md)では、使えるベットと先読みの範囲が異なります。
+
+- [Q♦J♥T♠のBTN](https://np-preflop.hiyoko-typing.chatgpt.site/boards#broadway/cb/0/guide)でJ♠8♦とJ♠8♣を選び、「全アクションのEV（bb）」を開くと、125%のCB率に大差があってもチェックとのEV差が小さい例を確認できます。
+- [K♥8♥3♣のBB](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-high/cb/0/guide/raise)ではA♥5♥とA♥5♣の「CB額別」を開くと、受ける額が変わった分と同じ額への応答が変わった分を見比べられます。[9♥4♠4♣のBB](https://np-preflop.hiyoko-typing.chatgpt.site/boards#low-pair/cb/0/guide/raise)では75%に対してJ♥T♥とA♦5♦で判断が逆に動きます。
 
 [BB応答](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-nine/cb/0/boards//replies)では、全CBへのレイズ率と33%・75%・125%それぞれへのレイズ率を比べられます。フロップの行を押すと、受けた額の構成と同じ手での選択がそれぞれ何ポイント変化に寄与したかが分かります。
 
@@ -77,7 +80,7 @@ node tools/viewer.mjs serve .local/experiment 7362
 
 `node tools/storage.mjs library .local/cache .local/site` で合計バイト数とMiBを表示します。配布先、キャッシュの順に末尾の引数を省けます。`data` と `boards` の直下では、索引と参照先を `current`、それ以外の通常ファイルを `unlisted` とします。`threeSizesIncluded` は3サイズ先読み比較の内数です。ほかの索引や以前の配布版で使う可能性があるため、未参照のファイルもそのまま残します。
 
-157条件・通常13ボード・3サイズ比較4ボードを収録した時点では、現行のプリフロップが47.89MiB、ボードが156.10MiB、両索引にないファイルが計177.02MiBでした。配札キャッシュは試算を含めて34.12GiBです。配布用フォルダーはビュアーと集計表を含めて207.17MiBで、スマホでは開いた局面に必要なデータを順に読み込みます。キャッシュと配布先は指定したフォルダー以下の通常ファイルを合計します。途中保存や試算の出力先がほかにあれば、別途その容量が必要です。
+157条件・通常13ボード・3サイズ比較13ボードを収録した時点では、現行のプリフロップが47.89MiB、ボードが162.12MiBでした。このうち3サイズ比較は8.76MiBです。両索引にないファイルは計179.60MiB、配札キャッシュは試算を含めて34.12GiBです。スマホでは開いた局面に必要なデータを順に読み込みます。キャッシュと配布先は指定したフォルダー以下の通常ファイルを合計します。途中保存や試算の出力先がほかにあれば、別途その容量が必要です。
 
 Sitesの更新では新しい配布用フォルダーに出力し、`index.html` と `river.html` を含む中身を同じサイトの `dist` に入れ替えます。更新前に `check` と `export` の条件数と判断数が一致することを確認します。公開後は別のブラウザセッションでスタック比較、プリフロップからの引き継ぎ、ボード指定とリバーの計算を確認します。
 
