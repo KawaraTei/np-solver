@@ -92,11 +92,13 @@ export function openRaiseHands(box,trigger,ui,spot) {
     if (group.second) header.replaceChildren(back,tabs("レンジの標本",[[0,"標本1"],[1,"標本2"]],sample,
       id=>{sample=id;draw({hands,rows});}));
     const path = el("p","range-path",pair);
-    path.prepend(el("span","","設定額"));
+    const base=group.fixed[group.baseline];
+    const standard=base.three===three && base.four===four;
+    path.prepend(el("span","",standard?"標準額":"設定額"));
     body.replaceChildren(path,
       tabs("レンジの判断",stageNames.map((title,i)=>[i,title]),stage,id=>{stage=id;draw({hands,rows});}),
       target,detail,
-      el("p","secondary",model+"・オープンレンジ固定。"+(kind==="field"?"途中の他席は全員フォールド。":"")+
+      el("p","secondary",model+"・オープンレンジ固定。"+(kind.startsWith("field")?"途中の他席は全員フォールド。":"")+
         "到達時はこの判断まで進んだ全ハンドの平均です。"));
   }
   async function fetchData() {

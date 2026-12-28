@@ -579,7 +579,7 @@ function controls() {
 }
 
 $("#guide").onclick = () => {
-  const controls = {el,button,selected};
+  const controls = {el,button,selected,shared:lib.data.seatGuide};
   const title = "サイズ早見表 · 100bb";
   const panel = guidePanel(lib.data.sizeGuide,tree.opener,node.actor,controls,(row,trigger,startThree) => {
     const offset = dialog.scrollTop;

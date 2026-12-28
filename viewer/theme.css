@@ -575,6 +575,14 @@ dialog:has(.size-panel) {scroll-padding-top:66px}
 .raise-choice strong {display:block;margin-top:4px;font-size:1.14rem;color:var(--mint)}
 .size-panel details + .size-title:not(:first-child) {margin-top:6px}
 .size-panel .size-method table {margin-top:0}
+.size-panel .size-agreement h3 {font-size:.87rem;margin-top:14px}
+.size-agreement summary span {white-space:nowrap}
+@media(max-width:364px) {
+  .size-panel .size-agreement summary {font-size:.8rem}
+}
+.size-panel .size-agreement table {margin-top:4px}
+.size-panel .size-agreement a {color:var(--mint);text-underline-offset:3px}
+.size-panel .size-agreement :is(th,td) {padding-inline:4px;font-variant-numeric:tabular-nums}
 .opening-check h3 {font-size:.92rem;margin-top:4px}
 .size-panel .opening-check table {margin-top:6px}
 .sample-best {margin-top:12px;font-size:.89rem;font-weight:600}
@@ -624,6 +632,7 @@ dialog:has(.size-panel) {scroll-padding-top:66px}
 }
 .size-panel .four-amounts {flex-wrap:wrap}
 .size-panel .four-amounts button {flex:1 0 16%;padding-inline:3px}
+.size-panel .all-models {display:grid;grid-template-columns:1fr 1fr}
 @media(max-width:480px) {
   .size-panel table {font-size:.83rem}
   .size-panel th,.size-panel .secondary {font-size:.79rem}
@@ -636,6 +645,22 @@ dialog:has(.size-panel) {scroll-padding-top:66px}
   .size-panel .segments button {padding:0 4px}
 }
 #guide {color:var(--mint);white-space:nowrap}
+.seat-options {margin-top:10px;background:#1b2b3d;border-radius:8px;padding:0 10px}
+.seat-options[open] {padding-bottom:12px}
+.separate-sizes {display:none}
+.seat-options[open]+.separate-sizes {display:flex;align-items:baseline;justify-content:space-between;gap:6px;font-size:.97rem;margin:17px 0 0}
+.separate-sizes span {font-size:.82rem;color:var(--muted);font-weight:400}
+.seat-options summary {font-weight:600}
+.seat-options .segments {margin:0}
+.size-panel .seat-options table {margin-top:6px}
+.seat-options :is(td,th) {background:none;color:var(--soft);font-size:.84rem;padding-inline:4px}
+.seat-options tbody td:nth-last-child(3) {color:var(--mint);font-weight:600}
+.seat-totals {display:flex;flex-wrap:wrap;gap:3px 10px;margin-top:9px;font-size:.86rem}
+.seat-totals strong {width:100%;color:var(--soft)}
+@media(max-width:370px) {
+  .seat-options {padding-inline:7px}
+  .size-panel .seat-options :is(td,th) {font-size:.77rem;padding-inline:2px}
+}
 #guideBack {padding-right:10px;min-height:36px;font-size:1rem}
 #guideBack:not([hidden]) + h2 {margin-right:auto}
 .guide-row {display:grid;grid-template-columns:1.28fr 1fr 1fr;gap:5px;align-items:center;text-align:right;width:100%;padding:8px 4px;border-bottom:1px solid var(--edge);white-space:nowrap}

@@ -4,9 +4,10 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { seats, groupKey, responders } from "../viewer/strategy.js";
 import { fourBetAt } from "../viewer/sizes.js";
-import { checkGrid, rankedSamples } from "./raise-grid.mjs";
+import { checkGrid, rankedSamples, orderedModels, gridDigest } from "./raise-grid.mjs";
 import { splitHands } from "./raise-hands.mjs";
 import { openingChecks } from "./size-config.mjs";
+import { seatOptions } from "./seat-options.mjs";
 
 // Read from the same validated model, grid and rankings as the detail card.
 // Do not send the much larger EV tables for every seat on the first visit.
@@ -28,6 +29,34 @@ export function sizeGuide(files) {
   return rows.length ? rows : undefined;
 }
 
+// Only aggregate like-for-like simple models across all five openers.
+// Derive the phone summary from the very same menus as seat-sizes.mjs.
+export function seatGuide(files) {
+  const summary={};
+  const seeds=new Set();
+  for (const kind of ["field","direct"]) {
+    const games=[];
+    for (const opener of seats.slice(0,-1)) {
+      const r=files.get(opener)?.raises;
+      const model=r?.models.find(m=>m.kind===(opener==="SB"?"direct":kind));
+      if (!model || model.secondSeed==null) return;
+      seeds.add(model.chance.seed+"/"+model.secondSeed);
+      for (const defender of responders(opener)) {
+        const g=model.groups[defender];
+        games.push({opener,defender,open:r.open,three:g.fixed[g.baseline].three,
+          samples:[g,g.second],ranked:g.ranked});
+      }
+    }
+    summary[kind]=seatOptions(games,{strict:false}).filter(r=>r.rivals.length>1)
+      .map(({seat,action,rivals,choices:[best]})=>({
+        seat,action,rivals,
+        ...(best && {rule:best.rule,amounts:best.amounts,worst:+best.worst.toFixed(8),
+          extra:+Math.max(...best.excess).toFixed(8)})
+      }));
+  }
+  if (seeds.size===1) return summary;
+}
+
 // Keep the phone's initial catalogue small. Each optional report is keyed
 // to the model it actually used and loaded only when its opener is requested.
 export async function sizeReports(catalog, library, strict, rangeFiles = new Map()) {
@@ -44,7 +73,7 @@ export async function sizeReports(catalog, library, strict, rangeFiles = new Map
     const path = existsSync(local) ? local : new URL("../benchmarks/" + name + "-nl50-100.json", import.meta.url);
     if (!existsSync(path)) return;
     const data = JSON.parse(await readFile(path));
-    if (!add(data) && strict && path === local)
+    if (!await add(data) && strict && path === local)
       throw Error("Regenerate the " + name + " comparison for this library.");
   }
   await read("opens", ({stack, amounts, reports}) => {
@@ -92,17 +121,25 @@ export async function sizeReports(catalog, library, strict, rangeFiles = new Map
     }
     return exact;
   });
-  await read("raises", ({stack,reports}) => {
+  await read("raises", async grid => {
+    const {stack,reports} = grid;
     assert.equal(stack,100);
+    let reference;
+    await read("size-agreement", data=>{
+      if (data.grid!==gridDigest(grid)) return false;
+      const {source}=data;
+      assert(source.stack===stack && source.rake===catalog.rake && source.cap===catalog.cap);
+      assert.equal(new URL(source.url).protocol,"https:");
+      reference=data;
+      return true;
+    });
     let exact = true;
     for (const {opener,source,digest,open,standard,models} of reports) {
       if (!matched(source,digest)) { exact = false; continue; }
       assert(catalog.entries.some(e => e.stack === stack && groupKey(e) === source && e.opener === opener));
       assert.equal(open,catalog.sizing.opens[seats.indexOf(opener)]);
-      assert(!get(opener).raises && models.length > 0);
-      assert.equal(new Set(models.map(m => m.kind)).size,models.length);
-      const checked = models.map(({kind,chance,accuracy,groups,alternate}) => {
-        assert(["field","direct","fine"].includes(kind));
+      assert(!get(opener).raises);
+      const checked = orderedModels(models,responders(opener)).map(({kind,chance,accuracy,groups,alternate}) => {
         const checkedGroups = {};
         for (const seat of responders(opener)) {
           const group = checkGrid(groups[seat],open,standard[seat]);
@@ -111,13 +148,27 @@ export async function sizeReports(catalog, library, strict, rangeFiles = new Map
             const second = checkGrid(alternate.groups[seat],open,standard[seat]);
             group.ranked = rankedSamples(group,second);
             group.second = second;
+            const row=reference?.cases.find(c=>c.spot===opener+"-"+seat && c.kind===kind);
+            if (row) {
+              assert(row.open===open && row.digest===digest);
+              assert.deepEqual(row.samples.map(s=>s.seed),[chance.seed,alternate.seed]);
+              const base=group.fixed[group.baseline];
+              const pairs=[base,group.ranked.find(p=>p.three===base.three),group.ranked[0]];
+              group.agreement=row.samples.map(({standard,answer,both})=>
+                [standard,answer,both].map(({three,four,scores,gaps},i)=>{
+                  assert(three===pairs[i].three && four===pairs[i].four);
+                  assert(scores.length===4 && scores.every(s=>s===null || s>=0 && s<=1.00001));
+                  for (const k of ["extraFold","extraCall","missingRaise"]) assert(gaps[k]>=0 && gaps[k]<=1326);
+                  return {three,four,scores,gaps};
+                }));
+            }
           }
           splitHands(group,opener,seat,kind,catalog.hands,rangeFiles,strict);
           checkedGroups[seat] = group;
         }
-        return {kind,chance,accuracy,groups:checkedGroups};
+        return {kind,chance,accuracy,secondSeed:alternate?.seed,groups:checkedGroups};
       });
-      get(opener).raises = {open,models:checked};
+      get(opener).raises = {open,models:checked,reference:reference?.source};
     }
     return exact;
   });
