@@ -95,7 +95,7 @@ function largest(rows,value) {
   return rows.reduce((a,b)=>value(a)>=value(b)?a:b);
 }
 
-function response(point,sizes,s,root) {
+function response(point,sizes,s,root,show) {
   const rows=sizes.map((n,i)=>{
     const p=point.actions[s][i+1], reply=point.replies[s][i];
     // A nonempty response records positive reach before rounding to 6
@@ -103,7 +103,9 @@ function response(point,sizes,s,root) {
     const frequency=!p && reply?"<0.1%":pct(p);
     if (!reply) return [size(n),frequency,"—","—","—"];
     const raised=Math.max(0,Math.round(1e6*(1-reply[0]-reply[1]))/1e6);
-    return [size(n),frequency,...reply.map(pct),n==="All-in"?"—":pct(raised)];
+    const link=button(size(n),()=>show(s,n),"response-link");
+    link.setAttribute("aria-label",players[s]+"の"+size(n)+"に対する"+players[1-s]+"のアクション表");
+    return [link,frequency,...reply.map(pct),n==="All-in"?"—":pct(raised)];
   });
   const table=grid(["サイズ","ベット率","Fold","Call","Raise"],rows,"responses eq-seat-"+s);
   const head=table.tHead.insertRow(0);
@@ -169,7 +171,7 @@ function lineHeading(turn,i) {
   return h;
 }
 
-export function betsReport(ctx,inspect) {
+export function betsReport(ctx,inspect,show) {
   const {river,row,index,turn}=ctx;
   const root=el("div","sides");
   for (const i of [0,1]) {
@@ -177,12 +179,12 @@ export function betsReport(ctx,inspect) {
     if (river) {
       const line=turn.lines[i];
       column.append(lineHeading(turn,i));
-      for (const s of [0,1]) response(i?row.other:row,line.sizes,s,column);
+      for (const s of [0,1]) response(i?row.other:row,line.sizes,s,column,(seat,size)=>show(i,seat,size));
       const link=el("a","replay","リバー解析を開く");
       link.href="./river.html#runout/"+[index.id,turn.board[3],row.card,i].join("/");
       column.append(link);
     } else {
-      response(row,turn.sizes,i,column);
+      response(row,turn.sizes,i,column,(seat,size)=>show(0,seat,size));
       column.append(betGroups(ctx,i,inspect));
     }
     root.append(column);

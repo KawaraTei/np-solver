@@ -4,6 +4,7 @@ import {loadGroup} from "./board-data.js";
 import {button,card,el,press} from "./board-ui.js";
 import {rangeEquity} from "./range-equity.js";
 import {getStudy,getTurn,turnRows,riverRows,studyRanges,regularPath,lineLabel} from "./runout-data.js";
+import {strategyPanel} from "./runout-actions.js";
 import {types,representatives} from "./runout-types.js";
 import {runoutNote} from "./runout-notes.js";
 import {examplePanel,selector,metricPicker,metricValue,cardReport} from "./runout-examples.js";
@@ -11,9 +12,14 @@ import {points,grid,segments,turnNames,historyLabel,compareReport,chartReport,be
 
 const $=s=>document.querySelector(s),dialog=$("dialog");
 const cache=new Map(),lastRiver=new Map();
-let book,examples,ctx,request=0,copyTimer,page="study-chart",turnSide=1;
+let book,examples,ctx,request=0,copyTimer,page="overview",turnSide=1;
 const state={mean:false,metric:"eq"},view={};
-const mobile=matchMedia("(max-width:760px)");
+const mobile=matchMedia("(max-width:800px)");
+let panel=mobile.matches?"play":page,trail=[],dismiss;
+const strategy=strategyPanel($("#play"),{
+  read,detail:showHand,clear:hideHand,advance:i=>openRiver(i),
+  remember(moves){trail=moves;updateLinks();}
+});
 function read(file) {
   if (!cache.has(file)) {
     if (cache.size>=7) cache.delete(cache.keys().next().value);
@@ -35,7 +41,8 @@ dialog.onclick=e=>{
   if (e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom) dialog.close();
 };
 
-const url=(id,t,r,i=0)=>"#"+(r?[id,t,r,i]:t?[id,t]:[id]).join("/");
+const url=(id,t,r,i=0,moves=[])=>"#"+(r?[id,t,r,i]:t?[id,t]:[id]).join("/")+
+  (moves.length?"?act="+moves.join("-"):"");
 function go(...args) {
   if (dialog.open) dialog.close();
   const hash=url(...args);
@@ -77,16 +84,27 @@ function pickCard(c,atRiver) {
   else ctx.jump(c,ctx.river && c!==ctx.row.card?ctx.row.card:null);
 }
 
-function lineTable({book,index,turn,river}) {
-  const root=el("div");
-  const line=(street,l)=>{
-    const label=el("span","",street);
-    label.append(el("small","",lineLabel(l)));
-    return [label,"Check",l.size==null?"Check":"Bet "+l.size+"%",l.size==null?"—":"Call"];
+function lineTable({book,index,board,turn,river,path}) {
+  const root=el("div","line-table");
+  const line=(street,cards,actions)=>{
+    const head=el("h3","",street);
+    head.append(...cards.map(c=>card(c,true)));
+    const steps=el("ol");
+    for (const [seat,move] of actions) {
+      const step=el("li");
+      step.append(el("small","",seat),el("strong",move==="手番"?"to-act":"",move));
+      steps.append(step);
+    }
+    root.append(head,steps);
   };
-  const rows=[line("フロップ",{size:index.cb})];
-  if (river) for (const l of turn.lines) rows.push(line("ターン",l));
-  root.append(el("p","preflop","BTN "+bb(book.open)+"　 SB Fold　 BB Call"),grid(["","BB","BTN","BB"],rows,"line-table"));
+  const called=size=>[["BB","Check"],["BTN","Bet "+size+"%"],["BB","Call"]];
+  line("プリフロップ",[],[["BTN",bb(book.open)],["SB","Fold"],["BB","Call"]]);
+  line("フロップ",index.flop,called(index.cb));
+  if (river) {
+    const {size}=turn.lines[path];
+    line("ターン",[board[3]],size==null?[["BB","Check"],["BTN","Check"]]:called(size));
+  }
+  line(river?"リバー":"ターン",[board.at(-1)],strategy.history());
   return root;
 }
 
@@ -149,15 +167,16 @@ function defaultRiver({example,turn}) {
   return (reps.find(r=>r.key==="brick")||reps[0]).choice.card;
 }
 
+function openRiver(line) {
+  const {index,turn}=ctx,t=turn.board[3];
+  const last=lastRiver.get(turn.source+t);
+  go(index.id,t,last?.card||defaultRiver(ctx),line??last?.path??0);
+}
+
 function renderDeck() {
   const {river,turn,index,row,board,jump}=ctx;
-  const toRiver=()=>{
-    const last=lastRiver.get(turn.source+turn.board[3]);
-    if (last) go(index.id,turn.board[3],last.card,last.path);
-    else jump(turn.board[3],defaultRiver(ctx));
-  };
   $("#turn").onclick=()=>{if (river) jump(turn.board[3]);};
-  $("#river").onclick=()=>{if (!river) toRiver();};
+  $("#river").onclick=()=>{if (!river) openRiver();};
   press($("#turn"),!river);press($("#river"),river);
   $("#spot").replaceChildren(el("strong","","BTN vs BB"),el("span","","SRP "+book.stack+"bb"));
   const group=(id,label,on,cards)=>{
@@ -181,7 +200,20 @@ function renderDeck() {
     fifth.setAttribute("aria-haspopup","dialog");
   }
   (river?fifth:fourth).classList.add("active-card");
-  const line=historyLabel({size:index.cb}),tags=el("div","tags");
+  $("#board").replaceChildren(flop,fourth,fifth);
+  const history=button("",()=>modal("アクション履歴",lineTable(ctx)),"history");
+  history.append(el("span","street-name","フロップ"),historyLabel({size:index.cb}));
+  history.setAttribute("aria-label","アクション履歴 "+lineLabel({size:index.cb}));
+  history.setAttribute("aria-haspopup","dialog");
+  const lines=$("#lines");
+  lines.replaceChildren(history);
+  if (river) {
+    const control=el("div","line-choice");
+    control.append(el("span","street-name","ターン"),segments(turnNames(turn),ctx.path,i=>selectLine(i),"ターンのアクション"));
+    lines.append(control);
+  }
+  const tags=el("div","tags");
+  tags.append(card(row.card,true));
   for (const k of row.flags) {
     if (k==="high" && row.flags.length>1) continue;
     let label=types[k];
@@ -192,11 +224,7 @@ function renderDeck() {
     tag.title=row.notes.join("、");
     tags.append(tag);
   }
-  const history=button("",()=>modal("アクション履歴",lineTable(ctx)),"history");
-  history.append(line);
-  history.setAttribute("aria-label","アクション履歴 "+line.textContent);
-  history.setAttribute("aria-haspopup","dialog");
-  $("#board").replaceChildren(flop,fourth,fifth,history,tags);
+  $("#texture").replaceChildren(tags);
   $("#examples").replaceChildren(cardReport(ctx,state,pickCard,pickFromDeck));
   $("#flop-table").href="./boards.html#"+index.id+"/"+index.path.slice(0,-1);
   $("#quality").onclick=()=>modal("計算条件",qualityReport(ctx),definitions());
@@ -210,18 +238,38 @@ function updateLinks() {
   $("#normal").href="./boards.html#"+index.id+"/"+normal;
   if (river) {
     lastRiver.set(turn.source+turn.board[3],{card:board[4],path});
-    history.replaceState(null,"",url(index.id,board[3],board[4],path));
   }
+  history.replaceState(null,"",url(index.id,board[3],board[4],path,trail));
 }
 
 function showPage(next) {
-  page=next==="examples"&&!mobile.matches?"study-chart":next;
+  if (next!=="play" && next!=="picked") page=next;
+  panel=next==="play"&&!mobile.matches?page:next;
   for (const tab of document.querySelectorAll("#tabs button")) {
-    press(tab,tab.dataset.page===page);
-    $("#"+tab.dataset.page).hidden=tab.dataset.page!==page &&
-      (tab.dataset.page!=="examples" || mobile.matches);
+    const id=tab.dataset.page;
+    press(tab,id===panel);
+    $("#"+id).hidden=id!==panel && (id!=="play" || mobile.matches);
   }
+  $("#details").hidden=panel==="play";
+  $("#picked").hidden=panel!=="picked";
 }
+
+function hideHand() {
+  if (!dismiss) return;
+  dismiss=null;
+  if (dialog.open && $("#body .play-hand")) dialog.close();
+  if (panel==="picked") showPage(page);
+  $("#picked").replaceChildren();
+}
+function showHand(title,body,close) {
+  dismiss=close;
+  if (mobile.matches) return modal(title,body);
+  const head=el("div","pick-head");
+  head.append(el("h2","",title),button("閉じる",close,"text-action"));
+  $("#picked").replaceChildren(head,body);
+  showPage("picked");
+}
+dialog.addEventListener("close",()=>{if (!dialog.open && $("#body .play-hand")) dismiss?.();});
 
 function inspectHand(seat,combo) {
   return ()=>{
@@ -236,35 +284,58 @@ function inspectHand(seat,combo) {
   };
 }
 
-function showSide(i) {
-  if (ctx.river) ctx.path=i;
-  else turnSide=i;
-  $("#screen").dataset.side=i;
-  updateLinks();
+function selectLine(i,moves) {
+  if (ctx.path!==i) {
+    ctx.path=i;
+    $("#screen").dataset.side=i;
+    [...document.querySelectorAll(".line-choice button")].forEach((b,j)=>press(b,i===j));
+    if (moves) trail=moves;
+    updateLinks();
+    strategy.show(ctx,trail,!moves);
+  } else if (moves) strategy.path(moves);
+}
+
+function responseTable(i,seat,size) {
+  const moves=seat?["X"]:[];
+  moves.push(size==="All-in"?"J":"B"+size);
+  selectLine(i,moves);
+  if (mobile.matches) showPage("play");
+  window.scrollTo(0,0);
 }
 
 function renderDetails() {
-  const {river,turn,board}=ctx;
+  const {river,board}=ctx;
   $("#study-chart").replaceChildren(chartReport(ctx,inspectHand,view));
-  $("#bets").replaceChildren(betsReport(ctx,inspectHand));
+  $("#bets").replaceChildren(betsReport(ctx,inspectHand,responseTable));
   $("#hands").replaceChildren(handsReport(ctx,modal));
-  const labels=river?turnNames(turn):["フロップ","ターン "+symbol(board[3])];
-  const side=river?ctx.path:turnSide;
-  const chooser=segments(labels,side,showSide,river?"ターンのアクション":"ストリート");
-  chooser.classList.add("which-side");
-  $(".which-side")?.remove();
-  $("#tabs").after(chooser);
+  $("#details>.which-side")?.remove();
+  if (!river) {
+    const chooser=segments(["フロップ","ターン "+symbol(board[3])],turnSide,i=>{
+      turnSide=i;
+      $("#screen").dataset.side=i;
+    },"ストリート");
+    chooser.classList.add("which-side");
+    $("#details").prepend(chooser);
+  }
   $("#screen").dataset.street=river?"river":"turn";
-  showSide(side);
-  showPage(page);
+  $("#screen").dataset.side=river?ctx.path:turnSide;
+  updateLinks();
+  showPage(panel);
 }
-for (const tab of document.querySelectorAll("#tabs button")) tab.onclick=()=>showPage(tab.dataset.page);
-mobile.addEventListener("change",()=>showPage(page));
+for (const tab of document.querySelectorAll("#tabs button")) tab.onclick=()=>{
+  dismiss?.();
+  showPage(tab.dataset.page);
+};
+mobile.addEventListener("change",()=>{
+  dismiss?.();
+  showPage(mobile.matches?"play":page);
+});
 
 let requestedStory;
 function showExample(...args) {
   requestedStory=url(...args);
-  showPage("study-chart");
+  dismiss?.();
+  showPage("overview");
   if (requestedStory===location.hash) {
     dialog.close();
     showSummary();
@@ -286,13 +357,17 @@ function showSummary() {
 
 async function refresh() {
   const token=++request;
+  strategy.cancel();
+  dismiss?.();
   if (dialog.open) dialog.close();
   $("#problem").hidden=true;
   $("#copy").disabled=true;
   $("#screen").setAttribute("aria-busy","true");
   const timer=setTimeout(()=>{$("#loading").hidden=false;},200);
   try {
-    const [id,chosen,r,path="0",extra]=location.hash.slice(1).split("/");
+    const [route,query]=location.hash.slice(1).split("?");
+    const moves=new URLSearchParams(query).get("act");
+    const [id,chosen,r,path="0",extra]=route.split("/");
     const example=id?examples.find(b=>b.id===id):examples[0];
     if (!example) throw Error("このフロップの比較は未収録です。");
     if (extra!=null || !["0","1"].includes(path) || !r && path!=="0")
@@ -308,15 +383,16 @@ async function refresh() {
     const ranges=(river?turn.lines:[index.start]).map(studyRanges);
     const priors=ranges.map(pair=>rangeEquity(board.slice(0,-1),pair,counts));
     const profiles=ranges.map(pair=>rangeEquity(board,pair));
-    const jump=(t,r)=>go(id||index.id,t,r,river?ctx.path:0);
+    const jump=(t,r)=>go(index.id,t,r,river?ctx.path:0,river===!!r?trail:[]);
     const selection=ctx?.index.id===index.id?ctx.selection:{seat:1,combos:[]};
     ctx={book,example,index,turn,board,river,rows,row,profiles,priors,selection,
       reps:representatives(rows),path:+path,jump};
-    history.replaceState(null,"",url(index.id,t,r,ctx.path));
+    trail=moves?moves.split("-"):[];
     document.title=board.map(symbol).join(" ")+"｜ターン・リバー比較";
     renderDeck();
     showSummary();
     renderDetails();
+    strategy.show(ctx,trail);
     $("#copy").disabled=false;
     $("#screen").hidden=false;
   } catch(e) {

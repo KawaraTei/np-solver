@@ -32,29 +32,34 @@
   <p id="loading" role="status">ボードを読み込んでいます…</p>
   <div id="problem" role="alert" hidden></div>
   <div id="screen" hidden>
-    <div id="study-grid">
-      <section id="runout-spot" aria-label="局面">
-        <div class="stage-bar">
-          <div id="spot"></div>
-          <div class="segments" role="group" aria-label="比較するストリート">
-            <button id="turn">ターン</button><button id="river">リバー</button>
-          </div>
-        </div>
-        <div id="board"></div>
-        <div id="comparison"></div>
-      </section>
-      <div id="details">
-        <div id="tabs" role="group" aria-label="表示内容">
-          <button data-page="study-chart">エクイティ</button>
-          <button data-page="bets">ベット</button>
-          <button data-page="hands">ハンド</button>
-          <button data-page="examples">カード別</button>
-        </div>
-        <section id="study-chart" aria-label="エクイティチャート"></section>
-        <section id="bets" aria-label="ベットと応答" hidden></section>
-        <section id="hands" aria-label="ハンドの比較" hidden></section>
+    <section id="runout-spot" aria-label="局面">
+      <div id="spot"></div>
+      <div id="board"></div>
+      <div id="lines"></div>
+      <div class="segments" id="street-switch" role="group" aria-label="表示するストリート">
+        <button id="turn">ターン</button><button id="river">リバー</button>
       </div>
-      <section id="examples" aria-label="カード別"></section>
+    </section>
+    <div id="study-grid">
+      <div id="tabs" role="group" aria-label="表示内容">
+        <button data-page="play">アクション表</button>
+        <button data-page="overview">比較</button>
+        <button data-page="bets">ベット</button>
+        <button data-page="study-chart">エクイティ</button>
+        <button data-page="hands">ハンド</button>
+      </div>
+      <section id="play" aria-label="アクション表"></section>
+      <div id="details">
+        <section id="overview" aria-label="比較">
+          <div id="comparison"></div>
+          <div id="texture"></div>
+          <div id="examples"></div>
+        </section>
+        <section id="bets" aria-label="ベットと応答" hidden></section>
+        <section id="study-chart" aria-label="エクイティチャート" hidden></section>
+        <section id="hands" aria-label="ハンドの比較" hidden></section>
+        <section id="picked" aria-label="ハンド別の戦略" hidden></section>
+      </div>
     </div>
     <footer>
       <a id="flop-table">フロップのアクション表</a>

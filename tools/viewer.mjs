@@ -20,7 +20,7 @@ const assets = ["index.html", "mark.svg", "app.js", "strategy.js", "defense.js",
   "boards.html", "boards.css", "boards.js", "board-data.js", "board-study.js", "board-inspector.js",
   "board-ui.js", "range-equity.js", "equity-chart.js", "equity-chart.css", "runout-types.js",
   "runout-data.js", "runouts.html", "runouts.css", "runouts.js", "runout-report.js", "runout-notes.js",
-  "runout-examples.js",
+  "runout-examples.js", "runout-actions.js", "runout-solve.js",
   "board-horizon.js", "board-compare.js", "board-blockers.js", "board-cost.js", "board-cost-hands.js",
   "board-guide.js", "board-notes.js", "board-import.js", "hand-history.js", "history-match.js", "history-line.js"];
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml" };

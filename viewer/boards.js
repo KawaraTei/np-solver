@@ -7,7 +7,7 @@ import { reading } from "./board-notes.js";
 import { experiments } from "./board-horizon.js";
 import { costPanel, costTitle, costTitleShort } from "./board-cost.js";
 import { handImport } from "./board-import.js";
-import { el,button,press,card,pair } from "./board-ui.js";
+import { el,button,press,card,pair,actionColors,colorBar } from "./board-ui.js";
 import { openEquity } from "./equity-chart.js";
 
 const $ = s => document.querySelector(s);
@@ -19,7 +19,6 @@ dialogCopy.hidden=true;
 dialogCopy.setAttribute("aria-label","比較へのリンクをコピー");
 dialogCopy.querySelector("span").setAttribute("role","status");
 $("#close").before(dialogCopy);
-const sizeColors = ["#c16539","#bc4151","#ac397e","#824da3"];
 const suitMap = new Map(combos.map(c=>[c.name,c]));
 const preferred = new Map();
 let book, example, moves, state, rows, selected, suit, colors, importer;
@@ -330,15 +329,6 @@ function pathBar() {
   }
 }
 
-function colorBar(r) {
-  let p=0;
-  const stops=[];
-  for (const [i,x] of r.mix.entries()) {
-    if (x>0) stops.push(colors[i]+" "+(p*100)+"% "+((p+x)*100)+"%");
-    p+=x;
-  }
-  return "linear-gradient(270deg,"+stops.join(",")+")";
-}
 const fixed=x=>Math.abs(x)<.005?"0.00":x.toFixed(2).replace("-","−");
 function grid() {
   const top=Math.max(.01,...Array.from(rows.values(),r=>r.value));
@@ -361,7 +351,7 @@ function grid() {
     press(b,selected===r);
     const intensity=8+92*Math.sqrt(Math.max(0,r.value)/top);
     b.classList.toggle("faint",r.weight<.0001);
-    b.style.background=valueMode ? "color-mix(in srgb,var(--empty),var(--profit) "+intensity+"%)" : colorBar(r);
+    b.style.background=valueMode ? "color-mix(in srgb,var(--empty),var(--profit) "+intensity+"%)" : colorBar(r,colors);
     b.title=name+"　"+r.mix.map((p,i)=>label(state.node.actions[i],state.node,true)+" "+pct(p)).join(" ／ ");
     if(valueMode) {
       const text=Math.abs(r.value)<10 ? fixed(r.value) : r.value.toFixed(Math.abs(r.value)<100?1:0);
@@ -383,7 +373,7 @@ function details() {
   const sleeves=selected.mixes.map(m=>{
     const b=button("",()=>{suit=suit===m?null:m; byHand=true; details(); recall();});
     const bar=el("i");
-    bar.style.background=colorBar(m);
+    bar.style.background=colorBar(m,colors);
     b.append(...pair(m.combo),bar);
     b.title=m.combo.name+"　"+pct(m.weight/selected.weight);
     return press(b,m===suit);
@@ -418,10 +408,7 @@ $("#rangeMix").onclick=()=>{byHand=false;actions();};
 $("#pickMix").onclick=()=>{byHand=true;actions();};
 function actions() {
   const {node}=state;
-  let index=0;
-  colors=node.actions.map(a=>a.move==="Fold" ? "var(--fold)" :
-    a.move==="Check" || a.move==="Call" ? "var(--call)" :
-      a.move==="Jam" ? "var(--jam)" : sizeColors[index++]);
+  colors=actionColors(node);
   $("#actor").textContent=players[node.actor]+" の判断";
   press($("#rangeMix"),!byHand);
   press($("#pickMix"),byHand).replaceChildren(...(suit?pair(suit.combo):[selected.name]));

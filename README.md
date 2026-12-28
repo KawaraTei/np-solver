@@ -2,7 +2,7 @@
 
 NLテキサスホールデムの局面をPCで計算し、[ブラウザで閲覧](https://np-preflop.hiyoko-typing.chatgpt.site/)できます。公開版にはプリフロップの戦略・EVと、[BTN対BBの13ボード](https://np-preflop.hiyoko-typing.chatgpt.site/boards.html)を収録しています。フロップからリバーまで進み、双方のレンジを手直しして[リバーを解析](docs/river.md)できます。
 
-[ターン・リバー比較](https://np-preflop.hiyoko-typing.chatgpt.site/runouts#k-nine/6s/2c/1)では、13フロップでターン49枚と続くリバー48枚を選べます。フロップでBTNが最もよく使うサイズのCBにBBがコールした後、同じリバーでターンの両者チェックとベット・コールを比較します。各レンジのエクイティ曲線、ベット率、ハンドごとのターンの選択を表示します。[実例と再計算手順](docs/runouts.md)
+[ターン・リバー比較](https://np-preflop.hiyoko-typing.chatgpt.site/runouts#k-nine/As/2c/0)では、13フロップでターン49枚と続くリバー48枚を選べます。13×13のアクション表からベットやレイズをたどり、手札・スート別の頻度とEVを確認できます。同じリバーでターンの両者チェックとベット・コールを比べるには、上部で経路を切り替えます。[実例と再計算手順](docs/runouts.md)
 
 [ハンド履歴](https://np-preflop.hiyoko-typing.chatgpt.site/boards#import)にPokerStarsの英語テキストを貼り付けるか、ファイルを選ぶと近いフロップが開けます。ボードの3〜5枚だけでも検索できます。[履歴と収録表の違い](docs/postflop.md#ハンド履歴から表を開く)を確認し、見返したいアクションを押してください。
 
@@ -86,7 +86,7 @@ node tools/viewer.mjs serve .local/experiment 7362
 
 `node tools/storage.mjs library .local/cache .local/site` で合計バイト数とMiBを表示します。配布先、キャッシュの順に末尾の引数を省けます。`data` と `boards` の直下では、索引と参照先を `current`、それ以外の通常ファイルを `unlisted` とします。`threeSizesIncluded` は3サイズ先読み比較、`runoutsIncluded` はターン・リバー比較の内数です。ほかの索引や以前の配布版で使う可能性があるため、未参照のファイルもそのまま残します。
 
-157条件・13フロップの現行データはプリフロップ47.89MiB、ボード183.48MiBです。ボードには3サイズ比較8.76MiB、ターン・リバー比較21.36MiBが含まれます。スマホでは開いた局面に必要なデータを順に読み込みます。
+157条件・13フロップの現行データはプリフロップ47.89MiB、ボード259.38MiBです。ボードには3サイズ比較8.76MiB、ターン・リバー比較97.26MiBが含まれます。スマホでは開いた局面に必要なデータを順に読み込みます。
 
 このPCでの計測では、両索引にないファイルは計179.60MiB、配札キャッシュは8.96GiBです。キャッシュと配布先は指定したフォルダー以下の通常ファイルを合計します。途中保存や試算の出力先がほかにあれば、別途その容量が必要です。[ターン・リバー比較の再計算](docs/runouts.md#再計算)には計算結果の保存に約816MiBを使いました。
 
