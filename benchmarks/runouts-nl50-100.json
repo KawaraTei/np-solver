@@ -1,0 +1,5549 @@
+{
+  "source": "3c0861fdb56dd95b9ed305ee654d15d6f299f48b357a94f94f9412c94e1624b7",
+  "config": "1260607a20d9227ae9a1c7c8f504e8b9f857f79f81bbf67207fdff684fc1abd9",
+  "turnQuality": {
+    "target": 0.5,
+    "count": 637,
+    "over": 0,
+    "largest": 0.499904,
+    "iterations": 215520
+  },
+  "riverQuality": {
+    "target": 0.1,
+    "count": 61152,
+    "over": 0,
+    "largest": 0.099997,
+    "iterations": 34876400
+  },
+  "rareReach": 0.001,
+  "turnTypes": {
+    "all": {
+      "flops": 13,
+      "cards": 637,
+      "eq": {
+        "mean": 0.469742,
+        "shift": 0,
+        "higher": 0
+      },
+      "strong": {
+        "mean": 0.19644,
+        "shift": 0,
+        "higher": 0
+      },
+      "lead": {
+        "mean": 0.017123,
+        "shift": 0,
+        "higher": 0
+      },
+      "bet": {
+        "mean": 0.60038,
+        "shift": 0,
+        "higher": 0
+      }
+    },
+    "over": {
+      "flops": 11,
+      "cards": 132,
+      "eq": {
+        "mean": 0.497646,
+        "shift": 0.026507,
+        "higher": 9
+      },
+      "strong": {
+        "mean": 0.209046,
+        "shift": 0.017329,
+        "higher": 6
+      },
+      "lead": {
+        "mean": 0.015849,
+        "shift": -0.001376,
+        "higher": 2
+      },
+      "bet": {
+        "mean": 0.600659,
+        "shift": -0.00352,
+        "higher": 7
+      }
+    },
+    "brick": {
+      "flops": 12,
+      "cards": 94,
+      "eq": {
+        "mean": 0.461408,
+        "shift": -0.00671,
+        "higher": 4
+      },
+      "strong": {
+        "mean": 0.203562,
+        "shift": 0.003879,
+        "higher": 7
+      },
+      "lead": {
+        "mean": 0.001469,
+        "shift": -0.016877,
+        "higher": 2
+      },
+      "bet": {
+        "mean": 0.647028,
+        "shift": 0.04933,
+        "higher": 10
+      }
+    },
+    "flush": {
+      "flops": 7,
+      "cards": 76,
+      "eq": {
+        "mean": 0.492291,
+        "shift": 0.030588,
+        "higher": 7
+      },
+      "strong": {
+        "mean": 0.192468,
+        "shift": 0.006969,
+        "higher": 3
+      },
+      "lead": {
+        "mean": 0.016184,
+        "shift": -0.005262,
+        "higher": 3
+      },
+      "bet": {
+        "mean": 0.604186,
+        "shift": -0.012898,
+        "higher": 4
+      }
+    },
+    "straight": {
+      "flops": 10,
+      "cards": 164,
+      "eq": {
+        "mean": 0.484968,
+        "shift": 0.021557,
+        "higher": 8
+      },
+      "strong": {
+        "mean": 0.195899,
+        "shift": 0.008723,
+        "higher": 5
+      },
+      "lead": {
+        "mean": 0.012333,
+        "shift": -0.00936,
+        "higher": 3
+      },
+      "bet": {
+        "mean": 0.574722,
+        "shift": -0.02038,
+        "higher": 3
+      }
+    },
+    "pair": {
+      "flops": 13,
+      "cards": 109,
+      "eq": {
+        "mean": 0.427218,
+        "shift": -0.042524,
+        "higher": 0
+      },
+      "strong": {
+        "mean": 0.183161,
+        "shift": -0.01328,
+        "higher": 2
+      },
+      "lead": {
+        "mean": 0.071817,
+        "shift": 0.054693,
+        "higher": 10
+      },
+      "bet": {
+        "mean": 0.5628,
+        "shift": -0.03758,
+        "higher": 4
+      }
+    },
+    "draw": {
+      "flops": 12,
+      "cards": 288,
+      "eq": {
+        "mean": 0.465829,
+        "shift": -0.003127,
+        "higher": 4
+      },
+      "strong": {
+        "mean": 0.185181,
+        "shift": -0.010923,
+        "higher": 2
+      },
+      "lead": {
+        "mean": 0.02042,
+        "shift": 0.001997,
+        "higher": 7
+      },
+      "bet": {
+        "mean": 0.579585,
+        "shift": -0.021742,
+        "higher": 2
+      }
+    },
+    "high": {
+      "flops": 8,
+      "cards": 84,
+      "eq": {
+        "mean": 0.495835,
+        "shift": 0.033176,
+        "higher": 7
+      },
+      "strong": {
+        "mean": 0.197599,
+        "shift": -0.006567,
+        "higher": 3
+      },
+      "lead": {
+        "mean": 0.005551,
+        "shift": -0.011227,
+        "higher": 2
+      },
+      "bet": {
+        "mean": 0.598229,
+        "shift": 0.011595,
+        "higher": 4
+      }
+    },
+    "overAK": {
+      "flops": 11,
+      "cards": 72,
+      "eq": {
+        "mean": 0.48119,
+        "shift": 0.010051,
+        "higher": 6
+      },
+      "strong": {
+        "mean": 0.19511,
+        "shift": 0.003393,
+        "higher": 3
+      },
+      "lead": {
+        "mean": 0.016156,
+        "shift": -0.001069,
+        "higher": 4
+      },
+      "bet": {
+        "mean": 0.580799,
+        "shift": -0.023379,
+        "higher": 6
+      }
+    },
+    "flush3": {
+      "flops": 6,
+      "cards": 66,
+      "eq": {
+        "mean": 0.487673,
+        "shift": 0.028881,
+        "higher": 6
+      },
+      "strong": {
+        "mean": 0.169081,
+        "shift": -0.013922,
+        "higher": 2
+      },
+      "lead": {
+        "mean": 0.018712,
+        "shift": -0.006054,
+        "higher": 3
+      },
+      "bet": {
+        "mean": 0.599778,
+        "shift": -0.021982,
+        "higher": 3
+      }
+    },
+    "flush4": {
+      "flops": 1,
+      "cards": 10,
+      "eq": {
+        "mean": 0.519999,
+        "shift": 0.040831,
+        "higher": 1
+      },
+      "strong": {
+        "mean": 0.332795,
+        "shift": 0.132317,
+        "higher": 1
+      },
+      "lead": {
+        "mean": 0.001011,
+        "shift": -0.000512,
+        "higher": 0
+      },
+      "bet": {
+        "mean": 0.630633,
+        "shift": 0.041606,
+        "higher": 1
+      }
+    }
+  },
+  "riverTypes": {
+    "all": {
+      "count": 30576,
+      "eq": {
+        "median": 0.042264,
+        "medianAbs": 0.086136,
+        "higher": 19635,
+        "atLeast10pt": 13505
+      },
+      "strong": {
+        "median": 0.13264,
+        "medianAbs": 0.136778,
+        "higher": 26818,
+        "atLeast10pt": 20111
+      },
+      "lead": {
+        "median": -0.333206,
+        "medianAbs": 0.333904,
+        "higher": 1130,
+        "atLeast10pt": 28046
+      },
+      "bet": {
+        "median": 0.072824,
+        "medianAbs": 0.102427,
+        "higher": 21753,
+        "atLeast10pt": 15556
+      },
+      "before": 0.046663,
+      "card": -0.005275,
+      "cardAbs": 0.036847,
+      "reversed": 4962,
+      "crossHalf": 9434,
+      "byLine": [
+        {
+          "line": "X-X",
+          "eq": {
+            "median": -0.007,
+            "medianAbs": 0.030325,
+            "higher": 13295
+          },
+          "strong": {
+            "median": -0.005674,
+            "medianAbs": 0.035671,
+            "higher": 13916
+          },
+          "lead": {
+            "median": 0.003243,
+            "medianAbs": 0.081581,
+            "higher": 15643
+          },
+          "bet": {
+            "median": -0.007778,
+            "medianAbs": 0.032029,
+            "higher": 13000
+          }
+        },
+        {
+          "line": "X-B-C",
+          "eq": {
+            "median": -0.011664,
+            "medianAbs": 0.042587,
+            "higher": 12923
+          },
+          "strong": {
+            "median": -0.000977,
+            "medianAbs": 0.054718,
+            "higher": 15105
+          },
+          "lead": {
+            "median": -0.023809,
+            "medianAbs": 0.047334,
+            "higher": 9547
+          },
+          "bet": {
+            "median": -0.010612,
+            "medianAbs": 0.062589,
+            "higher": 13707
+          }
+        }
+      ]
+    },
+    "over": {
+      "count": 5028,
+      "eq": {
+        "median": 0.050159,
+        "medianAbs": 0.07901,
+        "higher": 3416,
+        "atLeast10pt": 1998
+      },
+      "strong": {
+        "median": 0.12573,
+        "medianAbs": 0.132487,
+        "higher": 4172,
+        "atLeast10pt": 3166
+      },
+      "lead": {
+        "median": -0.264965,
+        "medianAbs": 0.266123,
+        "higher": 272,
+        "atLeast10pt": 4339
+      },
+      "bet": {
+        "median": 0.058661,
+        "medianAbs": 0.100251,
+        "higher": 3373,
+        "atLeast10pt": 2519
+      },
+      "before": 0.048679,
+      "card": 0.011604,
+      "cardAbs": 0.04629,
+      "reversed": 1288,
+      "crossHalf": 1985,
+      "byLine": [
+        {
+          "line": "X-X",
+          "eq": {
+            "median": 0.013907,
+            "medianAbs": 0.047423,
+            "higher": 3007
+          },
+          "strong": {
+            "median": 0.006599,
+            "medianAbs": 0.042931,
+            "higher": 2755
+          },
+          "lead": {
+            "median": -0.027171,
+            "medianAbs": 0.103635,
+            "higher": 2047
+          },
+          "bet": {
+            "median": 0.007637,
+            "medianAbs": 0.040091,
+            "higher": 2802
+          }
+        },
+        {
+          "line": "X-B-C",
+          "eq": {
+            "median": 0.036862,
+            "medianAbs": 0.060752,
+            "higher": 3377
+          },
+          "strong": {
+            "median": 0.009338,
+            "medianAbs": 0.070721,
+            "higher": 2753
+          },
+          "lead": {
+            "median": -0.031464,
+            "medianAbs": 0.058556,
+            "higher": 1608
+          },
+          "bet": {
+            "median": 0.000863,
+            "medianAbs": 0.065453,
+            "higher": 2533
+          }
+        }
+      ]
+    },
+    "brick": {
+      "count": 5051,
+      "eq": {
+        "median": 0.046964,
+        "medianAbs": 0.087254,
+        "higher": 3085,
+        "atLeast10pt": 2261
+      },
+      "strong": {
+        "median": 0.157866,
+        "medianAbs": 0.158751,
+        "higher": 4806,
+        "atLeast10pt": 3902
+      },
+      "lead": {
+        "median": -0.388657,
+        "medianAbs": 0.388657,
+        "higher": 0,
+        "atLeast10pt": 4979
+      },
+      "bet": {
+        "median": 0.099522,
+        "medianAbs": 0.10436,
+        "higher": 3941,
+        "atLeast10pt": 2609
+      },
+      "before": 0.055189,
+      "card": -0.011601,
+      "cardAbs": 0.025238,
+      "reversed": 336,
+      "crossHalf": 1316,
+      "byLine": [
+        {
+          "line": "X-X",
+          "eq": {
+            "median": -0.008612,
+            "medianAbs": 0.021995,
+            "higher": 2056
+          },
+          "strong": {
+            "median": -0.017005,
+            "medianAbs": 0.02745,
+            "higher": 1658
+          },
+          "lead": {
+            "median": 0.018554,
+            "medianAbs": 0.053692,
+            "higher": 2982
+          },
+          "bet": {
+            "median": -0.01179,
+            "medianAbs": 0.030478,
+            "higher": 1966
+          }
+        },
+        {
+          "line": "X-B-C",
+          "eq": {
+            "median": -0.022168,
+            "medianAbs": 0.029959,
+            "higher": 1210
+          },
+          "strong": {
+            "median": 0.004258,
+            "medianAbs": 0.032818,
+            "higher": 2763
+          },
+          "lead": {
+            "median": -0.035948,
+            "medianAbs": 0.041781,
+            "higher": 668
+          },
+          "bet": {
+            "median": -0.001844,
+            "medianAbs": 0.03608,
+            "higher": 2474
+          }
+        }
+      ]
+    },
+    "flush": {
+      "count": 6816,
+      "eq": {
+        "median": 0.069173,
+        "medianAbs": 0.093798,
+        "higher": 4991,
+        "atLeast10pt": 3214
+      },
+      "strong": {
+        "median": 0.105272,
+        "medianAbs": 0.110708,
+        "higher": 5723,
+        "atLeast10pt": 3742
+      },
+      "lead": {
+        "median": -0.306033,
+        "medianAbs": 0.307298,
+        "higher": 368,
+        "atLeast10pt": 6083
+      },
+      "bet": {
+        "median": 0.050075,
+        "medianAbs": 0.101624,
+        "higher": 4261,
+        "atLeast10pt": 3465
+      },
+      "before": 0.057882,
+      "card": 0.010253,
+      "cardAbs": 0.042403,
+      "reversed": 1202,
+      "crossHalf": 2175,
+      "byLine": [
+        {
+          "line": "X-X",
+          "eq": {
+            "median": -0.015782,
+            "medianAbs": 0.036239,
+            "higher": 2575
+          },
+          "strong": {
+            "median": -0.016663,
+            "medianAbs": 0.045106,
+            "higher": 2703
+          },
+          "lead": {
+            "median": 0.027566,
+            "medianAbs": 0.098034,
+            "higher": 3906
+          },
+          "bet": {
+            "median": -0.004631,
+            "medianAbs": 0.034179,
+            "higher": 3125
+          }
+        },
+        {
+          "line": "X-B-C",
+          "eq": {
+            "median": 0.003203,
+            "medianAbs": 0.047378,
+            "higher": 3513
+          },
+          "strong": {
+            "median": -0.053754,
+            "medianAbs": 0.092575,
+            "higher": 2260
+          },
+          "lead": {
+            "median": 0.010851,
+            "medianAbs": 0.054626,
+            "higher": 3690
+          },
+          "bet": {
+            "median": -0.065823,
+            "medianAbs": 0.092084,
+            "higher": 2000
+          }
+        }
+      ]
+    },
+    "straight": {
+      "count": 12884,
+      "eq": {
+        "median": 0.051334,
+        "medianAbs": 0.085487,
+        "higher": 8916,
+        "atLeast10pt": 5712
+      },
+      "strong": {
+        "median": 0.13632,
+        "medianAbs": 0.139644,
+        "higher": 11506,
+        "atLeast10pt": 8440
+      },
+      "lead": {
+        "median": -0.331763,
+        "medianAbs": 0.332554,
+        "higher": 570,
+        "atLeast10pt": 11719
+      },
+      "bet": {
+        "median": 0.076374,
+        "medianAbs": 0.098143,
+        "higher": 9438,
+        "atLeast10pt": 6388
+      },
+      "before": 0.045271,
+      "card": 0.008288,
+      "cardAbs": 0.040062,
+      "reversed": 2361,
+      "crossHalf": 4339,
+      "byLine": [
+        {
+          "line": "X-X",
+          "eq": {
+            "median": -0.001056,
+            "medianAbs": 0.033588,
+            "higher": 6313
+          },
+          "strong": {
+            "median": 0.003304,
+            "medianAbs": 0.036832,
+            "higher": 6776
+          },
+          "lead": {
+            "median": 0.00854,
+            "medianAbs": 0.082009,
+            "higher": 6933
+          },
+          "bet": {
+            "median": -0.000775,
+            "medianAbs": 0.030448,
+            "higher": 6362
+          }
+        },
+        {
+          "line": "X-B-C",
+          "eq": {
+            "median": 0.014194,
+            "medianAbs": 0.044061,
+            "higher": 7414
+          },
+          "strong": {
+            "median": 0.008859,
+            "medianAbs": 0.065615,
+            "higher": 6953
+          },
+          "lead": {
+            "median": -0.019534,
+            "medianAbs": 0.047881,
+            "higher": 4396
+          },
+          "bet": {
+            "median": -0.001473,
+            "medianAbs": 0.069744,
+            "higher": 6338
+          }
+        }
+      ]
+    },
+    "pair": {
+      "count": 6816,
+      "eq": {
+        "median": 0.010288,
+        "medianAbs": 0.092854,
+        "higher": 3579,
+        "atLeast10pt": 3196
+      },
+      "strong": {
+        "median": 0.104254,
+        "medianAbs": 0.116592,
+        "higher": 5281,
+        "atLeast10pt": 3919
+      },
+      "lead": {
+        "median": -0.28875,
+        "medianAbs": 0.292724,
+        "higher": 474,
+        "atLeast10pt": 5878
+      },
+      "bet": {
+        "median": 0.06017,
+        "medianAbs": 0.110247,
+        "higher": 4337,
+        "atLeast10pt": 3723
+      },
+      "before": 0.043651,
+      "card": -0.029999,
+      "cardAbs": 0.043812,
+      "reversed": 1117,
+      "crossHalf": 1684,
+      "byLine": [
+        {
+          "line": "X-X",
+          "eq": {
+            "median": -0.019478,
+            "medianAbs": 0.029762,
+            "higher": 2039
+          },
+          "strong": {
+            "median": -0.009238,
+            "medianAbs": 0.040106,
+            "higher": 2992
+          },
+          "lead": {
+            "median": -0.019262,
+            "medianAbs": 0.109973,
+            "higher": 3110
+          },
+          "bet": {
+            "median": -0.02637,
+            "medianAbs": 0.036802,
+            "higher": 1780
+          }
+        },
+        {
+          "line": "X-B-C",
+          "eq": {
+            "median": -0.051508,
+            "medianAbs": 0.055103,
+            "higher": 887
+          },
+          "strong": {
+            "median": -0.031764,
+            "medianAbs": 0.063739,
+            "higher": 2371
+          },
+          "lead": {
+            "median": -0.015997,
+            "medianAbs": 0.047204,
+            "higher": 2631
+          },
+          "bet": {
+            "median": -0.049653,
+            "medianAbs": 0.083596,
+            "higher": 2211
+          }
+        }
+      ]
+    },
+    "high": {
+      "count": 4436,
+      "eq": {
+        "median": 0.061637,
+        "medianAbs": 0.075283,
+        "higher": 3301,
+        "atLeast10pt": 1686
+      },
+      "strong": {
+        "median": 0.140969,
+        "medianAbs": 0.14447,
+        "higher": 3967,
+        "atLeast10pt": 2994
+      },
+      "lead": {
+        "median": -0.304413,
+        "medianAbs": 0.304857,
+        "higher": 187,
+        "atLeast10pt": 3989
+      },
+      "bet": {
+        "median": 0.080607,
+        "medianAbs": 0.093131,
+        "higher": 3437,
+        "atLeast10pt": 2117
+      },
+      "before": 0.044893,
+      "card": 0.019156,
+      "cardAbs": 0.054055,
+      "reversed": 1048,
+      "crossHalf": 1712,
+      "byLine": [
+        {
+          "line": "X-X",
+          "eq": {
+            "median": 0.016938,
+            "medianAbs": 0.037353,
+            "higher": 2768
+          },
+          "strong": {
+            "median": 0.013891,
+            "medianAbs": 0.037654,
+            "higher": 2816
+          },
+          "lead": {
+            "median": -0.02588,
+            "medianAbs": 0.096213,
+            "higher": 1819
+          },
+          "bet": {
+            "median": 0.01381,
+            "medianAbs": 0.030372,
+            "higher": 2797
+          }
+        },
+        {
+          "line": "X-B-C",
+          "eq": {
+            "median": 0.045,
+            "medianAbs": 0.051763,
+            "higher": 3442
+          },
+          "strong": {
+            "median": 0.018615,
+            "medianAbs": 0.055815,
+            "higher": 2752
+          },
+          "lead": {
+            "median": -0.020841,
+            "medianAbs": 0.045352,
+            "higher": 1377
+          },
+          "bet": {
+            "median": 0.018496,
+            "medianAbs": 0.060493,
+            "higher": 2680
+          }
+        }
+      ]
+    },
+    "overAK": {
+      "count": 3128,
+      "eq": {
+        "median": 0.040925,
+        "medianAbs": 0.079522,
+        "higher": 1979,
+        "atLeast10pt": 1246
+      },
+      "strong": {
+        "median": 0.122579,
+        "medianAbs": 0.131974,
+        "higher": 2527,
+        "atLeast10pt": 1985
+      },
+      "lead": {
+        "median": -0.263791,
+        "medianAbs": 0.265363,
+        "higher": 147,
+        "atLeast10pt": 2696
+      },
+      "bet": {
+        "median": 0.051356,
+        "medianAbs": 0.102113,
+        "higher": 1969,
+        "atLeast10pt": 1582
+      },
+      "before": 0.049912,
+      "card": 0.002905,
+      "cardAbs": 0.042102,
+      "reversed": 727,
+      "crossHalf": 1047,
+      "byLine": [
+        {
+          "line": "X-X",
+          "eq": {
+            "median": 0.002369,
+            "medianAbs": 0.05338,
+            "higher": 1599
+          },
+          "strong": {
+            "median": 0.001792,
+            "medianAbs": 0.042722,
+            "higher": 1602
+          },
+          "lead": {
+            "median": -0.034438,
+            "medianAbs": 0.123711,
+            "higher": 1238
+          },
+          "bet": {
+            "median": 0.003104,
+            "medianAbs": 0.043411,
+            "higher": 1636
+          }
+        },
+        {
+          "line": "X-B-C",
+          "eq": {
+            "median": 0.008818,
+            "medianAbs": 0.056257,
+            "higher": 1706
+          },
+          "strong": {
+            "median": -0.002136,
+            "medianAbs": 0.065459,
+            "higher": 1517
+          },
+          "lead": {
+            "median": -0.024861,
+            "medianAbs": 0.05233,
+            "higher": 1079
+          },
+          "bet": {
+            "median": -0.012966,
+            "medianAbs": 0.063263,
+            "higher": 1391
+          }
+        }
+      ]
+    },
+    "flush3": {
+      "count": 5676,
+      "eq": {
+        "median": 0.065659,
+        "medianAbs": 0.095124,
+        "higher": 4044,
+        "atLeast10pt": 2707
+      },
+      "strong": {
+        "median": 0.091598,
+        "medianAbs": 0.099749,
+        "higher": 4666,
+        "atLeast10pt": 2833
+      },
+      "lead": {
+        "median": -0.298259,
+        "medianAbs": 0.298775,
+        "higher": 288,
+        "atLeast10pt": 5023
+      },
+      "bet": {
+        "median": 0.033864,
+        "medianAbs": 0.097523,
+        "higher": 3308,
+        "atLeast10pt": 2781
+      },
+      "before": 0.068082,
+      "card": 0.000462,
+      "cardAbs": 0.037295,
+      "reversed": 831,
+      "crossHalf": 1524,
+      "byLine": [
+        {
+          "line": "X-X",
+          "eq": {
+            "median": -0.018218,
+            "medianAbs": 0.035354,
+            "higher": 1955
+          },
+          "strong": {
+            "median": -0.027488,
+            "medianAbs": 0.046706,
+            "higher": 1827
+          },
+          "lead": {
+            "median": 0.037376,
+            "medianAbs": 0.105081,
+            "higher": 3357
+          },
+          "bet": {
+            "median": -0.007707,
+            "medianAbs": 0.034158,
+            "higher": 2426
+          }
+        },
+        {
+          "line": "X-B-C",
+          "eq": {
+            "median": -0.010355,
+            "medianAbs": 0.041469,
+            "higher": 2446
+          },
+          "strong": {
+            "median": -0.076414,
+            "medianAbs": 0.090285,
+            "higher": 1288
+          },
+          "lead": {
+            "median": 0.024681,
+            "medianAbs": 0.060159,
+            "higher": 3367
+          },
+          "bet": {
+            "median": -0.083048,
+            "medianAbs": 0.091913,
+            "higher": 976
+          }
+        }
+      ]
+    },
+    "flush4": {
+      "count": 1050,
+      "eq": {
+        "median": 0.092347,
+        "medianAbs": 0.093004,
+        "higher": 946,
+        "atLeast10pt": 495
+      },
+      "strong": {
+        "median": 0.194246,
+        "medianAbs": 0.194246,
+        "higher": 1013,
+        "atLeast10pt": 896
+      },
+      "lead": {
+        "median": -0.356165,
+        "medianAbs": 0.356165,
+        "higher": 18,
+        "atLeast10pt": 1002
+      },
+      "bet": {
+        "median": 0.122282,
+        "medianAbs": 0.12277,
+        "higher": 953,
+        "atLeast10pt": 613
+      },
+      "before": 0.01099,
+      "card": 0.081309,
+      "cardAbs": 0.082294,
+      "reversed": 370,
+      "crossHalf": 596,
+      "byLine": [
+        {
+          "line": "X-X",
+          "eq": {
+            "median": 0.016386,
+            "medianAbs": 0.042999,
+            "higher": 610
+          },
+          "strong": {
+            "median": 0.036473,
+            "medianAbs": 0.04029,
+            "higher": 853
+          },
+          "lead": {
+            "median": 0.00017,
+            "medianAbs": 0.069148,
+            "higher": 527
+          },
+          "bet": {
+            "median": 0.012916,
+            "medianAbs": 0.030106,
+            "higher": 609
+          }
+        },
+        {
+          "line": "X-B-C",
+          "eq": {
+            "median": 0.109024,
+            "medianAbs": 0.109024,
+            "higher": 987
+          },
+          "strong": {
+            "median": 0.106168,
+            "medianAbs": 0.107155,
+            "higher": 961
+          },
+          "lead": {
+            "median": -0.015664,
+            "medianAbs": 0.028394,
+            "higher": 246
+          },
+          "bet": {
+            "median": 0.097535,
+            "medianAbs": 0.098267,
+            "higher": 978
+          }
+        }
+      ]
+    },
+    "flush5": {
+      "count": 90,
+      "eq": {
+        "median": -0.065161,
+        "medianAbs": 0.065161,
+        "higher": 1,
+        "atLeast10pt": 12
+      },
+      "strong": {
+        "median": -0.00318,
+        "medianAbs": 0.029729,
+        "higher": 44,
+        "atLeast10pt": 13
+      },
+      "lead": {
+        "median": 0.07345,
+        "medianAbs": 0.163842,
+        "higher": 62,
+        "atLeast10pt": 58
+      },
+      "bet": {
+        "median": -0.146477,
+        "medianAbs": 0.146477,
+        "higher": 0,
+        "atLeast10pt": 71
+      },
+      "before": -0.115689,
+      "card": 0.053792,
+      "cardAbs": 0.054418,
+      "reversed": 1,
+      "crossHalf": 55,
+      "byLine": [
+        {
+          "line": "X-X",
+          "eq": {
+            "median": -0.025301,
+            "medianAbs": 0.025301,
+            "higher": 10
+          },
+          "strong": {
+            "median": -0.010224,
+            "medianAbs": 0.01252,
+            "higher": 23
+          },
+          "lead": {
+            "median": -0.067543,
+            "medianAbs": 0.080938,
+            "higher": 22
+          },
+          "bet": {
+            "median": 0.134267,
+            "medianAbs": 0.134267,
+            "higher": 90
+          }
+        },
+        {
+          "line": "X-B-C",
+          "eq": {
+            "median": 0.028372,
+            "medianAbs": 0.031299,
+            "higher": 80
+          },
+          "strong": {
+            "median": -0.01689,
+            "medianAbs": 0.01689,
+            "higher": 11
+          },
+          "lead": {
+            "median": 0.294819,
+            "medianAbs": 0.294819,
+            "higher": 77
+          },
+          "bet": {
+            "median": 0.001868,
+            "medianAbs": 0.037061,
+            "higher": 46
+          }
+        }
+      ]
+    }
+  },
+  "flops": [
+    {
+      "id": "a-high",
+      "file": "b-fef3f09c3381606d91630b13.bin",
+      "flop": [
+        "As",
+        "7d",
+        "2c"
+      ],
+      "cb": 33,
+      "reach": 0.242511,
+      "turns": {
+        "all": {
+          "count": 49,
+          "probability": 1,
+          "eq": 0.496963,
+          "lead": 0.002493,
+          "bet": 0.501144,
+          "strong": 0.257841
+        },
+        "brick": {
+          "count": 3,
+          "probability": 0.061889,
+          "eq": 0.559733,
+          "lead": 0.001624,
+          "bet": 0.588718,
+          "strong": 0.31021,
+          "example": "9h"
+        },
+        "straight": {
+          "count": 12,
+          "probability": 0.255086,
+          "eq": 0.4671,
+          "lead": 0.002478,
+          "bet": 0.477608,
+          "strong": 0.248514,
+          "example": "5h"
+        },
+        "pair": {
+          "count": 9,
+          "probability": 0.181761,
+          "eq": 0.468723,
+          "lead": 0.001616,
+          "bet": 0.567393,
+          "strong": 0.257273,
+          "example": "7h"
+        },
+        "draw": {
+          "count": 36,
+          "probability": 0.732962,
+          "eq": 0.495788,
+          "lead": 0.002824,
+          "bet": 0.484696,
+          "strong": 0.250117,
+          "example": "6s"
+        },
+        "high": {
+          "count": 16,
+          "probability": 0.318466,
+          "eq": 0.495995,
+          "lead": 0.00138,
+          "bet": 0.459376,
+          "strong": 0.249058,
+          "example": "Jh"
+        }
+      },
+      "turnSizes": {
+        "33": 30,
+        "75": 5,
+        "125": 14
+      },
+      "paired": {
+        "count": 2352,
+        "eq": {
+          "median": 0.000336,
+          "medianAbs": 0.060806,
+          "higher": 1180,
+          "atLeast10pt": 663
+        },
+        "strong": {
+          "median": 0.083143,
+          "medianAbs": 0.088602,
+          "higher": 2034,
+          "atLeast10pt": 1074
+        },
+        "lead": {
+          "median": -0.329904,
+          "medianAbs": 0.329904,
+          "higher": 16,
+          "atLeast10pt": 2189
+        },
+        "bet": {
+          "median": 0.017647,
+          "medianAbs": 0.056925,
+          "higher": 1411,
+          "atLeast10pt": 660
+        },
+        "before": 0.00838,
+        "card": -0.00935,
+        "cardAbs": 0.034186,
+        "reversed": 382,
+        "crossHalf": 907,
+        "byLine": [
+          {
+            "line": "X-X",
+            "eq": {
+              "median": -0.002978,
+              "medianAbs": 0.02489,
+              "higher": 1060
+            },
+            "strong": {
+              "median": 0.00077,
+              "medianAbs": 0.038625,
+              "higher": 1189
+            },
+            "lead": {
+              "median": 0.000702,
+              "medianAbs": 0.080101,
+              "higher": 1183
+            },
+            "bet": {
+              "median": -0.002681,
+              "medianAbs": 0.016413,
+              "higher": 1046
+            }
+          },
+          {
+            "line": "X-B-C",
+            "eq": {
+              "median": -0.019429,
+              "medianAbs": 0.042613,
+              "higher": 889
+            },
+            "strong": {
+              "median": 0.005532,
+              "medianAbs": 0.05236,
+              "higher": 1271
+            },
+            "lead": {
+              "median": -0.031279,
+              "medianAbs": 0.04816,
+              "higher": 743
+            },
+            "bet": {
+              "median": -0.005063,
+              "medianAbs": 0.053893,
+              "higher": 1077
+            }
+          }
+        ]
+      },
+      "excluded": 0,
+      "example": {
+        "turn": "9h",
+        "turnTypes": [
+          "brick"
+        ],
+        "turnEq": 0.580219,
+        "turnLead": 0.00088,
+        "turnBet": 0.612954,
+        "size": 33,
+        "reach": [
+          0.386705,
+          0.17554
+        ],
+        "prior": [
+          0.601187,
+          0.436877
+        ],
+        "river": "Ah",
+        "riverTypes": [
+          "pair"
+        ],
+        "eq": [
+          0.612402,
+          0.382637
+        ],
+        "delta": -0.229765,
+        "strong": [
+          0.245858,
+          0.170346
+        ],
+        "lead": [
+          0.244154,
+          0.191831
+        ],
+        "bet": [
+          0.473079,
+          0.295259
+        ],
+        "actions": [
+          "Check",
+          33,
+          75,
+          125,
+          "All-in"
+        ],
+        "hands": [
+          {
+            "name": "BB",
+            "strong": [
+              [
+                "トリップス",
+                0.111452,
+                0.259444
+              ],
+              [
+                "フルハウス",
+                0.039633,
+                0.037913
+              ]
+            ],
+            "related": [
+              [
+                "A持ち",
+                0.142747,
+                0.295547
+              ],
+              [
+                "AA",
+                0,
+                0
+              ]
+            ],
+            "turn": {
+              "A持ち": {
+                "share": 0.199439,
+                "mix": [
+                  0.998269,
+                  0.000943,
+                  0.0006,
+                  0.000176,
+                  0.000011
+                ]
+              }
+            }
+          },
+          {
+            "name": "BTN",
+            "strong": [
+              [
+                "トリップス",
+                0.223082,
+                0.101649
+              ],
+              [
+                "フルハウス",
+                0.003774,
+                0.062813
+              ],
+              [
+                "ボードペア込みの2ペア",
+                0.018137,
+                0
+              ],
+              [
+                "フォーカード",
+                0.000865,
+                0.005884
+              ]
+            ],
+            "related": [
+              [
+                "A持ち",
+                0.22765,
+                0.13876
+              ],
+              [
+                "AA",
+                0.000865,
+                0.005884
+              ]
+            ],
+            "turn": {
+              "A持ち": {
+                "share": 0.282231,
+                "mix": [
+                  0.417156,
+                  0.311352,
+                  0.211271,
+                  0.060206,
+                  0.000015
+                ]
+              },
+              "AA": {
+                "share": 0.010132,
+                "mix": [
+                  0.077235,
+                  0.811459,
+                  0.111281,
+                  0.000015,
+                  0.00001
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "minTurnReach": 0.058245
+    },
+    {
+      "id": "k-high",
+      "file": "b-255cb86cefb8d347df0d3af5.bin",
+      "flop": [
+        "Kh",
+        "8h",
+        "3c"
+      ],
+      "cb": 33,
+      "reach": 0.190918,
+      "turns": {
+        "all": {
+          "count": 49,
+          "probability": 1,
+          "eq": 0.504846,
+          "lead": 0.003056,
+          "bet": 0.541652,
+          "strong": 0.223479
+        },
+        "over": {
+          "count": 4,
+          "probability": 0.075742,
+          "eq": 0.469683,
+          "lead": 0.002009,
+          "bet": 0.403789,
+          "strong": 0.200329,
+          "example": "As"
+        },
+        "brick": {
+          "count": 12,
+          "probability": 0.251135,
+          "eq": 0.508648,
+          "lead": 0.000953,
+          "bet": 0.582214,
+          "strong": 0.253209,
+          "example": "6s"
+        },
+        "flush": {
+          "count": 11,
+          "probability": 0.223646,
+          "eq": 0.507365,
+          "lead": 0.009882,
+          "bet": 0.417171,
+          "strong": 0.156099,
+          "example": "6h"
+        },
+        "pair": {
+          "count": 9,
+          "probability": 0.180108,
+          "eq": 0.476615,
+          "lead": 0.001246,
+          "bet": 0.609727,
+          "strong": 0.210961,
+          "example": "8s"
+        },
+        "draw": {
+          "count": 12,
+          "probability": 0.243955,
+          "eq": 0.503702,
+          "lead": 0.001369,
+          "bet": 0.557031,
+          "strong": 0.232481,
+          "example": "2c"
+        },
+        "high": {
+          "count": 12,
+          "probability": 0.242444,
+          "eq": 0.532298,
+          "lead": 0.00128,
+          "bet": 0.572812,
+          "strong": 0.239903,
+          "example": "Ts"
+        },
+        "overAK": {
+          "count": 4,
+          "probability": 0.075742,
+          "eq": 0.469683,
+          "lead": 0.002009,
+          "bet": 0.403789,
+          "strong": 0.200329
+        },
+        "flush3": {
+          "count": 11,
+          "probability": 0.223646,
+          "eq": 0.507365,
+          "lead": 0.009882,
+          "bet": 0.417171,
+          "strong": 0.156099
+        }
+      },
+      "turnSizes": {
+        "33": 17,
+        "75": 16,
+        "125": 16
+      },
+      "paired": {
+        "count": 2352,
+        "eq": {
+          "median": -0.029493,
+          "medianAbs": 0.065721,
+          "higher": 878,
+          "atLeast10pt": 730
+        },
+        "strong": {
+          "median": 0.099016,
+          "medianAbs": 0.102726,
+          "higher": 2066,
+          "atLeast10pt": 1213
+        },
+        "lead": {
+          "median": -0.354109,
+          "medianAbs": 0.354109,
+          "higher": 31,
+          "atLeast10pt": 2276
+        },
+        "bet": {
+          "median": -0.010816,
+          "medianAbs": 0.06199,
+          "higher": 1112,
+          "atLeast10pt": 610
+        },
+        "before": -0.030755,
+        "card": -0.007841,
+        "cardAbs": 0.040495,
+        "reversed": 544,
+        "crossHalf": 996,
+        "byLine": [
+          {
+            "line": "X-X",
+            "eq": {
+              "median": 0.001175,
+              "medianAbs": 0.021242,
+              "higher": 1218
+            },
+            "strong": {
+              "median": -0.003245,
+              "medianAbs": 0.031205,
+              "higher": 1102
+            },
+            "lead": {
+              "median": 0.010568,
+              "medianAbs": 0.064919,
+              "higher": 1265
+            },
+            "bet": {
+              "median": -0.001374,
+              "medianAbs": 0.015797,
+              "higher": 1124
+            }
+          },
+          {
+            "line": "X-B-C",
+            "eq": {
+              "median": -0.011226,
+              "medianAbs": 0.041813,
+              "higher": 1016
+            },
+            "strong": {
+              "median": 0.000634,
+              "medianAbs": 0.040663,
+              "higher": 1202
+            },
+            "lead": {
+              "median": -0.018351,
+              "medianAbs": 0.033838,
+              "higher": 801
+            },
+            "bet": {
+              "median": -0.00264,
+              "medianAbs": 0.052775,
+              "higher": 1133
+            }
+          }
+        ]
+      },
+      "excluded": 0,
+      "example": {
+        "turn": "8s",
+        "turnTypes": [
+          "pair"
+        ],
+        "turnEq": 0.481044,
+        "turnLead": 0.000394,
+        "turnBet": 0.669636,
+        "size": 75,
+        "reach": [
+          0.330234,
+          0.270444
+        ],
+        "prior": [
+          0.436222,
+          0.416294
+        ],
+        "river": "6c",
+        "riverTypes": [
+          "brick"
+        ],
+        "eq": [
+          0.429009,
+          0.402214
+        ],
+        "delta": -0.026795,
+        "strong": [
+          0.138043,
+          0.221439
+        ],
+        "lead": [
+          0.525164,
+          0.022737
+        ],
+        "bet": [
+          0.416135,
+          0.359879
+        ],
+        "actions": [
+          "Check",
+          33,
+          75,
+          125,
+          "All-in"
+        ],
+        "hands": [
+          {
+            "name": "BB",
+            "strong": [
+              [
+                "ボードペア込みの2ペア",
+                0.195611,
+                0
+              ],
+              [
+                "トリップス",
+                0.109491,
+                0.179042
+              ],
+              [
+                "フルハウス",
+                0.029673,
+                0.0374
+              ],
+              [
+                "フォーカード",
+                0.001074,
+                0.000005
+              ]
+            ],
+            "related": [
+              [
+                "6持ち",
+                0.078466,
+                0.088984
+              ],
+              [
+                "66",
+                0.021849,
+                0.024699
+              ]
+            ],
+            "turn": {
+              "66": {
+                "share": 0.041331,
+                "mix": [
+                  0.999797,
+                  0.000173,
+                  0.000031,
+                  0,
+                  0
+                ]
+              },
+              "6持ち": {
+                "share": 0.112184,
+                "mix": [
+                  0.999533,
+                  0.000368,
+                  0.000073,
+                  0.000026,
+                  0
+                ]
+              }
+            }
+          },
+          {
+            "name": "BTN",
+            "strong": [
+              [
+                "トリップス",
+                0.019297,
+                0.177063
+              ],
+              [
+                "ボードペア込みの2ペア",
+                0.090141,
+                0
+              ],
+              [
+                "フルハウス",
+                0.0286,
+                0.039276
+              ],
+              [
+                "フォーカード",
+                0.000004,
+                0.0051
+              ]
+            ],
+            "related": [
+              [
+                "6持ち",
+                0.047417,
+                0.063972
+              ],
+              [
+                "66",
+                0.009751,
+                0
+              ]
+            ],
+            "turn": {
+              "66": {
+                "share": 0.007082,
+                "mix": [
+                  0.477968,
+                  0.522032,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              "6持ち": {
+                "share": 0.087555,
+                "mix": [
+                  0.247418,
+                  0.192629,
+                  0.536874,
+                  0.023078,
+                  0
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "minTurnReach": 0.07907
+    },
+    {
+      "id": "low-straight",
+      "file": "b-65ac04dda530293c665b9ae9.bin",
+      "flop": [
+        "7s",
+        "6s",
+        "5d"
+      ],
+      "cb": 75,
+      "reach": 0.093872,
+      "turns": {
+        "all": {
+          "count": 49,
+          "probability": 1,
+          "eq": 0.473426,
+          "lead": 0.028117,
+          "bet": 0.662013,
+          "strong": 0.1653
+        },
+        "over": {
+          "count": 28,
+          "probability": 0.55853,
+          "eq": 0.500998,
+          "lead": 0.001826,
+          "bet": 0.702978,
+          "strong": 0.176206,
+          "example": "Jc"
+        },
+        "brick": {
+          "count": 2,
+          "probability": 0.04444,
+          "eq": 0.428333,
+          "lead": 0.001368,
+          "bet": 0.68596,
+          "strong": 0.096084,
+          "example": "2h"
+        },
+        "flush": {
+          "count": 11,
+          "probability": 0.22272,
+          "eq": 0.518846,
+          "lead": 0.001544,
+          "bet": 0.754311,
+          "strong": 0.196076,
+          "example": "2s"
+        },
+        "straight": {
+          "count": 16,
+          "probability": 0.324917,
+          "eq": 0.496219,
+          "lead": 0.008094,
+          "bet": 0.630095,
+          "strong": 0.237187,
+          "example": "3c"
+        },
+        "pair": {
+          "count": 9,
+          "probability": 0.181988,
+          "eq": 0.415771,
+          "lead": 0.134435,
+          "bet": 0.540744,
+          "strong": 0.130368,
+          "example": "5h"
+        },
+        "draw": {
+          "count": 12,
+          "probability": 0.243483,
+          "eq": 0.456879,
+          "lead": 0.054686,
+          "bet": 0.571598,
+          "strong": 0.152707,
+          "example": "2d"
+        },
+        "overAK": {
+          "count": 8,
+          "probability": 0.16019,
+          "eq": 0.444203,
+          "lead": 0.00259,
+          "bet": 0.647338,
+          "strong": 0.138701
+        },
+        "flush3": {
+          "count": 11,
+          "probability": 0.22272,
+          "eq": 0.518846,
+          "lead": 0.001544,
+          "bet": 0.754311,
+          "strong": 0.196076
+        }
+      },
+      "turnSizes": {
+        "33": 12,
+        "75": 31,
+        "125": 6
+      },
+      "paired": {
+        "count": 2352,
+        "eq": {
+          "median": 0.063344,
+          "medianAbs": 0.090199,
+          "higher": 1630,
+          "atLeast10pt": 1068
+        },
+        "strong": {
+          "median": 0.118763,
+          "medianAbs": 0.124959,
+          "higher": 1922,
+          "atLeast10pt": 1534
+        },
+        "lead": {
+          "median": -0.247797,
+          "medianAbs": 0.247797,
+          "higher": 81,
+          "atLeast10pt": 2040
+        },
+        "bet": {
+          "median": 0.0529,
+          "medianAbs": 0.089734,
+          "higher": 1530,
+          "atLeast10pt": 1070
+        },
+        "before": 0.068082,
+        "card": -0.002427,
+        "cardAbs": 0.034726,
+        "reversed": 350,
+        "crossHalf": 733,
+        "byLine": [
+          {
+            "line": "X-X",
+            "eq": {
+              "median": -0.005895,
+              "medianAbs": 0.046744,
+              "higher": 1095
+            },
+            "strong": {
+              "median": -0.015903,
+              "medianAbs": 0.064029,
+              "higher": 1004
+            },
+            "lead": {
+              "median": -0.006192,
+              "medianAbs": 0.095895,
+              "higher": 1151
+            },
+            "bet": {
+              "median": -0.021621,
+              "medianAbs": 0.054696,
+              "higher": 906
+            }
+          },
+          {
+            "line": "X-B-C",
+            "eq": {
+              "median": -0.011039,
+              "medianAbs": 0.048197,
+              "higher": 1031
+            },
+            "strong": {
+              "median": -0.005278,
+              "medianAbs": 0.056551,
+              "higher": 1123
+            },
+            "lead": {
+              "median": -0.021712,
+              "medianAbs": 0.050289,
+              "higher": 793
+            },
+            "bet": {
+              "median": -0.016761,
+              "medianAbs": 0.058522,
+              "higher": 1010
+            }
+          }
+        ]
+      },
+      "excluded": 0,
+      "example": {
+        "turn": "4h",
+        "turnTypes": [
+          "straight"
+        ],
+        "turnEq": 0.470044,
+        "turnLead": 0.001298,
+        "turnBet": 0.756969,
+        "size": 33,
+        "reach": [
+          0.242716,
+          0.402512
+        ],
+        "prior": [
+          0.342477,
+          0.451754
+        ],
+        "river": "3d",
+        "riverTypes": [
+          "straight"
+        ],
+        "eq": [
+          0.443905,
+          0.500329
+        ],
+        "delta": 0.056424,
+        "strong": [
+          0.135365,
+          0.298672
+        ],
+        "lead": [
+          0.599529,
+          0.281311
+        ],
+        "bet": [
+          0.477086,
+          0.664114
+        ],
+        "actions": [
+          "Check",
+          33,
+          75,
+          125,
+          "All-in"
+        ],
+        "hands": [
+          {
+            "name": "BB",
+            "strong": [
+              [
+                "ストレート",
+                0.248073,
+                0.304882
+              ]
+            ],
+            "related": [
+              [
+                "8持ち",
+                0.248073,
+                0.304882
+              ],
+              [
+                "98",
+                0.007258,
+                0.003279
+              ]
+            ],
+            "turn": {
+              "98": {
+                "share": 0.007048,
+                "mix": [
+                  0.995247,
+                  0.003353,
+                  0.000671,
+                  0.00057,
+                  0.000159
+                ]
+              },
+              "8持ち": {
+                "share": 0.237874,
+                "mix": [
+                  0.99831,
+                  0.001555,
+                  0.000098,
+                  0.000032,
+                  0.000005
+                ]
+              }
+            }
+          },
+          {
+            "name": "BTN",
+            "strong": [
+              [
+                "ストレート",
+                0.135365,
+                0.298672
+              ]
+            ],
+            "related": [
+              [
+                "8持ち",
+                0.135365,
+                0.298672
+              ],
+              [
+                "98",
+                0.006556,
+                0.030133
+              ]
+            ],
+            "turn": {
+              "98": {
+                "share": 0.060848,
+                "mix": [
+                  0.026179,
+                  0.288587,
+                  0.104027,
+                  0.581173,
+                  0.000033
+                ]
+              },
+              "8持ち": {
+                "share": 0.279739,
+                "mix": [
+                  0.117549,
+                  0.621072,
+                  0.077196,
+                  0.184176,
+                  0.000007
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "minTurnReach": 0.03564
+    },
+    {
+      "id": "high-pair",
+      "file": "b-dfbafdb3a78a504c57d14fe4.bin",
+      "flop": [
+        "Qh",
+        "Qs",
+        "4d"
+      ],
+      "cb": 75,
+      "reach": 0.114226,
+      "turns": {
+        "all": {
+          "count": 49,
+          "probability": 1,
+          "eq": 0.446309,
+          "lead": 0.001843,
+          "bet": 0.679502,
+          "strong": 0.203359
+        },
+        "over": {
+          "count": 8,
+          "probability": 0.156656,
+          "eq": 0.368819,
+          "lead": 0.001394,
+          "bet": 0.416817,
+          "strong": 0.194899,
+          "example": "Ac"
+        },
+        "brick": {
+          "count": 7,
+          "probability": 0.147727,
+          "eq": 0.461004,
+          "lead": 0.002083,
+          "bet": 0.806424,
+          "strong": 0.20626,
+          "example": "6c"
+        },
+        "pair": {
+          "count": 5,
+          "probability": 0.099863,
+          "eq": 0.417091,
+          "lead": 0.001038,
+          "bet": 0.678577,
+          "strong": 0.183976,
+          "example": "4c"
+        },
+        "draw": {
+          "count": 36,
+          "probability": 0.733597,
+          "eq": 0.447136,
+          "lead": 0.001904,
+          "bet": 0.664912,
+          "strong": 0.204497,
+          "example": "2d"
+        },
+        "high": {
+          "count": 8,
+          "probability": 0.157256,
+          "eq": 0.489738,
+          "lead": 0.002053,
+          "bet": 0.613179,
+          "strong": 0.207095,
+          "example": "Tc"
+        },
+        "overAK": {
+          "count": 8,
+          "probability": 0.156656,
+          "eq": 0.368819,
+          "lead": 0.001394,
+          "bet": 0.416817,
+          "strong": 0.194899
+        }
+      },
+      "turnSizes": {
+        "33": 33,
+        "75": 13,
+        "125": 3
+      },
+      "paired": {
+        "count": 2352,
+        "eq": {
+          "median": 0.135312,
+          "medianAbs": 0.138624,
+          "higher": 1804,
+          "atLeast10pt": 1482
+        },
+        "strong": {
+          "median": 0.184365,
+          "medianAbs": 0.184365,
+          "higher": 2289,
+          "atLeast10pt": 2046
+        },
+        "lead": {
+          "median": -0.289065,
+          "medianAbs": 0.292088,
+          "higher": 17,
+          "atLeast10pt": 2226
+        },
+        "bet": {
+          "median": 0.158887,
+          "medianAbs": 0.159457,
+          "higher": 2032,
+          "atLeast10pt": 1546
+        },
+        "before": 0.135906,
+        "card": 0.003135,
+        "cardAbs": 0.030629,
+        "reversed": 290,
+        "crossHalf": 598,
+        "byLine": [
+          {
+            "line": "X-X",
+            "eq": {
+              "median": -0.009758,
+              "medianAbs": 0.048143,
+              "higher": 1053
+            },
+            "strong": {
+              "median": -0.002121,
+              "medianAbs": 0.012762,
+              "higher": 1065
+            },
+            "lead": {
+              "median": -0.025395,
+              "medianAbs": 0.098961,
+              "higher": 1029
+            },
+            "bet": {
+              "median": -0.005997,
+              "medianAbs": 0.040554,
+              "higher": 1083
+            }
+          },
+          {
+            "line": "X-B-C",
+            "eq": {
+              "median": -0.003988,
+              "medianAbs": 0.035595,
+              "higher": 1083
+            },
+            "strong": {
+              "median": 0.007873,
+              "medianAbs": 0.022533,
+              "higher": 1454
+            },
+            "lead": {
+              "median": -0.044812,
+              "medianAbs": 0.062343,
+              "higher": 763
+            },
+            "bet": {
+              "median": -0.00176,
+              "medianAbs": 0.026546,
+              "higher": 1128
+            }
+          }
+        ]
+      },
+      "excluded": 0,
+      "example": {
+        "turn": "8c",
+        "turnTypes": [
+          "brick"
+        ],
+        "turnEq": 0.523024,
+        "turnLead": 0.006147,
+        "turnBet": 0.913571,
+        "size": 33,
+        "reach": [
+          0.085898,
+          0.389243
+        ],
+        "prior": [
+          0.527016,
+          0.507343
+        ],
+        "river": "Ad",
+        "riverTypes": [
+          "over"
+        ],
+        "eq": [
+          0.509643,
+          0.34292
+        ],
+        "delta": -0.166723,
+        "strong": [
+          0.09792,
+          0.230552
+        ],
+        "lead": [
+          0.163208,
+          0.038681
+        ],
+        "bet": [
+          0.480828,
+          0.37649
+        ],
+        "actions": [
+          "Check",
+          33,
+          75,
+          125,
+          "All-in"
+        ],
+        "hands": [
+          {
+            "name": "BB",
+            "strong": [
+              [
+                "トリップス",
+                0.184691,
+                0.166265
+              ],
+              [
+                "フルハウス",
+                0.038198,
+                0.041628
+              ]
+            ],
+            "related": [
+              [
+                "A持ち",
+                0.35774,
+                0.481713
+              ],
+              [
+                "AA",
+                0,
+                0
+              ]
+            ],
+            "turn": {
+              "A持ち": {
+                "share": 0.473318,
+                "mix": [
+                  0.995516,
+                  0.004403,
+                  0.000068,
+                  0.000012,
+                  0
+                ]
+              }
+            }
+          },
+          {
+            "name": "BTN",
+            "strong": [
+              [
+                "トリップス",
+                0.046306,
+                0.168602
+              ],
+              [
+                "フルハウス",
+                0.051596,
+                0.061821
+              ],
+              [
+                "フォーカード",
+                0.000018,
+                0.00013
+              ]
+            ],
+            "related": [
+              [
+                "A持ち",
+                0.526108,
+                0.112439
+              ],
+              [
+                "AA",
+                0.018895,
+                0.001202
+              ]
+            ],
+            "turn": {
+              "A持ち": {
+                "share": 0.177546,
+                "mix": [
+                  0.294727,
+                  0.666699,
+                  0.036913,
+                  0.001661,
+                  0
+                ]
+              },
+              "AA": {
+                "share": 0.004927,
+                "mix": [
+                  0.564853,
+                  0.435132,
+                  0.000015,
+                  0,
+                  0
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "minTurnReach": 0.066364
+    },
+    {
+      "id": "monotone",
+      "file": "b-f6c91c7fea207c4be9498388.bin",
+      "flop": [
+        "Js",
+        "8s",
+        "3s"
+      ],
+      "cb": 33,
+      "reach": 0.178775,
+      "turns": {
+        "all": {
+          "count": 49,
+          "probability": 1,
+          "eq": 0.479168,
+          "lead": 0.001523,
+          "bet": 0.589027,
+          "strong": 0.200478
+        },
+        "over": {
+          "count": 12,
+          "probability": 0.236148,
+          "eq": 0.504263,
+          "lead": 0.001569,
+          "bet": 0.63369,
+          "strong": 0.209197,
+          "example": "Ac"
+        },
+        "brick": {
+          "count": 12,
+          "probability": 0.25808,
+          "eq": 0.445952,
+          "lead": 0.001637,
+          "bet": 0.511764,
+          "strong": 0.170434,
+          "example": "4c"
+        },
+        "flush": {
+          "count": 10,
+          "probability": 0.200941,
+          "eq": 0.519999,
+          "lead": 0.001011,
+          "bet": 0.630633,
+          "strong": 0.332795,
+          "example": "5s"
+        },
+        "straight": {
+          "count": 16,
+          "probability": 0.319313,
+          "eq": 0.516836,
+          "lead": 0.001566,
+          "bet": 0.656077,
+          "strong": 0.205387,
+          "example": "7h"
+        },
+        "pair": {
+          "count": 9,
+          "probability": 0.180997,
+          "eq": 0.431511,
+          "lead": 0.001634,
+          "bet": 0.534318,
+          "strong": 0.160614,
+          "example": "3h"
+        },
+        "high": {
+          "count": 4,
+          "probability": 0.078154,
+          "eq": 0.528955,
+          "lead": 0.001991,
+          "bet": 0.67177,
+          "strong": 0.190134,
+          "example": "Td"
+        },
+        "overAK": {
+          "count": 8,
+          "probability": 0.15753,
+          "eq": 0.492982,
+          "lead": 0.001678,
+          "bet": 0.615652,
+          "strong": 0.207085
+        },
+        "flush4": {
+          "count": 10,
+          "probability": 0.200941,
+          "eq": 0.519999,
+          "lead": 0.001011,
+          "bet": 0.630633,
+          "strong": 0.332795
+        }
+      },
+      "turnSizes": {
+        "33": 23,
+        "75": 22,
+        "125": 4
+      },
+      "paired": {
+        "count": 2352,
+        "eq": {
+          "median": 0.001767,
+          "medianAbs": 0.054439,
+          "higher": 1203,
+          "atLeast10pt": 742
+        },
+        "strong": {
+          "median": 0.098931,
+          "medianAbs": 0.099397,
+          "higher": 2050,
+          "atLeast10pt": 1149
+        },
+        "lead": {
+          "median": -0.397786,
+          "medianAbs": 0.399141,
+          "higher": 92,
+          "atLeast10pt": 2290
+        },
+        "bet": {
+          "median": 0.02081,
+          "medianAbs": 0.061194,
+          "higher": 1441,
+          "atLeast10pt": 722
+        },
+        "before": -0.00179,
+        "card": -0.013586,
+        "cardAbs": 0.031724,
+        "reversed": 513,
+        "crossHalf": 1096,
+        "byLine": [
+          {
+            "line": "X-X",
+            "eq": {
+              "median": -0.00188,
+              "medianAbs": 0.029402,
+              "higher": 1118
+            },
+            "strong": {
+              "median": 0.003844,
+              "medianAbs": 0.033865,
+              "higher": 1298
+            },
+            "lead": {
+              "median": 0.012758,
+              "medianAbs": 0.054228,
+              "higher": 1363
+            },
+            "bet": {
+              "median": -0.013578,
+              "medianAbs": 0.032649,
+              "higher": 919
+            }
+          },
+          {
+            "line": "X-B-C",
+            "eq": {
+              "median": -0.009652,
+              "medianAbs": 0.038874,
+              "higher": 1056
+            },
+            "strong": {
+              "median": -0.015261,
+              "medianAbs": 0.047673,
+              "higher": 952
+            },
+            "lead": {
+              "median": -0.012765,
+              "medianAbs": 0.025515,
+              "higher": 849
+            },
+            "bet": {
+              "median": -0.016204,
+              "medianAbs": 0.055628,
+              "higher": 972
+            }
+          }
+        ]
+      },
+      "excluded": 0,
+      "example": {
+        "turn": "As",
+        "turnTypes": [
+          "over",
+          "flush"
+        ],
+        "turnEq": 0.475012,
+        "turnLead": 0.001163,
+        "turnBet": 0.585377,
+        "size": 33,
+        "reach": [
+          0.414141,
+          0.250543
+        ],
+        "prior": [
+          0.469555,
+          0.420873
+        ],
+        "river": "6s",
+        "riverTypes": [
+          "flush"
+        ],
+        "eq": [
+          0.480139,
+          0.454324
+        ],
+        "delta": -0.025815,
+        "strong": [
+          0.247305,
+          0.262147
+        ],
+        "lead": [
+          0.527816,
+          0.601414
+        ],
+        "bet": [
+          0.63722,
+          0.573513
+        ],
+        "actions": [
+          "Check",
+          33,
+          75,
+          125,
+          "All-in"
+        ],
+        "hands": [
+          {
+            "name": "BB",
+            "strong": [
+              [
+                "フラッシュ",
+                0.220284,
+                0.119414
+              ]
+            ],
+            "related": [
+              [
+                "6持ち",
+                0.068686,
+                0.036923
+              ],
+              [
+                "66",
+                0.018139,
+                0.000037
+              ],
+              [
+                "3♠より高い♠",
+                0.307746,
+                0.466937
+              ],
+              [
+                "K♠持ち",
+                0.039133,
+                0.049761
+              ]
+            ],
+            "turn": {
+              "66": {
+                "share": 0.039152,
+                "mix": [
+                  0.999375,
+                  0.000477,
+                  0.000048,
+                  0.000099,
+                  0
+                ]
+              },
+              "6持ち": {
+                "share": 0.115027,
+                "mix": [
+                  0.998831,
+                  0.000967,
+                  0.000085,
+                  0.000117,
+                  0
+                ]
+              },
+              "3♠より高い♠": {
+                "share": 0.341197,
+                "mix": [
+                  0.998638,
+                  0.00103,
+                  0.000189,
+                  0.000124,
+                  0.000019
+                ]
+              },
+              "K♠持ち": {
+                "share": 0.03796,
+                "mix": [
+                  0.996498,
+                  0.001451,
+                  0.000923,
+                  0.000955,
+                  0.000173
+                ]
+              }
+            }
+          },
+          {
+            "name": "BTN",
+            "strong": [
+              [
+                "フラッシュ",
+                0.247305,
+                0.262147
+              ]
+            ],
+            "related": [
+              [
+                "6持ち",
+                0.047377,
+                0.030253
+              ],
+              [
+                "66",
+                0,
+                0
+              ],
+              [
+                "3♠より高い♠",
+                0.258262,
+                0.302535
+              ],
+              [
+                "K♠持ち",
+                0.024048,
+                0.049631
+              ]
+            ],
+            "turn": {
+              "66": {
+                "share": 0.001419,
+                "mix": [
+                  0.999268,
+                  0.000687,
+                  0.000015,
+                  0.000015,
+                  0.000015
+                ]
+              },
+              "6持ち": {
+                "share": 0.074984,
+                "mix": [
+                  0.424131,
+                  0.211921,
+                  0.025866,
+                  0.338079,
+                  0.000004
+                ]
+              },
+              "3♠より高い♠": {
+                "share": 0.314421,
+                "mix": [
+                  0.369515,
+                  0.38382,
+                  0.02788,
+                  0.218768,
+                  0.000017
+                ]
+              },
+              "K♠持ち": {
+                "share": 0.09991,
+                "mix": [
+                  0.10705,
+                  0.205097,
+                  0.03894,
+                  0.648883,
+                  0.00003
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "minTurnReach": 0.084696
+    },
+    {
+      "id": "broadway",
+      "file": "b-5fad9adda629264529941555.bin",
+      "flop": [
+        "Qd",
+        "Jh",
+        "Ts"
+      ],
+      "cb": 75,
+      "reach": 0.147707,
+      "turns": {
+        "all": {
+          "count": 49,
+          "probability": 1,
+          "eq": 0.457737,
+          "lead": 0.054772,
+          "bet": 0.524481,
+          "strong": 0.171408
+        },
+        "over": {
+          "count": 8,
+          "probability": 0.151799,
+          "eq": 0.518992,
+          "lead": 0.115673,
+          "bet": 0.53823,
+          "strong": 0.318487,
+          "example": "Ac"
+        },
+        "brick": {
+          "count": 6,
+          "probability": 0.130287,
+          "eq": 0.448703,
+          "lead": 0.00072,
+          "bet": 0.61975,
+          "strong": 0.146439,
+          "example": "4c"
+        },
+        "straight": {
+          "count": 16,
+          "probability": 0.309864,
+          "eq": 0.499835,
+          "lead": 0.057783,
+          "bet": 0.522869,
+          "strong": 0.251174,
+          "example": "9c"
+        },
+        "pair": {
+          "count": 9,
+          "probability": 0.169945,
+          "eq": 0.415115,
+          "lead": 0.212025,
+          "bet": 0.380178,
+          "strong": 0.101059,
+          "example": "Jc"
+        },
+        "draw": {
+          "count": 36,
+          "probability": 0.73551,
+          "eq": 0.457697,
+          "lead": 0.051187,
+          "bet": 0.509771,
+          "strong": 0.16981,
+          "example": "2h"
+        },
+        "overAK": {
+          "count": 8,
+          "probability": 0.151799,
+          "eq": 0.518992,
+          "lead": 0.115673,
+          "bet": 0.53823,
+          "strong": 0.318487
+        }
+      },
+      "turnSizes": {
+        "33": 12,
+        "75": 10,
+        "125": 27
+      },
+      "paired": {
+        "count": 2352,
+        "eq": {
+          "median": 0.066803,
+          "medianAbs": 0.068473,
+          "higher": 1984,
+          "atLeast10pt": 605
+        },
+        "strong": {
+          "median": 0.142926,
+          "medianAbs": 0.146858,
+          "higher": 1914,
+          "atLeast10pt": 1575
+        },
+        "lead": {
+          "median": -0.367926,
+          "medianAbs": 0.367926,
+          "higher": 66,
+          "atLeast10pt": 2150
+        },
+        "bet": {
+          "median": 0.108534,
+          "medianAbs": 0.124408,
+          "higher": 1691,
+          "atLeast10pt": 1506
+        },
+        "before": 0.089485,
+        "card": -0.003707,
+        "cardAbs": 0.026588,
+        "reversed": 261,
+        "crossHalf": 544,
+        "byLine": [
+          {
+            "line": "X-X",
+            "eq": {
+              "median": -0.017128,
+              "medianAbs": 0.023879,
+              "higher": 653
+            },
+            "strong": {
+              "median": -0.012056,
+              "medianAbs": 0.0395,
+              "higher": 1089
+            },
+            "lead": {
+              "median": 0.011851,
+              "medianAbs": 0.085006,
+              "higher": 1270
+            },
+            "bet": {
+              "median": -0.024819,
+              "medianAbs": 0.054132,
+              "higher": 867
+            }
+          },
+          {
+            "line": "X-B-C",
+            "eq": {
+              "median": -0.009211,
+              "medianAbs": 0.046468,
+              "higher": 1028
+            },
+            "strong": {
+              "median": 0.022995,
+              "medianAbs": 0.082654,
+              "higher": 1320
+            },
+            "lead": {
+              "median": -0.037722,
+              "medianAbs": 0.052088,
+              "higher": 752
+            },
+            "bet": {
+              "median": 0.01379,
+              "medianAbs": 0.095049,
+              "higher": 1332
+            }
+          }
+        ]
+      },
+      "excluded": 0,
+      "example": {
+        "turn": "Kd",
+        "turnTypes": [
+          "over",
+          "straight",
+          "draw"
+        ],
+        "turnEq": 0.551372,
+        "turnLead": 0.001657,
+        "turnBet": 0.516979,
+        "size": 33,
+        "reach": [
+          0.48222,
+          0.270057
+        ],
+        "prior": [
+          0.507983,
+          0.498634
+        ],
+        "river": "9h",
+        "riverTypes": [
+          "straight"
+        ],
+        "eq": [
+          0.495714,
+          0.545117
+        ],
+        "delta": 0.049403,
+        "strong": [
+          0.287241,
+          0.449219
+        ],
+        "lead": [
+          0.461477,
+          0.728149
+        ],
+        "bet": [
+          0.696853,
+          0.961025
+        ],
+        "actions": [
+          "Check",
+          33,
+          75,
+          125,
+          "All-in"
+        ],
+        "hands": [
+          {
+            "name": "BB",
+            "strong": [
+              [
+                "ストレート",
+                0.295812,
+                0.04123
+              ]
+            ],
+            "related": [
+              [
+                "A持ち",
+                0.295812,
+                0.405895
+              ]
+            ],
+            "turn": {
+              "A持ち": {
+                "share": 0.294268,
+                "mix": [
+                  0.997335,
+                  0.001833,
+                  0.000719,
+                  0.000072,
+                  0.00004
+                ]
+              }
+            }
+          },
+          {
+            "name": "BTN",
+            "strong": [
+              [
+                "ストレート",
+                0.287241,
+                0.449219
+              ]
+            ],
+            "related": [
+              [
+                "A持ち",
+                0.287241,
+                0.49613
+              ]
+            ],
+            "turn": {
+              "A持ち": {
+                "share": 0.385108,
+                "mix": [
+                  0.354838,
+                  0.54017,
+                  0.104336,
+                  0.000607,
+                  0.00005
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "minTurnReach": 0.106094
+    },
+    {
+      "id": "a-two-tone",
+      "file": "b-5da1b02747d6befd670efe44.bin",
+      "flop": [
+        "Ad",
+        "Jd",
+        "5s"
+      ],
+      "cb": 125,
+      "reach": 0.102624,
+      "turns": {
+        "all": {
+          "count": 49,
+          "probability": 1,
+          "eq": 0.427153,
+          "lead": 0.030634,
+          "bet": 0.657838,
+          "strong": 0.186993
+        },
+        "brick": {
+          "count": 8,
+          "probability": 0.169144,
+          "eq": 0.432427,
+          "lead": 0.001974,
+          "bet": 0.657507,
+          "strong": 0.150375,
+          "example": "8h"
+        },
+        "flush": {
+          "count": 11,
+          "probability": 0.217591,
+          "eq": 0.463546,
+          "lead": 0.032666,
+          "bet": 0.543118,
+          "strong": 0.167678,
+          "example": "6d"
+        },
+        "straight": {
+          "count": 24,
+          "probability": 0.499755,
+          "eq": 0.441348,
+          "lead": 0.001556,
+          "bet": 0.735884,
+          "strong": 0.213439,
+          "example": "4c"
+        },
+        "pair": {
+          "count": 9,
+          "probability": 0.168231,
+          "eq": 0.361818,
+          "lead": 0.13523,
+          "bet": 0.505326,
+          "strong": 0.18693,
+          "example": "Ah"
+        },
+        "draw": {
+          "count": 12,
+          "probability": 0.245208,
+          "eq": 0.422719,
+          "lead": 0.02568,
+          "bet": 0.663763,
+          "strong": 0.163014,
+          "example": "6s"
+        },
+        "high": {
+          "count": 12,
+          "probability": 0.236364,
+          "eq": 0.477503,
+          "lead": 0.001254,
+          "bet": 0.804433,
+          "strong": 0.205789,
+          "example": "Qc"
+        },
+        "flush3": {
+          "count": 11,
+          "probability": 0.217591,
+          "eq": 0.463546,
+          "lead": 0.032666,
+          "bet": 0.543118,
+          "strong": 0.167678
+        }
+      },
+      "turnSizes": {
+        "33": 9,
+        "75": 27,
+        "125": 13
+      },
+      "paired": {
+        "count": 2352,
+        "eq": {
+          "median": 0.19408,
+          "medianAbs": 0.19408,
+          "higher": 2193,
+          "atLeast10pt": 1787
+        },
+        "strong": {
+          "median": 0.184468,
+          "medianAbs": 0.18586,
+          "higher": 2203,
+          "atLeast10pt": 1960
+        },
+        "lead": {
+          "median": -0.284055,
+          "medianAbs": 0.28509,
+          "higher": 142,
+          "atLeast10pt": 2060
+        },
+        "bet": {
+          "median": 0.220346,
+          "medianAbs": 0.224967,
+          "higher": 2173,
+          "atLeast10pt": 1852
+        },
+        "before": 0.193751,
+        "card": 0.001343,
+        "cardAbs": 0.035082,
+        "reversed": 115,
+        "crossHalf": 487,
+        "byLine": [
+          {
+            "line": "X-X",
+            "eq": {
+              "median": -0.014048,
+              "medianAbs": 0.045024,
+              "higher": 997
+            },
+            "strong": {
+              "median": -0.010225,
+              "medianAbs": 0.03419,
+              "higher": 967
+            },
+            "lead": {
+              "median": -0.002661,
+              "medianAbs": 0.111201,
+              "higher": 1159
+            },
+            "bet": {
+              "median": -0.018724,
+              "medianAbs": 0.052334,
+              "higher": 947
+            }
+          },
+          {
+            "line": "X-B-C",
+            "eq": {
+              "median": -0.007579,
+              "medianAbs": 0.034598,
+              "higher": 1019
+            },
+            "strong": {
+              "median": -0.005795,
+              "medianAbs": 0.055424,
+              "higher": 1115
+            },
+            "lead": {
+              "median": -0.016603,
+              "medianAbs": 0.026529,
+              "higher": 637
+            },
+            "bet": {
+              "median": -0.014539,
+              "medianAbs": 0.073663,
+              "higher": 1074
+            }
+          }
+        ]
+      },
+      "excluded": 0,
+      "example": {
+        "turn": "6s",
+        "turnTypes": [
+          "draw"
+        ],
+        "turnEq": 0.412346,
+        "turnLead": 0.002062,
+        "turnBet": 0.690841,
+        "size": 75,
+        "reach": [
+          0.308522,
+          0.23309
+        ],
+        "prior": [
+          0.206517,
+          0.478492
+        ],
+        "river": "8d",
+        "riverTypes": [
+          "flush",
+          "straight"
+        ],
+        "eq": [
+          0.225668,
+          0.493779
+        ],
+        "delta": 0.268111,
+        "strong": [
+          0.128099,
+          0.209242
+        ],
+        "lead": [
+          0.299997,
+          0.085393
+        ],
+        "bet": [
+          0.218818,
+          0.37551
+        ],
+        "actions": [
+          "Check",
+          33,
+          75,
+          125,
+          "All-in"
+        ],
+        "hands": [
+          {
+            "name": "BB",
+            "strong": [
+              [
+                "ツーペア",
+                0.176298,
+                0
+              ],
+              [
+                "トップペア",
+                0.135235,
+                0
+              ],
+              [
+                "フラッシュ",
+                0.138331,
+                0.192153
+              ],
+              [
+                "セット",
+                0.02439,
+                0.007505
+              ]
+            ],
+            "related": [
+              [
+                "8持ち",
+                0.087611,
+                0.068709
+              ],
+              [
+                "97",
+                0.000067,
+                0.00001
+              ],
+              [
+                "74",
+                0.001156,
+                0.000114
+              ],
+              [
+                "♦が2枚",
+                0.138331,
+                0.192153
+              ],
+              [
+                "K♦持ち",
+                0.084844,
+                0.093435
+              ]
+            ],
+            "turn": {
+              "74": {
+                "share": 0.001105,
+                "mix": [
+                  0.994186,
+                  0.005814,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              "97": {
+                "share": 0.000083,
+                "mix": [
+                  0.813519,
+                  0.032273,
+                  0.149691,
+                  0.004517,
+                  0
+                ]
+              },
+              "8持ち": {
+                "share": 0.133548,
+                "mix": [
+                  0.998667,
+                  0.000678,
+                  0.000586,
+                  0.00007,
+                  0
+                ]
+              },
+              "♦が2枚": {
+                "share": 0.17603,
+                "mix": [
+                  0.996954,
+                  0.001385,
+                  0.001538,
+                  0.000123,
+                  0
+                ]
+              },
+              "K♦持ち": {
+                "share": 0.097318,
+                "mix": [
+                  0.99854,
+                  0.000846,
+                  0.000597,
+                  0.000017,
+                  0
+                ]
+              }
+            }
+          },
+          {
+            "name": "BTN",
+            "strong": [
+              [
+                "セット",
+                0.000001,
+                0.054549
+              ],
+              [
+                "フラッシュ",
+                0.085384,
+                0.129
+              ],
+              [
+                "ストレート",
+                0.042714,
+                0.025694
+              ]
+            ],
+            "related": [
+              [
+                "8持ち",
+                0.271306,
+                0.084007
+              ],
+              [
+                "97",
+                0.049326,
+                0.033294
+              ],
+              [
+                "74",
+                0,
+                0
+              ],
+              [
+                "♦が2枚",
+                0.085384,
+                0.129
+              ],
+              [
+                "K♦持ち",
+                0.193461,
+                0.121884
+              ]
+            ],
+            "turn": {
+              "97": {
+                "share": 0.034126,
+                "mix": [
+                  0.4056,
+                  0.002172,
+                  0.458216,
+                  0.133981,
+                  0.000031
+                ]
+              },
+              "8持ち": {
+                "share": 0.201835,
+                "mix": [
+                  0.522529,
+                  0.001901,
+                  0.34756,
+                  0.127998,
+                  0.000013
+                ]
+              },
+              "♦が2枚": {
+                "share": 0.138863,
+                "mix": [
+                  0.225433,
+                  0.002919,
+                  0.535608,
+                  0.236008,
+                  0.000032
+                ]
+              },
+              "K♦持ち": {
+                "share": 0.120562,
+                "mix": [
+                  0.467944,
+                  0.004213,
+                  0.477705,
+                  0.050136,
+                  0.000002
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "minTurnReach": 0.062182
+    },
+    {
+      "id": "k-rainbow",
+      "file": "b-0f8e9b170a492b4b040fbde6.bin",
+      "flop": [
+        "Kc",
+        "9h",
+        "4s"
+      ],
+      "cb": 75,
+      "reach": 0.150661,
+      "turns": {
+        "all": {
+          "count": 49,
+          "probability": 1,
+          "eq": 0.463108,
+          "lead": 0.010151,
+          "bet": 0.514906,
+          "strong": 0.209972
+        },
+        "over": {
+          "count": 4,
+          "probability": 0.078342,
+          "eq": 0.506182,
+          "lead": 0.001002,
+          "bet": 0.678948,
+          "strong": 0.189735,
+          "example": "Ad"
+        },
+        "brick": {
+          "count": 6,
+          "probability": 0.126987,
+          "eq": 0.461424,
+          "lead": 0.001525,
+          "bet": 0.561193,
+          "strong": 0.264746,
+          "example": "5d"
+        },
+        "straight": {
+          "count": 12,
+          "probability": 0.236437,
+          "eq": 0.472623,
+          "lead": 0.004016,
+          "bet": 0.430695,
+          "strong": 0.155694,
+          "example": "Jd"
+        },
+        "pair": {
+          "count": 9,
+          "probability": 0.175023,
+          "eq": 0.430983,
+          "lead": 0.047688,
+          "bet": 0.472728,
+          "strong": 0.176672,
+          "example": "4d"
+        },
+        "draw": {
+          "count": 36,
+          "probability": 0.735789,
+          "eq": 0.464162,
+          "lead": 0.009469,
+          "bet": 0.51045,
+          "strong": 0.202474,
+          "example": "5c"
+        },
+        "high": {
+          "count": 12,
+          "probability": 0.236437,
+          "eq": 0.472623,
+          "lead": 0.004016,
+          "bet": 0.430695,
+          "strong": 0.155694,
+          "example": "Jd"
+        },
+        "overAK": {
+          "count": 4,
+          "probability": 0.078342,
+          "eq": 0.506182,
+          "lead": 0.001002,
+          "bet": 0.678948,
+          "strong": 0.189735
+        }
+      },
+      "turnSizes": {
+        "33": 3,
+        "75": 36,
+        "125": 10
+      },
+      "paired": {
+        "count": 2352,
+        "eq": {
+          "median": 0.011296,
+          "medianAbs": 0.040268,
+          "higher": 1364,
+          "atLeast10pt": 556
+        },
+        "strong": {
+          "median": 0.145219,
+          "medianAbs": 0.145559,
+          "higher": 2100,
+          "atLeast10pt": 1670
+        },
+        "lead": {
+          "median": -0.415693,
+          "medianAbs": 0.415693,
+          "higher": 66,
+          "atLeast10pt": 2213
+        },
+        "bet": {
+          "median": 0.031693,
+          "medianAbs": 0.069958,
+          "higher": 1420,
+          "atLeast10pt": 800
+        },
+        "before": 0.036246,
+        "card": -0.010935,
+        "cardAbs": 0.041232,
+        "reversed": 728,
+        "crossHalf": 445,
+        "byLine": [
+          {
+            "line": "X-X",
+            "eq": {
+              "median": -0.004201,
+              "medianAbs": 0.020914,
+              "higher": 1046
+            },
+            "strong": {
+              "median": -0.002784,
+              "medianAbs": 0.031998,
+              "higher": 1112
+            },
+            "lead": {
+              "median": 0.016987,
+              "medianAbs": 0.08172,
+              "higher": 1307
+            },
+            "bet": {
+              "median": 0.000509,
+              "medianAbs": 0.022005,
+              "higher": 1195
+            }
+          },
+          {
+            "line": "X-B-C",
+            "eq": {
+              "median": -0.012128,
+              "medianAbs": 0.035717,
+              "higher": 888
+            },
+            "strong": {
+              "median": -0.005104,
+              "medianAbs": 0.043874,
+              "higher": 1104
+            },
+            "lead": {
+              "median": -0.032729,
+              "medianAbs": 0.042631,
+              "higher": 622
+            },
+            "bet": {
+              "median": -0.019522,
+              "medianAbs": 0.059609,
+              "higher": 968
+            }
+          }
+        ]
+      },
+      "excluded": 0,
+      "example": {
+        "turn": "Ad",
+        "turnTypes": [
+          "over"
+        ],
+        "turnEq": 0.507407,
+        "turnLead": 0.000483,
+        "turnBet": 0.70345,
+        "size": 75,
+        "reach": [
+          0.296407,
+          0.257741
+        ],
+        "prior": [
+          0.49205,
+          0.433766
+        ],
+        "river": "7h",
+        "riverTypes": [
+          "brick"
+        ],
+        "eq": [
+          0.491184,
+          0.433243
+        ],
+        "delta": -0.057941,
+        "strong": [
+          0.12691,
+          0.244476
+        ],
+        "lead": [
+          0.422196,
+          0.001836
+        ],
+        "bet": [
+          0.442571,
+          0.389753
+        ],
+        "actions": [
+          "Check",
+          33,
+          75,
+          125,
+          "All-in"
+        ],
+        "hands": [
+          {
+            "name": "BB",
+            "strong": [
+              [
+                "トップペア",
+                0.070565,
+                0
+              ],
+              [
+                "セット",
+                0.025873,
+                0
+              ],
+              [
+                "ツーペア",
+                0.158642,
+                0.133831
+              ]
+            ],
+            "related": [
+              [
+                "7持ち",
+                0.079964,
+                0.065889
+              ],
+              [
+                "77",
+                0.025848,
+                0
+              ]
+            ],
+            "turn": {
+              "77": {
+                "share": 0.050134,
+                "mix": [
+                  0.999886,
+                  0.000102,
+                  0.000008,
+                  0.000005,
+                  0
+                ]
+              },
+              "7持ち": {
+                "share": 0.117606,
+                "mix": [
+                  0.99962,
+                  0.000254,
+                  0.000035,
+                  0.000091,
+                  0
+                ]
+              }
+            }
+          },
+          {
+            "name": "BTN",
+            "strong": [
+              [
+                "ツーペア",
+                0.107423,
+                0.192103
+              ],
+              [
+                "セット",
+                0.019487,
+                0.052372
+              ],
+              [
+                "トップペア",
+                0,
+                0
+              ]
+            ],
+            "related": [
+              [
+                "7持ち",
+                0.121995,
+                0.089772
+              ],
+              [
+                "77",
+                0,
+                0
+              ]
+            ],
+            "turn": {
+              "7持ち": {
+                "share": 0.125973,
+                "mix": [
+                  0.404719,
+                  0.078176,
+                  0.492284,
+                  0.024815,
+                  0.000006
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "minTurnReach": 0.078614
+    },
+    {
+      "id": "middle",
+      "file": "b-df06b3768d9fefac29c48dc2.bin",
+      "flop": [
+        "Th",
+        "9c",
+        "8h"
+      ],
+      "cb": 75,
+      "reach": 0.102101,
+      "turns": {
+        "all": {
+          "count": 49,
+          "probability": 1,
+          "eq": 0.463601,
+          "lead": 0.002261,
+          "bet": 0.660055,
+          "strong": 0.171041
+        },
+        "over": {
+          "count": 16,
+          "probability": 0.307954,
+          "eq": 0.520306,
+          "lead": 0.001397,
+          "bet": 0.61197,
+          "strong": 0.204268,
+          "example": "Ad"
+        },
+        "brick": {
+          "count": 8,
+          "probability": 0.176587,
+          "eq": 0.424923,
+          "lead": 0.000614,
+          "bet": 0.786957,
+          "strong": 0.13669,
+          "example": "4s"
+        },
+        "flush": {
+          "count": 11,
+          "probability": 0.220164,
+          "eq": 0.508451,
+          "lead": 0.001225,
+          "bet": 0.779066,
+          "strong": 0.203465,
+          "example": "2h"
+        },
+        "straight": {
+          "count": 16,
+          "probability": 0.319685,
+          "eq": 0.488638,
+          "lead": 0.001608,
+          "bet": 0.495348,
+          "strong": 0.20919,
+          "example": "7s"
+        },
+        "pair": {
+          "count": 9,
+          "probability": 0.175355,
+          "eq": 0.404206,
+          "lead": 0.006238,
+          "bet": 0.564277,
+          "strong": 0.151323,
+          "example": "9s"
+        },
+        "draw": {
+          "count": 12,
+          "probability": 0.245442,
+          "eq": 0.45466,
+          "lead": 0.00287,
+          "bet": 0.594593,
+          "strong": 0.151222,
+          "example": "4c"
+        },
+        "overAK": {
+          "count": 8,
+          "probability": 0.154843,
+          "eq": 0.526178,
+          "lead": 0.001643,
+          "bet": 0.763467,
+          "strong": 0.157126
+        },
+        "flush3": {
+          "count": 11,
+          "probability": 0.220164,
+          "eq": 0.508451,
+          "lead": 0.001225,
+          "bet": 0.779066,
+          "strong": 0.203465
+        }
+      },
+      "turnSizes": {
+        "33": 7,
+        "75": 30,
+        "125": 12
+      },
+      "paired": {
+        "count": 2352,
+        "eq": {
+          "median": 0.081075,
+          "medianAbs": 0.11647,
+          "higher": 1659,
+          "atLeast10pt": 1305
+        },
+        "strong": {
+          "median": 0.155329,
+          "medianAbs": 0.158709,
+          "higher": 2072,
+          "atLeast10pt": 1579
+        },
+        "lead": {
+          "median": -0.276046,
+          "medianAbs": 0.278709,
+          "higher": 148,
+          "atLeast10pt": 2115
+        },
+        "bet": {
+          "median": 0.105472,
+          "medianAbs": 0.117833,
+          "higher": 1885,
+          "atLeast10pt": 1315
+        },
+        "before": 0.085796,
+        "card": 0.000598,
+        "cardAbs": 0.047861,
+        "reversed": 351,
+        "crossHalf": 696,
+        "byLine": [
+          {
+            "line": "X-X",
+            "eq": {
+              "median": -0.013817,
+              "medianAbs": 0.052004,
+              "higher": 998
+            },
+            "strong": {
+              "median": -0.01657,
+              "medianAbs": 0.043244,
+              "higher": 898
+            },
+            "lead": {
+              "median": -0.018592,
+              "medianAbs": 0.106687,
+              "higher": 1052
+            },
+            "bet": {
+              "median": -0.017817,
+              "medianAbs": 0.0531,
+              "higher": 954
+            }
+          },
+          {
+            "line": "X-B-C",
+            "eq": {
+              "median": -0.010981,
+              "medianAbs": 0.045119,
+              "higher": 1032
+            },
+            "strong": {
+              "median": -0.011844,
+              "medianAbs": 0.056328,
+              "higher": 1025
+            },
+            "lead": {
+              "median": -0.021005,
+              "medianAbs": 0.044022,
+              "higher": 655
+            },
+            "bet": {
+              "median": -0.019206,
+              "medianAbs": 0.066709,
+              "higher": 955
+            }
+          }
+        ]
+      },
+      "excluded": 0,
+      "example": {
+        "turn": "Ah",
+        "turnTypes": [
+          "over",
+          "flush"
+        ],
+        "turnEq": 0.535757,
+        "turnLead": 0.003556,
+        "turnBet": 0.813575,
+        "size": 33,
+        "reach": [
+          0.185763,
+          0.339964
+        ],
+        "prior": [
+          0.559718,
+          0.453386
+        ],
+        "river": "3h",
+        "riverTypes": [
+          "flush"
+        ],
+        "eq": [
+          0.594309,
+          0.534251
+        ],
+        "delta": -0.060058,
+        "strong": [
+          0.24107,
+          0.41016
+        ],
+        "lead": [
+          0.292289,
+          0.000069
+        ],
+        "bet": [
+          0.421316,
+          0.644227
+        ],
+        "actions": [
+          "Check",
+          33,
+          75,
+          125,
+          "All-in"
+        ],
+        "hands": [
+          {
+            "name": "BB",
+            "strong": [
+              [
+                "フラッシュ",
+                0.199483,
+                0.096595
+              ]
+            ],
+            "related": [
+              [
+                "3持ち",
+                0,
+                0
+              ],
+              [
+                "33",
+                0,
+                0
+              ],
+              [
+                "♥が1枚以上",
+                0.242294,
+                0.350287
+              ],
+              [
+                "K♥持ち",
+                0.035093,
+                0.046203
+              ]
+            ],
+            "turn": {
+              "3持ち": {
+                "share": 0.018784,
+                "mix": [
+                  0.991172,
+                  0.002944,
+                  0.002664,
+                  0.003048,
+                  0.000173
+                ]
+              },
+              "♥が1枚以上": {
+                "share": 0.243192,
+                "mix": [
+                  0.994439,
+                  0.002819,
+                  0.001181,
+                  0.001545,
+                  0.000016
+                ]
+              },
+              "K♥持ち": {
+                "share": 0.036577,
+                "mix": [
+                  0.991007,
+                  0.004039,
+                  0.002405,
+                  0.002448,
+                  0.000101
+                ]
+              }
+            }
+          },
+          {
+            "name": "BTN",
+            "strong": [
+              [
+                "フラッシュ",
+                0.24107,
+                0.41016
+              ]
+            ],
+            "related": [
+              [
+                "3持ち",
+                0.000201,
+                0.012752
+              ],
+              [
+                "33",
+                0,
+                0.000046
+              ],
+              [
+                "♥が1枚以上",
+                0.278138,
+                0.487824
+              ],
+              [
+                "K♥持ち",
+                0.043426,
+                0.149569
+              ]
+            ],
+            "turn": {
+              "33": {
+                "share": 0.004576,
+                "mix": [
+                  0.089001,
+                  0.74758,
+                  0.096511,
+                  0.066907,
+                  0
+                ]
+              },
+              "3持ち": {
+                "share": 0.017964,
+                "mix": [
+                  0.025799,
+                  0.864019,
+                  0.057804,
+                  0.052377,
+                  0
+                ]
+              },
+              "♥が1枚以上": {
+                "share": 0.47165,
+                "mix": [
+                  0.11032,
+                  0.778005,
+                  0.058244,
+                  0.053427,
+                  0.000004
+                ]
+              },
+              "K♥持ち": {
+                "share": 0.142008,
+                "mix": [
+                  0.056528,
+                  0.791309,
+                  0.06892,
+                  0.083232,
+                  0.000011
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "minTurnReach": 0.010718
+    },
+    {
+      "id": "low-dry",
+      "file": "b-5ceb9caaf30b93ade5d6a989.bin",
+      "flop": [
+        "8d",
+        "5c",
+        "2s"
+      ],
+      "cb": 75,
+      "reach": 0.094235,
+      "turns": {
+        "all": {
+          "count": 49,
+          "probability": 1,
+          "eq": 0.489228,
+          "lead": 0.002441,
+          "bet": 0.63256,
+          "strong": 0.157525
+        },
+        "over": {
+          "count": 24,
+          "probability": 0.479421,
+          "eq": 0.510973,
+          "lead": 0.001516,
+          "bet": 0.644024,
+          "strong": 0.18675,
+          "example": "Jh"
+        },
+        "straight": {
+          "count": 24,
+          "probability": 0.490185,
+          "eq": 0.486667,
+          "lead": 0.003179,
+          "bet": 0.594175,
+          "strong": 0.109714,
+          "example": "4h"
+        },
+        "pair": {
+          "count": 9,
+          "probability": 0.185121,
+          "eq": 0.450072,
+          "lead": 0.003752,
+          "bet": 0.642133,
+          "strong": 0.212399,
+          "example": "8h"
+        },
+        "draw": {
+          "count": 36,
+          "probability": 0.731767,
+          "eq": 0.488938,
+          "lead": 0.003022,
+          "bet": 0.622514,
+          "strong": 0.141782,
+          "example": "6d"
+        },
+        "overAK": {
+          "count": 8,
+          "probability": 0.158837,
+          "eq": 0.436115,
+          "lead": 0.003327,
+          "bet": 0.468479,
+          "strong": 0.146933
+        }
+      },
+      "turnSizes": {
+        "75": 38,
+        "125": 11
+      },
+      "paired": {
+        "count": 2352,
+        "eq": {
+          "median": 0.030412,
+          "medianAbs": 0.079318,
+          "higher": 1352,
+          "atLeast10pt": 864
+        },
+        "strong": {
+          "median": 0.130415,
+          "medianAbs": 0.142081,
+          "higher": 2022,
+          "atLeast10pt": 1463
+        },
+        "lead": {
+          "median": -0.217679,
+          "medianAbs": 0.222374,
+          "higher": 196,
+          "atLeast10pt": 1941
+        },
+        "bet": {
+          "median": 0.072154,
+          "medianAbs": 0.104277,
+          "higher": 1682,
+          "atLeast10pt": 1203
+        },
+        "before": 0.035667,
+        "card": -0.004605,
+        "cardAbs": 0.039752,
+        "reversed": 368,
+        "crossHalf": 797,
+        "byLine": [
+          {
+            "line": "X-X",
+            "eq": {
+              "median": -0.004653,
+              "medianAbs": 0.02957,
+              "higher": 1055
+            },
+            "strong": {
+              "median": -0.008439,
+              "medianAbs": 0.045175,
+              "higher": 1047
+            },
+            "lead": {
+              "median": -0.011904,
+              "medianAbs": 0.087925,
+              "higher": 1104
+            },
+            "bet": {
+              "median": -0.004946,
+              "medianAbs": 0.026869,
+              "higher": 1043
+            }
+          },
+          {
+            "line": "X-B-C",
+            "eq": {
+              "median": -0.016165,
+              "medianAbs": 0.054625,
+              "higher": 1005
+            },
+            "strong": {
+              "median": 0.001318,
+              "medianAbs": 0.102494,
+              "higher": 1182
+            },
+            "lead": {
+              "median": -0.041189,
+              "medianAbs": 0.104259,
+              "higher": 818
+            },
+            "bet": {
+              "median": -0.020618,
+              "medianAbs": 0.095777,
+              "higher": 1041
+            }
+          }
+        ]
+      },
+      "excluded": 0,
+      "example": {
+        "turn": "8h",
+        "turnTypes": [
+          "pair"
+        ],
+        "turnEq": 0.441904,
+        "turnLead": 0.000518,
+        "turnBet": 0.66194,
+        "size": 75,
+        "reach": [
+          0.337885,
+          0.16641
+        ],
+        "prior": [
+          0.355885,
+          0.449338
+        ],
+        "river": "6d",
+        "riverTypes": [
+          "straight"
+        ],
+        "eq": [
+          0.332607,
+          0.508051
+        ],
+        "delta": 0.175444,
+        "strong": [
+          0.124911,
+          0.305319
+        ],
+        "lead": [
+          0.426351,
+          0.00002
+        ],
+        "bet": [
+          0.317919,
+          0.480724
+        ],
+        "actions": [
+          "Check",
+          33,
+          75,
+          125,
+          "All-in"
+        ],
+        "hands": [
+          {
+            "name": "BB",
+            "strong": [
+              [
+                "ボードペア込みの2ペア",
+                0.131539,
+                0
+              ],
+              [
+                "トリップス",
+                0.115226,
+                0.081611
+              ],
+              [
+                "フルハウス",
+                0.047702,
+                0.081154
+              ],
+              [
+                "ストレート",
+                0.013251,
+                0
+              ]
+            ],
+            "related": [
+              [
+                "6持ち",
+                0.107242,
+                0.104614
+              ],
+              [
+                "97",
+                0.002426,
+                0
+              ],
+              [
+                "74",
+                0,
+                0
+              ],
+              [
+                "43",
+                0.010826,
+                0
+              ]
+            ],
+            "turn": {
+              "43": {
+                "share": 0.010373,
+                "mix": [
+                  0.999094,
+                  0.000783,
+                  0.000077,
+                  0.000046,
+                  0
+                ]
+              },
+              "97": {
+                "share": 0.002227,
+                "mix": [
+                  0.999846,
+                  0.000015,
+                  0.000024,
+                  0.000114,
+                  0
+                ]
+              },
+              "6持ち": {
+                "share": 0.151627,
+                "mix": [
+                  0.999357,
+                  0.000534,
+                  0.000087,
+                  0.000022,
+                  0
+                ]
+              }
+            }
+          },
+          {
+            "name": "BTN",
+            "strong": [
+              [
+                "トリップス",
+                0.026839,
+                0.179468
+              ],
+              [
+                "ボードペア込みの2ペア",
+                0.070837,
+                0
+              ],
+              [
+                "ストレート",
+                0.020244,
+                0.075198
+              ],
+              [
+                "フルハウス",
+                0.005923,
+                0.040898
+              ],
+              [
+                "フォーカード",
+                0.001067,
+                0.009756
+              ]
+            ],
+            "related": [
+              [
+                "6持ち",
+                0.065499,
+                0.108771
+              ],
+              [
+                "97",
+                0.020244,
+                0.075198
+              ],
+              [
+                "74",
+                0,
+                0
+              ],
+              [
+                "43",
+                0,
+                0
+              ]
+            ],
+            "turn": {
+              "97": {
+                "share": 0.047067,
+                "mix": [
+                  0.140099,
+                  0.032731,
+                  0.521477,
+                  0.305694,
+                  0
+                ]
+              },
+              "6持ち": {
+                "share": 0.121558,
+                "mix": [
+                  0.2701,
+                  0.07503,
+                  0.370898,
+                  0.28397,
+                  0.000002
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "minTurnReach": 0.078849
+    },
+    {
+      "id": "low-pair",
+      "file": "b-6f8bb06ab5fbd2f154c455a2.bin",
+      "flop": [
+        "9h",
+        "4s",
+        "4c"
+      ],
+      "cb": 33,
+      "reach": 0.218569,
+      "turns": {
+        "all": {
+          "count": 49,
+          "probability": 1,
+          "eq": 0.521377,
+          "lead": 0.000781,
+          "bet": 0.632764,
+          "strong": 0.255125
+        },
+        "over": {
+          "count": 20,
+          "probability": 0.391686,
+          "eq": 0.532705,
+          "lead": 0.00078,
+          "bet": 0.624379,
+          "strong": 0.249507,
+          "example": "Kd"
+        },
+        "brick": {
+          "count": 6,
+          "probability": 0.126307,
+          "eq": 0.516573,
+          "lead": 0.000484,
+          "bet": 0.65423,
+          "strong": 0.270171,
+          "example": "6d"
+        },
+        "pair": {
+          "count": 5,
+          "probability": 0.101418,
+          "eq": 0.502089,
+          "lead": 0.001318,
+          "bet": 0.762,
+          "strong": 0.267145,
+          "example": "9d"
+        },
+        "draw": {
+          "count": 36,
+          "probability": 0.734121,
+          "eq": 0.521682,
+          "lead": 0.000849,
+          "bet": 0.618314,
+          "strong": 0.249762,
+          "example": "6h"
+        },
+        "overAK": {
+          "count": 8,
+          "probability": 0.151499,
+          "eq": 0.488748,
+          "lead": 0.001225,
+          "bet": 0.503654,
+          "strong": 0.222792
+        }
+      },
+      "turnSizes": {
+        "33": 12,
+        "75": 8,
+        "125": 29
+      },
+      "paired": {
+        "count": 2352,
+        "eq": {
+          "median": -0.087272,
+          "medianAbs": 0.089656,
+          "higher": 489,
+          "atLeast10pt": 1038
+        },
+        "strong": {
+          "median": 0.094664,
+          "medianAbs": 0.11657,
+          "higher": 1833,
+          "atLeast10pt": 1324
+        },
+        "lead": {
+          "median": -0.381736,
+          "medianAbs": 0.382503,
+          "higher": 147,
+          "atLeast10pt": 2154
+        },
+        "bet": {
+          "median": -0.008657,
+          "medianAbs": 0.07254,
+          "higher": 1085,
+          "atLeast10pt": 906
+        },
+        "before": -0.07307,
+        "card": -0.021573,
+        "cardAbs": 0.053238,
+        "reversed": 489,
+        "crossHalf": 1297,
+        "byLine": [
+          {
+            "line": "X-X",
+            "eq": {
+              "median": 0.001362,
+              "medianAbs": 0.014734,
+              "higher": 1236
+            },
+            "strong": {
+              "median": -0.002443,
+              "medianAbs": 0.029998,
+              "higher": 1111
+            },
+            "lead": {
+              "median": 0.018094,
+              "medianAbs": 0.053717,
+              "higher": 1406
+            },
+            "bet": {
+              "median": 0.00008,
+              "medianAbs": 0.01871,
+              "higher": 1177
+            }
+          },
+          {
+            "line": "X-B-C",
+            "eq": {
+              "median": -0.018132,
+              "medianAbs": 0.046434,
+              "higher": 991
+            },
+            "strong": {
+              "median": -0.00234,
+              "medianAbs": 0.05993,
+              "higher": 1125
+            },
+            "lead": {
+              "median": -0.023948,
+              "medianAbs": 0.057731,
+              "higher": 760
+            },
+            "bet": {
+              "median": -0.018078,
+              "medianAbs": 0.060645,
+              "higher": 951
+            }
+          }
+        ]
+      },
+      "excluded": 0,
+      "example": {
+        "turn": "Kd",
+        "turnTypes": [
+          "over"
+        ],
+        "turnEq": 0.490375,
+        "turnLead": 0.000336,
+        "turnBet": 0.597183,
+        "size": 125,
+        "reach": [
+          0.402682,
+          0.101715
+        ],
+        "prior": [
+          0.476813,
+          0.395198
+        ],
+        "river": "Jc",
+        "riverTypes": [
+          "high",
+          "straight"
+        ],
+        "eq": [
+          0.466174,
+          0.577045
+        ],
+        "delta": 0.110871,
+        "strong": [
+          0.131498,
+          0.300866
+        ],
+        "lead": [
+          0.312841,
+          0.000024
+        ],
+        "bet": [
+          0.412195,
+          0.528169
+        ],
+        "actions": [
+          "Check",
+          33,
+          75,
+          125,
+          "All-in"
+        ],
+        "hands": [
+          {
+            "name": "BB",
+            "strong": [
+              [
+                "ボードペア込みの2ペア",
+                0.217676,
+                0
+              ],
+              [
+                "トリップス",
+                0.024442,
+                0.057814
+              ],
+              [
+                "ストレート",
+                0.027718,
+                0.011144
+              ],
+              [
+                "フルハウス",
+                0.002152,
+                0.004851
+              ],
+              [
+                "フォーカード",
+                0.000043,
+                0.000098
+              ]
+            ],
+            "related": [
+              [
+                "J持ち",
+                0.133504,
+                0.194967
+              ],
+              [
+                "QT",
+                0.027718,
+                0.011144
+              ]
+            ],
+            "turn": {
+              "J持ち": {
+                "share": 0.168723,
+                "mix": [
+                  0.999489,
+                  0.000447,
+                  0.000047,
+                  0.000016,
+                  0
+                ]
+              },
+              "QT": {
+                "share": 0.026444,
+                "mix": [
+                  0.999254,
+                  0.00062,
+                  0.000066,
+                  0.00006,
+                  0
+                ]
+              }
+            }
+          },
+          {
+            "name": "BTN",
+            "strong": [
+              [
+                "ストレート",
+                0.003457,
+                0.125074
+              ],
+              [
+                "トリップス",
+                0,
+                0.107068
+              ],
+              [
+                "ボードペア込みの2ペア",
+                0.098366,
+                0.068658
+              ],
+              [
+                "フルハウス",
+                0.028152,
+                0.000065
+              ],
+              [
+                "フォーカード",
+                0.001523,
+                0.000001
+              ]
+            ],
+            "related": [
+              [
+                "J持ち",
+                0.148892,
+                0.227541
+              ],
+              [
+                "QT",
+                0.003457,
+                0.125074
+              ]
+            ],
+            "turn": {
+              "J持ち": {
+                "share": 0.240444,
+                "mix": [
+                  0.333804,
+                  0.154869,
+                  0.203053,
+                  0.308274,
+                  0
+                ]
+              },
+              "QT": {
+                "share": 0.044546,
+                "mix": [
+                  0.029326,
+                  0.047657,
+                  0.262093,
+                  0.660924,
+                  0
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "minTurnReach": 0.001563
+    },
+    {
+      "id": "two-high",
+      "file": "b-65893e893f55228572ea3926.bin",
+      "flop": [
+        "Ks",
+        "Qd",
+        "6d"
+      ],
+      "cb": 125,
+      "reach": 0.131523,
+      "turns": {
+        "all": {
+          "count": 49,
+          "probability": 1,
+          "eq": 0.447137,
+          "lead": 0.042069,
+          "bet": 0.620319,
+          "strong": 0.17292
+        },
+        "over": {
+          "count": 4,
+          "probability": 0.074611,
+          "eq": 0.564164,
+          "lead": 0.032331,
+          "bet": 0.669151,
+          "strong": 0.172589,
+          "example": "Ac"
+        },
+        "brick": {
+          "count": 12,
+          "probability": 0.258774,
+          "eq": 0.431458,
+          "lead": 0.00134,
+          "bet": 0.674844,
+          "strong": 0.210609,
+          "example": "7c"
+        },
+        "flush": {
+          "count": 11,
+          "probability": 0.218772,
+          "eq": 0.481581,
+          "lead": 0.014463,
+          "bet": 0.631415,
+          "strong": 0.162369,
+          "example": "2d"
+        },
+        "straight": {
+          "count": 16,
+          "probability": 0.311374,
+          "eq": 0.486382,
+          "lead": 0.012545,
+          "bet": 0.576547,
+          "strong": 0.161094,
+          "example": "9h"
+        },
+        "pair": {
+          "count": 9,
+          "probability": 0.172067,
+          "eq": 0.395494,
+          "lead": 0.218117,
+          "bet": 0.571775,
+          "strong": 0.170801,
+          "example": "Kc"
+        },
+        "draw": {
+          "count": 12,
+          "probability": 0.248285,
+          "eq": 0.439412,
+          "lead": 0.050925,
+          "bet": 0.575776,
+          "strong": 0.144306,
+          "example": "4s"
+        },
+        "high": {
+          "count": 8,
+          "probability": 0.153962,
+          "eq": 0.475537,
+          "lead": 0.001936,
+          "bet": 0.605643,
+          "strong": 0.16552,
+          "example": "Jc"
+        },
+        "overAK": {
+          "count": 4,
+          "probability": 0.074611,
+          "eq": 0.564164,
+          "lead": 0.032331,
+          "bet": 0.669151,
+          "strong": 0.172589
+        },
+        "flush3": {
+          "count": 11,
+          "probability": 0.218772,
+          "eq": 0.481581,
+          "lead": 0.014463,
+          "bet": 0.631415,
+          "strong": 0.162369
+        }
+      },
+      "turnSizes": {
+        "33": 7,
+        "75": 22,
+        "125": 20
+      },
+      "paired": {
+        "count": 2352,
+        "eq": {
+          "median": 0.095739,
+          "medianAbs": 0.105068,
+          "higher": 1899,
+          "atLeast10pt": 1248
+        },
+        "strong": {
+          "median": 0.149897,
+          "medianAbs": 0.151969,
+          "higher": 2145,
+          "atLeast10pt": 1730
+        },
+        "lead": {
+          "median": -0.345561,
+          "medianAbs": 0.345753,
+          "higher": 41,
+          "atLeast10pt": 2243
+        },
+        "bet": {
+          "median": 0.169659,
+          "medianAbs": 0.171367,
+          "higher": 2154,
+          "atLeast10pt": 1679
+        },
+        "before": 0.116684,
+        "card": -0.007246,
+        "cardAbs": 0.031467,
+        "reversed": 255,
+        "crossHalf": 398,
+        "byLine": [
+          {
+            "line": "X-X",
+            "eq": {
+              "median": -0.015736,
+              "medianAbs": 0.028,
+              "higher": 778
+            },
+            "strong": {
+              "median": -0.009883,
+              "medianAbs": 0.038782,
+              "higher": 1056
+            },
+            "lead": {
+              "median": -0.011356,
+              "medianAbs": 0.079663,
+              "higher": 1047
+            },
+            "bet": {
+              "median": -0.018479,
+              "medianAbs": 0.035782,
+              "higher": 794
+            }
+          },
+          {
+            "line": "X-B-C",
+            "eq": {
+              "median": -0.021856,
+              "medianAbs": 0.045561,
+              "higher": 896
+            },
+            "strong": {
+              "median": -0.012924,
+              "medianAbs": 0.055654,
+              "higher": 1038
+            },
+            "lead": {
+              "median": -0.01607,
+              "medianAbs": 0.024659,
+              "higher": 628
+            },
+            "bet": {
+              "median": -0.012837,
+              "medianAbs": 0.068862,
+              "higher": 1010
+            }
+          }
+        ]
+      },
+      "excluded": 0,
+      "example": {
+        "turn": "7c",
+        "turnTypes": [
+          "brick"
+        ],
+        "turnEq": 0.433128,
+        "turnLead": 0.00054,
+        "turnBet": 0.673405,
+        "size": 125,
+        "reach": [
+          0.326419,
+          0.188121
+        ],
+        "prior": [
+          0.302167,
+          0.434221
+        ],
+        "river": "As",
+        "riverTypes": [
+          "over",
+          "straight"
+        ],
+        "eq": [
+          0.533567,
+          0.640293
+        ],
+        "delta": 0.106726,
+        "strong": [
+          0.242559,
+          0.627787
+        ],
+        "lead": [
+          0.111726,
+          0.000004
+        ],
+        "bet": [
+          0.402577,
+          0.855695
+        ],
+        "actions": [
+          "Check",
+          33,
+          75,
+          125,
+          "All-in"
+        ],
+        "hands": [
+          {
+            "name": "BB",
+            "strong": [
+              [
+                "ツーペア",
+                0.099905,
+                0
+              ],
+              [
+                "ストレート",
+                0.079797,
+                0.015269
+              ],
+              [
+                "トップペア",
+                0.03401,
+                0
+              ],
+              [
+                "セット",
+                0.000118,
+                0
+              ]
+            ],
+            "related": [
+              [
+                "A持ち",
+                0.138683,
+                0.06866
+              ],
+              [
+                "JT",
+                0.079797,
+                0.015269
+              ]
+            ],
+            "turn": {
+              "A持ち": {
+                "share": 0.172075,
+                "mix": [
+                  0.999712,
+                  0.000254,
+                  0.000024,
+                  0.00001,
+                  0
+                ]
+              },
+              "JT": {
+                "share": 0.079655,
+                "mix": [
+                  0.999598,
+                  0.000371,
+                  0.000023,
+                  0.000009,
+                  0
+                ]
+              }
+            }
+          },
+          {
+            "name": "BTN",
+            "strong": [
+              [
+                "ツーペア",
+                0.067387,
+                0.234061
+              ],
+              [
+                "トップペア",
+                0.081682,
+                0.232205
+              ],
+              [
+                "セット",
+                0.000004,
+                0.086719
+              ],
+              [
+                "ストレート",
+                0.093485,
+                0.074802
+              ]
+            ],
+            "related": [
+              [
+                "A持ち",
+                0.407869,
+                0.356327
+              ],
+              [
+                "JT",
+                0.093485,
+                0.074802
+              ]
+            ],
+            "turn": {
+              "A持ち": {
+                "share": 0.440301,
+                "mix": [
+                  0.384435,
+                  0.000384,
+                  0.149086,
+                  0.466089,
+                  0.000006
+                ]
+              },
+              "JT": {
+                "share": 0.057571,
+                "mix": [
+                  0.429877,
+                  0.000346,
+                  0.033752,
+                  0.536024,
+                  0.000001
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "minTurnReach": 0.035648
+    },
+    {
+      "id": "k-nine",
+      "file": "b-ab4759fd3bc0f8975a64c5d6.bin",
+      "flop": [
+        "Kh",
+        "9h",
+        "4s"
+      ],
+      "cb": 125,
+      "reach": 0.082872,
+      "turns": {
+        "all": {
+          "count": 49,
+          "probability": 1,
+          "eq": 0.436589,
+          "lead": 0.042459,
+          "bet": 0.588684,
+          "strong": 0.178282
+        },
+        "over": {
+          "count": 4,
+          "probability": 0.077299,
+          "eq": 0.477025,
+          "lead": 0.014842,
+          "bet": 0.683268,
+          "strong": 0.19754,
+          "example": "Ac"
+        },
+        "brick": {
+          "count": 12,
+          "probability": 0.259,
+          "eq": 0.417712,
+          "lead": 0.003313,
+          "bet": 0.634776,
+          "strong": 0.227519,
+          "example": "5c"
+        },
+        "flush": {
+          "count": 11,
+          "probability": 0.218565,
+          "eq": 0.446249,
+          "lead": 0.052495,
+          "bet": 0.473586,
+          "strong": 0.128797,
+          "example": "7h"
+        },
+        "straight": {
+          "count": 12,
+          "probability": 0.237545,
+          "eq": 0.49403,
+          "lead": 0.0305,
+          "bet": 0.627922,
+          "strong": 0.167597,
+          "example": "Tc"
+        },
+        "pair": {
+          "count": 9,
+          "probability": 0.172958,
+          "eq": 0.384345,
+          "lead": 0.169277,
+          "bet": 0.487222,
+          "strong": 0.171568,
+          "example": "Kc"
+        },
+        "draw": {
+          "count": 12,
+          "probability": 0.245717,
+          "eq": 0.437172,
+          "lead": 0.040258,
+          "bet": 0.581599,
+          "strong": 0.160001,
+          "example": "3s"
+        },
+        "high": {
+          "count": 12,
+          "probability": 0.237545,
+          "eq": 0.49403,
+          "lead": 0.0305,
+          "bet": 0.627922,
+          "strong": 0.167597,
+          "example": "Tc"
+        },
+        "overAK": {
+          "count": 4,
+          "probability": 0.077299,
+          "eq": 0.477025,
+          "lead": 0.014842,
+          "bet": 0.683268,
+          "strong": 0.19754
+        },
+        "flush3": {
+          "count": 11,
+          "probability": 0.218565,
+          "eq": 0.446249,
+          "lead": 0.052495,
+          "bet": 0.473586,
+          "strong": 0.128797
+        }
+      },
+      "turnSizes": {
+        "33": 10,
+        "75": 18,
+        "125": 21
+      },
+      "paired": {
+        "count": 2352,
+        "eq": {
+          "median": 0.120263,
+          "medianAbs": 0.121806,
+          "higher": 2000,
+          "atLeast10pt": 1417
+        },
+        "strong": {
+          "median": 0.176757,
+          "medianAbs": 0.176757,
+          "higher": 2168,
+          "atLeast10pt": 1794
+        },
+        "lead": {
+          "median": -0.326053,
+          "medianAbs": 0.326053,
+          "higher": 87,
+          "atLeast10pt": 2149
+        },
+        "bet": {
+          "median": 0.182666,
+          "medianAbs": 0.182851,
+          "higher": 2137,
+          "atLeast10pt": 1687
+        },
+        "before": 0.142725,
+        "card": 0.01094,
+        "cardAbs": 0.040573,
+        "reversed": 316,
+        "crossHalf": 440,
+        "byLine": [
+          {
+            "line": "X-X",
+            "eq": {
+              "median": -0.020752,
+              "medianAbs": 0.052919,
+              "higher": 988
+            },
+            "strong": {
+              "median": -0.016269,
+              "medianAbs": 0.039846,
+              "higher": 978
+            },
+            "lead": {
+              "median": 0.013726,
+              "medianAbs": 0.088074,
+              "higher": 1307
+            },
+            "bet": {
+              "median": -0.021361,
+              "medianAbs": 0.049108,
+              "higher": 945
+            }
+          },
+          {
+            "line": "X-B-C",
+            "eq": {
+              "median": -0.008634,
+              "medianAbs": 0.036105,
+              "higher": 989
+            },
+            "strong": {
+              "median": 0.00316,
+              "medianAbs": 0.069229,
+              "higher": 1194
+            },
+            "lead": {
+              "median": -0.029321,
+              "medianAbs": 0.052199,
+              "higher": 726
+            },
+            "bet": {
+              "median": -0.01508,
+              "medianAbs": 0.074796,
+              "higher": 1056
+            }
+          }
+        ]
+      },
+      "excluded": 0,
+      "example": {
+        "turn": "6s",
+        "turnTypes": [
+          "draw"
+        ],
+        "turnEq": 0.409897,
+        "turnLead": 0.001133,
+        "turnBet": 0.557108,
+        "size": 75,
+        "reach": [
+          0.44239,
+          0.138578
+        ],
+        "prior": [
+          0.276734,
+          0.472217
+        ],
+        "river": "Jc",
+        "riverTypes": [
+          "high",
+          "straight"
+        ],
+        "eq": [
+          0.446148,
+          0.464554
+        ],
+        "delta": 0.018406,
+        "strong": [
+          0.158348,
+          0.185615
+        ],
+        "lead": [
+          0.252684,
+          0.201787
+        ],
+        "bet": [
+          0.371494,
+          0.340948
+        ],
+        "actions": [
+          "Check",
+          33,
+          75,
+          125,
+          "All-in"
+        ],
+        "hands": [
+          {
+            "name": "BB",
+            "strong": [
+              [
+                "ツーペア",
+                0.205504,
+                0.256115
+              ],
+              [
+                "トップペア",
+                0.040631,
+                0
+              ],
+              [
+                "ストレート",
+                0.019161,
+                0.007798
+              ],
+              [
+                "セット",
+                0.011886,
+                0.004653
+              ]
+            ],
+            "related": [
+              [
+                "J持ち",
+                0.187173,
+                0.235947
+              ],
+              [
+                "QT",
+                0.019161,
+                0.007798
+              ]
+            ],
+            "turn": {
+              "J持ち": {
+                "share": 0.228356,
+                "mix": [
+                  0.999017,
+                  0.000832,
+                  0.000131,
+                  0.00002,
+                  0
+                ]
+              },
+              "QT": {
+                "share": 0.019833,
+                "mix": [
+                  0.998595,
+                  0.001302,
+                  0.000103,
+                  0,
+                  0
+                ]
+              }
+            }
+          },
+          {
+            "name": "BTN",
+            "strong": [
+              [
+                "ストレート",
+                0.130449,
+                0.011219
+              ],
+              [
+                "セット",
+                0.000033,
+                0.094631
+              ],
+              [
+                "ツーペア",
+                0.027866,
+                0.079765
+              ]
+            ],
+            "related": [
+              [
+                "J持ち",
+                0.314507,
+                0.191317
+              ],
+              [
+                "QT",
+                0.130449,
+                0.011219
+              ]
+            ],
+            "turn": {
+              "J持ち": {
+                "share": 0.309511,
+                "mix": [
+                  0.550878,
+                  0.000793,
+                  0.225331,
+                  0.222943,
+                  0.000054
+                ]
+              },
+              "QT": {
+                "share": 0.062262,
+                "mix": [
+                  0.831453,
+                  0.000364,
+                  0.048139,
+                  0.120041,
+                  0.000003
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "minTurnReach": 0.062905
+    }
+  ]
+}

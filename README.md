@@ -2,6 +2,8 @@
 
 NLテキサスホールデムの局面をPCで計算し、[ブラウザで閲覧](https://np-preflop.hiyoko-typing.chatgpt.site/)できます。公開版にはプリフロップの戦略・EVと、[BTN対BBの13ボード](https://np-preflop.hiyoko-typing.chatgpt.site/boards.html)を収録しています。フロップからリバーまで進み、双方のレンジを手直しして[リバーを解析](docs/river.md)できます。
 
+[ターン・リバー比較](https://np-preflop.hiyoko-typing.chatgpt.site/runouts#k-nine/6s/2c/1)では、13フロップでターン49枚と続くリバー48枚を選べます。フロップでBTNが最もよく使うサイズのCBにBBがコールした後、同じリバーでターンの両者チェックとベット・コールを比較します。各レンジのエクイティ曲線、ベット率、ハンドごとのターンの選択を表示します。[実例と再計算手順](docs/runouts.md)
+
 [ハンド履歴](https://np-preflop.hiyoko-typing.chatgpt.site/boards#import)にPokerStarsの英語テキストを貼り付けるか、ファイルを選ぶと近いフロップが開けます。ボードの3〜5枚だけでも検索できます。[履歴と収録表の違い](docs/postflop.md#ハンド履歴から表を開く)を確認し、見返したいアクションを押してください。
 
 フロップで使う手を調べるには、[13ボードの先読み解説](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-high/cb/0/guide/list)からボードと座席を選びます。リバーでベットできるとBTNのCBやBBのチェックレイズがどう変わるかを、[役・ドロー別](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-high/cb/0/boards//sizes)やスート付きの2枚で確認できます。[通常のアクション表](docs/postflop.md)と[比較用の計算](docs/horizon.md)では、使えるベットと先読みの範囲が異なります。
@@ -82,9 +84,11 @@ node tools/viewer.mjs serve .local/experiment 7362
 
 ### 保存容量の確認
 
-`node tools/storage.mjs library .local/cache .local/site` で合計バイト数とMiBを表示します。配布先、キャッシュの順に末尾の引数を省けます。`data` と `boards` の直下では、索引と参照先を `current`、それ以外の通常ファイルを `unlisted` とします。`threeSizesIncluded` は3サイズ先読み比較の内数です。ほかの索引や以前の配布版で使う可能性があるため、未参照のファイルもそのまま残します。
+`node tools/storage.mjs library .local/cache .local/site` で合計バイト数とMiBを表示します。配布先、キャッシュの順に末尾の引数を省けます。`data` と `boards` の直下では、索引と参照先を `current`、それ以外の通常ファイルを `unlisted` とします。`threeSizesIncluded` は3サイズ先読み比較、`runoutsIncluded` はターン・リバー比較の内数です。ほかの索引や以前の配布版で使う可能性があるため、未参照のファイルもそのまま残します。
 
-157条件・通常13ボード・3サイズ比較13ボードを収録した時点では、現行のプリフロップが47.89MiB、ボードが162.12MiBでした。このうち3サイズ比較は8.76MiBです。両索引にないファイルは計179.60MiB、配札キャッシュは試算を含めて34.12GiBです。スマホでは開いた局面に必要なデータを順に読み込みます。キャッシュと配布先は指定したフォルダー以下の通常ファイルを合計します。途中保存や試算の出力先がほかにあれば、別途その容量が必要です。
+157条件・13フロップの現行データはプリフロップ47.89MiB、ボード183.48MiBです。ボードには3サイズ比較8.76MiB、ターン・リバー比較21.36MiBが含まれます。スマホでは開いた局面に必要なデータを順に読み込みます。
+
+このPCでの計測では、両索引にないファイルは計179.60MiB、配札キャッシュは8.96GiBです。キャッシュと配布先は指定したフォルダー以下の通常ファイルを合計します。途中保存や試算の出力先がほかにあれば、別途その容量が必要です。[ターン・リバー比較の再計算](docs/runouts.md#再計算)には計算結果の保存に約816MiBを使いました。
 
 Sitesの更新では新しい配布用フォルダーに出力し、`index.html` と `river.html` を含む中身を同じサイトの `dist` に入れ替えます。更新前に `check` と `export` の条件数と判断数が一致することを確認します。公開後は別のブラウザセッションでスタック比較、プリフロップからの引き継ぎ、ボード指定とリバーの計算を確認します。
 

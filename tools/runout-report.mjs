@@ -7,7 +7,7 @@ import {gunzipSync} from "node:zlib";
 import {boardBytes} from "./board-catalog.mjs";
 import {viewerBoards} from "./runout-library.mjs";
 import {turnRows,riverRows,getStudy,getTurn,turnDecision,studyRanges} from "../viewer/runout-data.js";
-import {types,averages,representatives,weighted,relatedActions,relatedHands} from "../viewer/runout-types.js";
+import {types,representatives,weighted,relatedActions,relatedHands} from "../viewer/runout-types.js";
 import {strongGroups} from "../viewer/runout-report.js";
 import {rangeEquity} from "../viewer/range-equity.js";
 import {rareReach} from "../viewer/board-data.js";
@@ -63,7 +63,18 @@ function comparePairs(pairs) {
   out.before=median(pairs.map(p=>p.before));
   out.card=median(pairs.map(p=>p.eq-p.before));
   out.cardAbs=median(pairs.map(p=>Math.abs(p.eq-p.before)));
+  out.reversed=pairs.filter(p=>p.eq*p.before<0).length;
   out.crossHalf=pairs.filter(p=>p.crossHalf).length;
+  // Each path has its own pre-deal ranges. Compare the selected card
+  // to its own line's 48-card average before pooling ordered boards.
+  out.byLine=["X-X","X-B-C"].map((line,i)=>{
+    const shifts={line};
+    for (const k of metrics) {
+      const v=pairs.map(p=>p.cardShift[i][k]);
+      shifts[k]={median:median(v),medianAbs:median(v.map(Math.abs)),higher:v.filter(x=>x>0).length};
+    }
+    return shifts;
+  });
   return out;
 }
 function makeQuality(target) {return {target,count:0,over:0,largest:0,iterations:0};}
@@ -96,7 +107,8 @@ for (const b of book.boards.filter(x=>x.runoutFile)) {
     const [a,d]=turn.lines;
     min=Math.min(min,a.reach,d.reach);
     record.turnSizes[d.size]=(record.turnSizes[d.size]||0)+1;
-    const prior=turn.lines.map(l=>averages(l.rivers)[0]);
+    const centers=turn.lines.map(l=>summary(l.rivers));
+    const prior=centers.map(c=>c.eq);
     const before=prior[1]-prior[0];
     const finals=riverRows(turn);
     if (row.card===note?.turn) {
@@ -126,7 +138,11 @@ for (const b of book.boards.filter(x=>x.runoutFile)) {
         record.excluded++;
         continue;
       }
-      pairs.push({keys:tags(turn.board,v),eq:w.eq-v.eq,before,strong:w.strong[1]-v.strong[1],
+      const cardShift=[v,w].map((card,i)=>({
+        eq:card.eq-centers[i].eq,strong:card.strong[1]-centers[i].strong,
+        lead:card.lead-centers[i].lead,bet:card.bet-centers[i].bet
+      }));
+      pairs.push({keys:tags(turn.board,v),eq:w.eq-v.eq,before,cardShift,strong:w.strong[1]-v.strong[1],
         lead:w.lead-v.lead,bet:w.bet-v.bet,crossHalf:(w.eq-.5)*(v.eq-.5)<0});
     }
   }
