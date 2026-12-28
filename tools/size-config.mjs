@@ -9,6 +9,22 @@ export const alternateSeed = 2701;
 // Hold CO's reply at twice the raise when comparing position or precision.
 export const contrastBets = [7.5,11.5];
 
+// Freeze the first paired choices *before* searching around them. The
+// spacing report re-ranks the original menu and checks the stored centres.
+function windowAt(kind,three,min=three-0.5,max=three+0.5) {
+  return {kind,three,min,max};
+}
+const blind = windowAt("field",11.5,9.5,13.5);
+export const searchWindows = {
+  UTG:{HJ:windowAt("direct",7.5),CO:windowAt("direct",7.5),BTN:windowAt("direct",7.5),
+    SB:windowAt("direct",10),BB:windowAt("direct",13.5)},
+  HJ:{CO:windowAt("direct",9.5),BTN:windowAt("field",6.5),
+    SB:windowAt("field",11.5),BB:windowAt("field",13.5)},
+  CO:{BTN:windowAt("field",7.5,6.5,9.5),SB:blind,BB:blind},
+  BTN:{SB:windowAt("field",9.5),BB:blind},
+  SB:{BB:windowAt("direct",11.5)}
+};
+
 // Select aggregate, first-sample values at the same precision used for
 // storing the report, so rerunning from the full trees selects the same rows.
 export function openingChecks(rows,opener,standard,anchors) {
@@ -76,6 +92,7 @@ export async function sizingConfig(workers=3, fine=false) {
   const cfg = JSON.parse(await readFile(new URL("../config/nl50.json", import.meta.url)));
   assert.notEqual(cfg.chance.seed,alternateSeed);
   cfg.workers = workers;
+  cfg.shareRunouts = true;
   assert.equal(cfg.focus.stack,100);
   cfg.chance.flops = fine ? 16 : 8;
   cfg.accuracy.rounds = fine ? 8 : 7;

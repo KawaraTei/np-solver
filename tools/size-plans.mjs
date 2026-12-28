@@ -2,7 +2,7 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 import { seats } from "../viewer/strategy.js";
-import { sizingConfig, alternateSeed, contrastBets, blindExamples } from "./size-config.mjs";
+import { sizingConfig, alternateSeed, contrastBets, blindExamples, searchWindows } from "./size-config.mjs";
 
 const [folder, concurrency="3"] = process.argv.slice(2);
 if (!folder) throw Error("node tools/size-plans.mjs <folder> [workers]");
@@ -32,8 +32,27 @@ const matched = {stack, opening:co.opening, searches:[{...grid,addMinimum:true},
 await save("CO-fine",matched);
 // The first comparison reached the largest available 3-bet for both
 // blinds. Bracket it and fill the 1bb gaps for every seat equally.
-await save("CO-extended",{...matched,searches:[...matched.searches,
-  {...grid,threeBets:[14.5,16,18,8.5,10.5,12.5,6.5],addMinimum:true,addReference:false}]});
+const extended = {...matched,searches:[...matched.searches,
+  {...grid,threeBets:[14.5,16,18,8.5,10.5,12.5,6.5],addMinimum:true,addReference:false}]};
+await save("CO-extended",extended);
+
+// An extra plan can run while the main scan is still active. It must not
+// reuse its directory. Merge both directories through tools/sizes.mjs.
+function halfSteps(opener,plan) {
+  const additions = [];
+  for (const [d,{min,max}] of Object.entries(searchWindows[opener])) {
+    const active = plan.searches.filter(g=>g.defenders.includes(d));
+    const seen = new Set(active.flatMap(g=>g.threeBets));
+    if (active.some(g=>g.addReference))
+      seen.add(base.sizing.direct.lines.find(l=>l.opener===opener && l.defender===d).threeBet);
+    const threeBets = [];
+    for (let t=min;t<=max;t+=0.5) if (!seen.has(t)) threeBets.push(t);
+    if (threeBets.length) additions.push({defenders:[d],threeBets,fourFactors:grid.fourFactors,addMinimum:true});
+  }
+  assert(additions.length);
+  return {...plan,searches:additions};
+}
+await save("CO-extra-fine",halfSteps("CO",extended));
 const wide = JSON.parse(await readFile(new URL("../config/size-co.json",import.meta.url)));
 assert.equal(wide.opening,co.opening);
 const [menu] = wide.searches;
@@ -61,5 +80,8 @@ for (const op of seats.slice(0,-1)) {
   const plan = {stack,opening,searches};
   await save(op+"-direct",plan);
   if (field || joint) await save(op+"-field",{...plan,field:true});
+  const extra = halfSteps(op,plan);
+  await save(op+"-extra-direct",extra);
+  if (field || joint) await save(op+"-extra-field",{...extra,field:true});
   console.log(opening,defenders.join(" "),field || joint ? "direct + field" : "direct");
 }

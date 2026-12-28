@@ -1,4 +1,45 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+
+// Tie optional annotations to the complete grid, including the two sets
+// of 169-hand strategies. Ignore file formatting and platform line ends.
+export const gridDigest = report => createHash("sha256").update(JSON.stringify(report)).digest("hex");
+
+// The first study is used by the guide, the detail view and the CLI.
+// Allow a higher resolution field estimate only alongside matched controls.
+export function orderedModels(models, defenders) {
+  const {field,direct,fine,"field-fine":high} = Object.fromEntries(models.map(m => [m.kind,m]));
+  const order = high ? ["field-fine","field","fine","direct"] : ["field","direct","fine"];
+  assert(models.length && models.every(m => order.includes(m.kind)));
+  assert.equal(new Set(models.map(m => m.kind)).size,models.length);
+  if (fine) {
+    assert(direct && fine.chance.seed === direct.chance.seed && fine.chance.turns === direct.chance.turns);
+    assert(fine.chance.flops > direct.chance.flops && fine.chance.publicFlops > (direct.chance.publicFlops ?? 1));
+    assert(fine.accuracy.postflop > direct.accuracy.postflop && fine.accuracy.rounds > direct.accuracy.rounds);
+    if (fine.alternate) assert.equal(fine.alternate.seed,direct.alternate?.seed);
+  }
+  function sameAmounts(a,b) {
+    for (const d of defenders) {
+      const grid = m => m.groups[d].map(p => [p.three,p.four]);
+      assert.deepEqual(grid(a),grid(b),"Keep both size menus identical for "+d);
+    }
+  }
+  function sameSample(a,b) {
+    assert.deepEqual(a.chance,b.chance,"Keep the deal sample identical");
+    if (a.alternate && b.alternate) assert.equal(a.alternate.seed,b.alternate.seed);
+    assert.equal(a.accuracy.headsUp,b.accuracy.postflop);
+    assert.equal(a.accuracy.rounds,b.accuracy.rounds);
+    sameAmounts(a,b);
+  }
+  if (field && direct) sameSample(field,direct);
+  if (high) {
+    assert(high.alternate && field?.alternate && fine?.alternate,"Pair all four studies");
+    assert.equal(high.samples,field.samples);
+    sameSample(high,fine);
+    sameAmounts(high,field);
+  }
+  return models.toSorted((a,b) => order.indexOf(a.kind)-order.indexOf(b.kind));
+}
 
 const best = (rows, value) => rows.reduce((a,b) => value(b) > value(a) ? b : a);
 export function rankPairs(fixed) {

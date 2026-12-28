@@ -1,6 +1,24 @@
 import assert from "node:assert/strict";
 import { comboCount } from "../viewer/strategy.js";
 
+// Measure excess and missing combinations separately. A surplus on one
+// hand should never hide the other hands that were played too rarely.
+export function actionTotals(rows, k, sign) {
+  const entries = [];
+  let combos = 0;
+  for (const { h, v, q } of rows) {
+    const diff = v.map((p, i) => sign * (p - q[i]) * comboCount(h));
+    combos += Math.max(0, diff[k]);
+    if (diff[k] < .1) continue;
+    const other = diff.indexOf(Math.min(...diff));
+    assert(other !== k && diff[other] < 0);
+    entries.push({ hand: h, delta: diff[k], other });
+  }
+  const examples = entries.sort((a,b) => b.delta - a.delta).slice(0,5)
+    .map(e => ({ ...e, delta: +e.delta.toFixed(1) }));
+  return { combos, examples };
+}
+
 // Compare F/C/R on the original 1,326 combinations. Keep the two
 // action-specific Dice scores separate from overall agreement on folds.
 export function rangeOverlap(hands,reference,prediction,spot) {

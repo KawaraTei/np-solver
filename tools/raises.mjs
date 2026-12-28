@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Library, responders } from "../viewer/strategy.js";
-import { checkGrid, compareSamples } from "./raise-grid.mjs";
+import { checkGrid, compareSamples, orderedModels } from "./raise-grid.mjs";
 import { checkFieldSizes, loadOpening } from "./size-config.mjs";
 
 const [library,out,...inputs] = process.argv.slice(2);
@@ -23,8 +23,7 @@ for (const path of inputs) {
   if (!reports.has(opener)) reports.set(opener,await loadOpening(lib,dir,c));
   const report = reports.get(opener);
   assert.deepEqual([open,source,digest],[report.open,report.source,report.digest]);
-  if (fine) assert(!c.field,"The higher resolution control is heads-up");
-  const kind = c.field ? "field" : fine ? "fine" : "direct";
+  const kind = c.field ? (fine ? "field-fine" : "field") : (fine ? "fine" : "direct");
   assert(!report.models.some(m => m.kind === kind && m.chance.seed === chance.seed),
     "Duplicate sample for "+opener+" "+kind);
   const groups = {};
@@ -67,23 +66,6 @@ for (const r of rows) {
     }
     first.alternate = {seed:second.chance.seed,groups:second.groups};
   }
-  const order = ["field","direct","fine"];
-  r.models.sort((a,b) => order.indexOf(a.kind) - order.indexOf(b.kind));
-  const {field,direct,fine} = Object.fromEntries(r.models.map(m => [m.kind,m]));
-  if (fine) {
-    assert(direct && fine.chance.seed === direct.chance.seed && fine.chance.turns === direct.chance.turns);
-    assert(fine.chance.flops > direct.chance.flops && fine.chance.publicFlops > (direct.chance.publicFlops ?? 1));
-    assert(fine.accuracy.postflop > direct.accuracy.postflop && fine.accuracy.rounds > direct.accuracy.rounds);
-    if (fine.alternate) assert.equal(fine.alternate.seed,direct.alternate?.seed);
-  }
-  if (!field || !direct) continue;
-  assert.deepEqual(field.chance,direct.chance,"Keep the deal sample identical");
-  if (field.alternate && direct.alternate) assert.equal(field.alternate.seed,direct.alternate.seed);
-  assert.equal(field.accuracy.headsUp,direct.accuracy.postflop);
-  assert.equal(field.accuracy.rounds,direct.accuracy.rounds);
-  for (const d of responders(r.opener)) {
-    const grid = m => m.groups[d].map(p => [p.three,p.four]);
-    assert.deepEqual(grid(field),grid(direct),"Keep both size menus identical for "+d);
-  }
+  r.models = orderedModels(r.models,responders(r.opener));
 }
 await writeFile(out,JSON.stringify({stack:100,reports:rows})+"\n");

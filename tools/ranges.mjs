@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { basename, join } from "node:path";
 import { comboCount, groupKey, comparisonSpots, directId, firstMix, firstAction as bin, Library } from "../viewer/strategy.js";
 import { continuationReader } from "./continuation.mjs";
-import { handGroups, rangeOverlap } from "./hand-groups.mjs";
+import { actionTotals, handGroups, rangeOverlap } from "./hand-groups.mjs";
 
 const [folder, file, ...args] = process.argv.slice(2);
 if (!file) throw new Error("node tools/ranges.mjs library observations.json [--basic] [--actions] [--groups] [--ev] [--out=report.json] [--detail=BTN-BB]");
@@ -59,24 +59,6 @@ function groupTable(rows) {
       "|", pct(same), " |", ...missing);
   }
   assert.equal(count, 1326);
-}
-
-// Count excess and missing combinations separately. A net frequency close
-// to zero can hide two quite different sets of hands.
-function actionTotals(rows, k, sign) {
-  const entries = [];
-  let combos = 0;
-  for (const { h, v, q } of rows) {
-    const diff = v.map((p, i) => sign * (p - q[i]) * comboCount(h));
-    combos += Math.max(0, diff[k]);
-    if (diff[k] < .1) continue;
-    const other = diff.indexOf(Math.min(...diff));
-    assert(other !== k && diff[other] < 0);
-    entries.push({ hand: h, delta: diff[k], other });
-  }
-  const examples = entries.sort((a,b) => b.delta - a.delta).slice(0,5)
-    .map(e => ({ ...e, delta: +e.delta.toFixed(1) }));
-  return { combos, examples };
 }
 
 console.log("100bb     | observed F / C / R | solver F / C / R  | all   C+R     C     R   | decision");

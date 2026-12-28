@@ -4,8 +4,8 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { comboCount, comparisonSpots, Library } from "../viewer/strategy.js";
 import { probabilities } from "../viewer/raise-hands.js";
-import { checkGrid, rankedSamples } from "./raise-grid.mjs";
-import { handGroups, rangeOverlap } from "./hand-groups.mjs";
+import { checkGrid, rankedSamples, gridDigest } from "./raise-grid.mjs";
+import { actionTotals, handGroups, rangeOverlap } from "./hand-groups.mjs";
 import { loadOpening } from "./size-config.mjs";
 
 const [library,observations,amounts,out] = process.argv.slice(2);
@@ -15,7 +15,8 @@ const dir = join(library,"data");
 const catalog = await read(join(dir,"index.json"));
 const lib = new Library(catalog);
 const {hands} = catalog;
-const {stack,reports} = await read(amounts);
+const grid = await read(amounts);
+const {stack,reports} = grid;
 const {source,spots} = await read(observations);
 assert(source.stack===stack && stack===100 && catalog.rake===source.rake && catalog.cap===source.cap);
 assert(new Set(hands).size===169 && new Set(reports.map(r=>r.opener)).size===reports.length);
@@ -46,7 +47,10 @@ function measure(point,spot,base) {
     const n = sum(list.map(r=>comboCount(r.h)));
     return [key,[1,2].map(k=>sum(list.map(r=>r.v[k]*comboCount(r.h)))/n)];
   }));
-  return {three:point.three,four:point.four,model,scores,change,groups};
+  const [extraFold,extraCall,missingRaise]=[1,1,-1].map((sign,i)=>actionTotals(rows,i,sign).combos);
+  const gaps={extraFold,extraCall,missingRaise};
+  for (const v of Object.values(gaps)) assert(v>=0 && v<=1326*(1-scores[0]+.0001));
+  return {three:point.three,four:point.four,model,scores,change,groups,gaps};
 }
 
 const cases = [];
@@ -86,4 +90,5 @@ for (const spot of decisions) {
   }
 }
 assert(cases.length>0);
-if (out) await writeFile(out,JSON.stringify({source,cases},(_,v)=>typeof v==="number"?+v.toFixed(7):v)+"\n");
+if (out) await writeFile(out,JSON.stringify({source,grid:gridDigest(grid),cases},
+  (_,v)=>typeof v==="number"?+v.toFixed(7):v)+"\n");
