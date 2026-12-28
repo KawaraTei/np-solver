@@ -20,7 +20,7 @@ for (const b of examples) {
   boards.push(result);
 }
 const temp=join(library,"runouts-"+process.pid+".tmp");
-await writeFile(temp,JSON.stringify({version:1,config:book.config,source:book.source,boards}));
+await writeFile(temp,JSON.stringify({version:2,config:book.config,source:book.source,boards}));
 await rename(temp,join(library,"runouts.json"));
 console.log({boards:boards.length,turns:boards.length*49,rivers:boards.length*49*48*2,
   bytes:boards.reduce((n,b)=>n+b.bytes,0)});

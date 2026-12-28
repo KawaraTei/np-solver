@@ -4,13 +4,11 @@ import {join} from "node:path";
 import {gunzipSync} from "node:zlib";
 import assert from "node:assert/strict";
 import {boardBytes,boardCatalog,boardFile} from "./board-catalog.mjs";
-import {getStudy,getTurn,turnRows,riverRows,regularPath} from "../viewer/runout-data.js";
+import {available,getStudy,getTurn,turnRows,riverRows,regularPath} from "../viewer/runout-data.js";
 import {follow} from "../viewer/board-data.js";
 
-// The ordinary viewer and the study share one canonical turn and two
-// river decisions. Check those links against the actual packed actions.
-async function checkBranch(b,path,start,row,read) {
-  const {street,node}=await follow(b,[...path].map(Number),read);
+function checkOpening(street,start,row) {
+  const node=street.nodes[0];
   assert.equal(street.board.at(-1),row.card);
   assert.equal(street.pot,start.pot);
   assert.equal(street.stack,start.stack);
@@ -20,7 +18,7 @@ async function checkBranch(b,path,start,row,read) {
     assert.equal(choice.actor,s);
     assert.equal(choice.actions.length,row.actions[s].length);
     for (const [i,a] of choice.actions.entries())
-      assert(Math.abs(a.frequency-row.actions[s][i])<=.00000051,"Ordinary frequency mismatch: "+b.id+" "+path);
+      assert(Math.abs(a.frequency-row.actions[s][i])<=.00000051,"Opening frequency mismatch: "+street.board.join(""));
   }
 }
 
@@ -33,7 +31,7 @@ export async function viewerBoards(library,catalog,strict) {
   const manifest=JSON.parse(await readFile(path));
   const {book,names}=result;
   const runouts=new Set();
-  assert.equal(manifest.version,1);
+  assert.equal(manifest.version,2,"Rebuild the runout study to include the turn action tables.");
   assert.equal(new Set(manifest.boards.map(b=>b.id)).size,manifest.boards.length);
   const read=async file=>JSON.parse(gunzipSync(await boardBytes(library,file)));
   for (const group of manifest.boards) {
@@ -43,23 +41,37 @@ export async function viewerBoards(library,catalog,strict) {
       continue;
     }
     assert(group.files.includes(group.file) && group.files.length===50);
-    for (const file of group.files) {
+    assert.deepEqual(Object.keys(group.turnFiles).sort(),available(b.cards.slice(0,3)).sort());
+    for (const file of [...group.files,...Object.values(group.turnFiles)]) {
       assert(boardFile.test(file) && !names.has(file));
       names.add(file);
       runouts.add(file);
     }
     b.runoutFile=group.file;
     b.runoutBetPath=group.betPath;
+    b.turnFiles=group.turnFiles;
     if (!strict) continue;
     const index=await getStudy(b,read);
     for (const row of turnRows(index)) {
       assert(group.files.includes(row.file));
       const turn=await getTurn(index,row.card,read);
+      const street=await read(group.turnFiles[row.card]);
+      assert.equal(street.source,row.file);
+      assert.deepEqual(street.board,turn.board);
+      checkOpening(street,index.start,row);
       if (row.card===b.cards[3]) {
+        // The canonical turn also appears in the ordinary viewer. All
+        // decisions, including rare responses, must decode identically.
         assert.equal(regularPath(index,turn,1),group.betPath);
-        await checkBranch(b,index.path,index.start,row,read);
-        for (const [i,line] of turn.lines.entries())
-          await checkBranch(b,regularPath(index,turn,i),line,line.rivers.find(r=>r.card===b.cards[4]),read);
+        const {street:ordinary}=await follow(b,[...index.path].map(Number),read);
+        checkOpening(ordinary,index.start,row);
+        assert.deepEqual(street.ranges,ordinary.ranges);
+        assert.deepEqual(street.nodes,ordinary.nodes.map(({opponent,...node})=>node));
+        for (const [i,line] of turn.lines.entries()) {
+          const path=regularPath(index,turn,i);
+          const river=await follow(b,[...path].map(Number),read);
+          checkOpening(river.street,line,line.rivers.find(r=>r.card===b.cards[4]));
+        }
       }
       assert(turn.lines[0].size===null && turn.lines[1].size!==null);
       riverRows(turn);

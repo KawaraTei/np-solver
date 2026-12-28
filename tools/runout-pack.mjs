@@ -166,12 +166,18 @@ export async function turnDetail(ctx,folder,card) {
     const size=at===behind?null:percentage(t.pot,ip,bet,book.menu);
     turn.lines.push({...enter(start),size,sizes,rivers});
   }
-  return {row,turn};
+  // Keep the ordinary hand-table encoding, including each node's own
+  // blocker-adjusted mass and EVs. The turn viewer doesn't need the extra
+  // opponent priors used to analyse blockers in the full ordinary book.
+  const street=project(t,initial,book);
+  for (const node of street.nodes) delete node.opponent;
+  return {row,turn,street};
 }
 
 export async function packFlop(ctx,folder,library) {
   const {index,b}=ctx;
   const files=[];
+  const turnFiles={};
   let betPath;
   let bytes=0;
   const save=async payload=>{
@@ -181,16 +187,22 @@ export async function packFlop(ctx,folder,library) {
     const tmp=path+"."+process.pid+".tmp";
     await writeFile(tmp,buf);
     await rename(tmp,path);
-    files.push(file);bytes+=buf.length;
+    bytes+=buf.length;
     return file;
   };
   await mkdir(join(library,"boards"),{recursive:true});
   for (const card of available(index.flop)) {
-    const {row,turn}=await turnDetail(ctx,folder,card);
+    const {row,turn,street}=await turnDetail(ctx,folder,card);
     if (card===b.cards[3]) betPath=regularPath(index,turn,1);
-    index.turns.push({...row,file:await save(turn)});
+    const file=await save(turn);
+    files.push(file);
+    index.turns.push({...row,file});
+    // Bind the full action tree to the exact summaries for this card, while
+    // keeping the existing study index and its content-addressed notes stable.
+    turnFiles[card]=await save({...street,source:file});
   }
   validateDraw(index.turns,ctx.before);
   const file=await save(index);
-  return {id:b.id,source:b.file,file,files,bytes,betPath};
+  files.push(file);
+  return {id:b.id,source:b.file,file,files,bytes,betPath,turnFiles};
 }

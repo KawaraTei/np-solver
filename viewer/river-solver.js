@@ -130,12 +130,12 @@ function game(s, count) {
     const choices = [];
     const node = { id, actor, paid, facing, parent, via, choices };
     nodes.push(node);
-    function add(move, to, more) {
+    function add(move, to, more, pct) {
       const child = more ? build(1 - actor, facing, to, facing > paid, id, choices.length) : null;
       const matched = move === "Fold" ? paid : to;
       const gross = s.pot + 2 * matched;
       const prize = gross - Math.min(s.cap, gross * s.rake);
-      choices.push({ move, to, child, matched, prize });
+      choices.push({ move, to, child, matched, prize, pct });
     }
     const bet = paid === facing;
     if (bet) add("Check", paid, actor === 0);
@@ -144,18 +144,19 @@ function game(s, count) {
       add("Call", facing, false);
     }
     if (facing < s.stack) {
-      const amounts = new Set();
+      const amounts = new Map();
       const min = bet ? 1 : 2 * facing - paid;
       const sizes = bet ? s.bets : raised ? [] : s.raisePot ?? s.raises;
       for (const size of sizes) {
         const amount = bet ? size * s.pot / 100 : s.raisePot ?
           facing + size * (s.pot + 2 * facing) / 100 : size * facing;
         const to = Math.min(s.stack, Math.max(min, Math.round((amount + 1e-10) * 100) / 100));
-        amounts.add(to);
+        // Keep the menu label before rounding or minimum-raise clipping.
+        if (!amounts.has(to)) amounts.set(to, bet || s.raisePot ? size : undefined);
       }
-      if (s.jam) amounts.add(s.stack);
-      for (const to of [...amounts].sort((x, y) => x - y))
-        add(to === s.stack ? "Jam" : bet ? "Bet" : "Raise", to, true);
+      if (s.jam) amounts.set(s.stack, undefined);
+      for (const to of [...amounts.keys()].sort((x, y) => x - y))
+        add(to === s.stack ? "Jam" : bet ? "Bet" : "Raise", to, true, to === s.stack ? undefined : amounts.get(to));
     }
     const actions = choices.length;
     node.play = matrix(actions, count);
@@ -289,7 +290,7 @@ export class RiverSolver {
     const reach = Array.from(mass, (v, i) => v * own[i] / this.mass);
     const probability = reach.reduce((s, x) => s + x, 0);
     const actions = choices.map((c, a) => ({
-      move: c.move, to: c.to, next: c.child?.id ?? null,
+      move: c.move, to: c.to, next: c.child?.id ?? null, pct: c.pct,
       frequency: probability ? dot(average[a], reach) / probability : 0,
       mix: Array.from(average[a]),
       ev: Array.from(mass, (p, i) => p > 0 ? value[a][i] / p + paid : 0),
