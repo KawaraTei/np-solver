@@ -92,6 +92,18 @@ internal static class BoardChecks
         var locked = BoardEquity.Build(["Qh","Jh","Th","2c"],
             [Range(("AhKh",1)),Range(("AsAd",1))],0);
         Near(locked.FlopDeals,990);
+        // Price a deviation to the royal flush even though it never enters
+        // the training range. AsAd is a legal opponent, AhAc is blocked.
+        var absent = new BoardGame(["Qh","Jh","Th"],
+            [Range(("4s3d",1)), Range(("AsAd",.5),("AhAc",1))], 5.5,
+            new(97.5,.05,4), new([],[],false));
+        absent.Train(1);
+        var wide = absent.PriceAllHands(absent.Finish())[0];
+        int royal = Array.IndexOf(wide.Combos, BoardCards.ComboId(Get("AhKh")));
+        Near(wide.Combos.Length,1176);
+        Near(wide.Mass[royal],.5);
+        Near(wide.Best[royal],5.5*.95);
+        Near(wide.Checkdown[royal],wide.Best[royal]);
         Near(locked.TurnDeals,44);
         Near(System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(locked.Flop),990);
         Near(locked.Turn.Single(),44);

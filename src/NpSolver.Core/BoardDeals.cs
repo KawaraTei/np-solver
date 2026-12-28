@@ -99,6 +99,7 @@ internal sealed class BoardRange
 // No input identifying the example's *next* card is accepted here.
 internal sealed class BoardDeals
 {
+    public readonly string[] Board;
     public readonly BoardRange[] Ranges;
     public readonly Showdown Here;
     public readonly Showdown[] Next;
@@ -111,6 +112,7 @@ internal sealed class BoardDeals
         if (board.Length is < 3 or > 5 || !(cutoff >= 0 && cutoff < 1) || ranges.Length != 2)
             throw new ArgumentException("Invalid board or range cutoff.");
         ulong mask = BoardCards.Mask(board);
+        Board = board.ToArray();
         Ranges = Array.ConvertAll(ranges, v => new BoardRange(v, mask, cutoff));
         var available = Enumerable.Range(0, 52).Where(c => (mask & (1UL << c)) == 0).ToArray();
         Draws = available.Length - 4;

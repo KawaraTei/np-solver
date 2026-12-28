@@ -282,9 +282,11 @@ public sealed partial class BoardGame
         {
             var e = node.Edges[a];
             var p = readValue ? s.Value[a] : s.Play[a];
-            var value = acting && !readValue ? s.Value[a] : frame.Scratch[hero];
+            // A best response needs only opponent reach. The hero can have
+            // extra hands that were never in the trained strategy.
+            var value = acting && !readValue && !best ? s.Value[a] : frame.Scratch[hero];
             bool deal = e.Advance != null && children is { Length: > 0 };
-            if (!acting || e.Child != null || deal)
+            if (!acting || (!best && (e.Child != null || deal)))
                 Weight(scaled, acting ? own : opp, p, false);
             var x = acting ? scaled : own;
             var y = acting ? opp : scaled;

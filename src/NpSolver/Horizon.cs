@@ -5,12 +5,14 @@ using NpSolver;
 
 internal static partial class Batch
 {
-    private sealed record HorizonSample(int Version, Street Street, BoardHorizon Horizon, double Seconds);
+    private sealed record HorizonSample(int Version, Street Street, BoardHorizon Horizon, double Seconds,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        BoardPrices[]? Prices = null);
 
     // A controlled experiment, kept outside the ordinary street library.
     // Both arms use identical first two rounds, card removal and rake.
     public static void Horizon(string file, string library, string output, string mode, string id,
-        string stages, bool allSizes, string? probe, Action<string> log, CancellationToken cancel)
+        string stages, bool allSizes, string? probe, bool prices, Action<string> log, CancellationToken cancel)
     {
         if (mode is not ("turn" or "river")) throw new ArgumentException("Choose turn or river.");
         var book = JsonSerializer.Deserialize<Book>(File.ReadAllBytes(file), Json)!;
@@ -65,7 +67,7 @@ internal static partial class Batch
             using var gz = new GZipStream(input, CompressionMode.Decompress);
             var sample = JsonSerializer.Deserialize<HorizonSample>(gz, Json);
             return sample is { Version: 2, Seconds: > 0 } && sample.Street.Key == Key(n) &&
-                sample.Street.Result.Iterations == n;
+                sample.Street.Result.Iterations == n && (!prices || n != points[^1] || sample.Prices is { Length: 2 });
         }
 
         string pause = Path.Combine(folder, mode + ".pause");
@@ -115,8 +117,9 @@ internal static partial class Batch
             }
             var r = end == points[^1] ? game.Finish() : game.Snapshot();
             var street = new Street(Key(end), source, null, board, initial.Pot, initial.Stack, 1, SettingsAt(end), r);
+            var pricesAtEnd = prices && end == points[^1] ? game.PriceAllHands(r) : null;
             double seconds = priorTime + clock.Elapsed.TotalSeconds;
-            SaveGzip(Sample(end), new HorizonSample(2, street, horizon, seconds));
+            SaveGzip(Sample(end), new HorizonSample(2, street, horizon, seconds, pricesAtEnd));
             var btn = r.Nodes[r.Nodes[0].Actions[0].Next!.Value];
             var cbs = btn.Actions.Where(a => a.Move == "Bet").ToArray();
             if (cbs.Length != bets.Length) throw new InvalidOperationException("CB amounts did not remain distinct.");
