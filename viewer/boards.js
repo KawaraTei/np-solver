@@ -7,6 +7,8 @@ import { reading } from "./board-notes.js";
 import { experiments } from "./board-horizon.js";
 import { costPanel, costTitle, costTitleShort } from "./board-cost.js";
 import { handImport } from "./board-import.js";
+import { el,button,press,card,pair } from "./board-ui.js";
+import { openEquity } from "./equity-chart.js";
 
 const $ = s => document.querySelector(s);
 const dialog = $("dialog"), cache = new Map();
@@ -22,27 +24,6 @@ const suitMap = new Map(combos.map(c=>[c.name,c]));
 const preferred = new Map();
 let book, example, moves, state, rows, selected, suit, colors, importer;
 let valueMode=false, byHand=false, request=0;
-function el(tag,cls,text) {
-  const n = document.createElement(tag);
-  if (cls) n.className = cls;
-  if (text!=null) n.textContent = text;
-  return n;
-}
-function button(text,on,cls) {
-  const b = el("button",cls,text);
-  b.onclick = on;
-  return b;
-}
-function press(b,on) { b.setAttribute("aria-pressed",on); return b; }
-function card(name,compact=false) {
-  if (compact) return el("span","mini-card card-"+name[1],symbol(name));
-  const c = el("span","playing-card card-"+name[1],name[0]);
-  c.append(el("span","",symbol(name).slice(1)));
-  return c;
-}
-function pair(combo) {
-  return [card(cards[combo.a],true),card(cards[combo.b],true)];
-}
 function modal(title,...content) {
   dialogCopy.hidden=true;
   dialogCopy.classList.remove("copied");
@@ -102,7 +83,8 @@ async function refresh() {
     const [id,section="",arg="",...detail] = location.hash.slice(1).split("/");
     const compare=experiments.find(e=>e.route===section);
     const cost=section==="cost";
-    const [path,pick]=compare||cost?["",""]:[section,arg];
+    const equity=section==="equity";
+    const [path,pick]=equity?[arg,detail[0]]:compare||cost?["",""]:[section,arg];
     const chosen=id && id!=="import" ? book.boards.find(b=>b.id===id) : book.boards[0];
     if (compare && !chosen?.[compare.file]) throw Error("このボードには先読みの比較表がありません。");
     if (!chosen || !/^[0-7]{0,15}$/.test(path)) throw Error("リンク先のボードや手順を確認してください。");
@@ -121,6 +103,7 @@ async function refresh() {
     if (id==="import") importer.open();
     if (compare) openComparison(Number(arg),detail.join("/"),compare);
     if (cost) openCosts(arg,detail[0]==="all",detail);
+    if (equity && !state.end) showEquity();
   } catch (err) { if(token===request) failure(err); }
   finally { clearTimeout(wait); }
 }
@@ -207,7 +190,7 @@ function dialogLink() {
     history.replaceState(null,"",last);
     dialogCopy.classList.remove("copied");
     $("#dialogURL")?.remove();
-    dialogCopy.hidden=!dialog.querySelector(".horizon");
+    dialogCopy.hidden=!dialog.querySelector(".horizon,.equity-panel");
   }
   dialog.addEventListener("close",()=>{
     if (!dialog.open && location.hash===last) {
@@ -221,6 +204,12 @@ function openCosts(arm="",all=false,detail=[]) {
   costPanel({book,example,dialog,modal,read,card,pair,el,button,press,share:dialogLink()},arm,all,detail)
     .catch(error=>modal(costTitle,el("p","caution",error.message)));
 }
+function showEquity() {
+  const name=suit?.combo.name||selected.name;
+  openEquity({state,example,name,read,modal,dialog,select:choice=>go(moves,example.id,choice)});
+  dialogLink()(example.id,moves.join(""),name,"equity");
+}
+$("#equity").onclick=showEquity;
 function ordinaryLink(board,combo,cb) {
   // Resolve actions in the destination menu. Its BB can lead and the
   // action indices need not be the same as in the check-only comparison.
@@ -509,6 +498,9 @@ function render(pick) {
   $("#pre").href="./#"+book.stack+"/"+book.opening+"-o-f/A5s";
   pathBar();
   $("#turn").hidden=$("#inspect").hidden=!!end;
+  $("#equity").hidden=!!end;
+  $("#runouts").hidden=!example.runoutFile;
+  $("#runouts").href="./runouts.html#"+example.id+(depth?"/"+s.board.slice(3).join("/"):"");
   $("#end").hidden=!end;
   $("#editRiver").hidden=depth!==2;
   if (depth===2 && end)

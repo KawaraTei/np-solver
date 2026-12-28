@@ -98,17 +98,48 @@ export function decodeRows(street, node, folds) {
   return rows;
 }
 
-export function opponentRange(street,node,action) {
-  const other=street.nodes[action.next];
-  if (!other || other.actions[0].move!=="Fold") throw Error("ベットまたはレイズを選んでください。");
-  const weights=entryRange(street.ranges[other.actor],street);
-  const folds=new Float64Array(combos.length);
-  decodeRows(street,other,folds);
+function priorRange(street,node) {
+  const weights=entryRange(street.ranges[1-node.actor],street);
   const prior=node.opponent && reader(node.opponent);
-  const result=weights.map(({combo,weight})=>({combo,fold:folds[combo.id],
+  const result=weights.map(({combo,weight})=>({combo,
     weight:!prior?weight:street.floatWeights?prior.float():(prior.word()/65535)**2}));
   prior?.end();
   return result;
+}
+
+export function opponentRange(street,node,action) {
+  const other=street.nodes[action.next];
+  if (!other || other.actions[0].move!=="Fold") throw Error("ベットまたはレイズを選んでください。");
+  const folds=new Float64Array(combos.length);
+  decodeRows(street,other,folds);
+  return priorRange(street,node).map(r=>({...r,fold:folds[r.combo.id]}));
+}
+
+// The previous actor's opponent is the current actor. The two independent
+// reach vectors go into the showdown calculation before card removal.
+// decodeRows().weight is already a joint marginal and cannot be used here.
+export function nodeRanges(street,node) {
+  const prior=n=>{
+    const index=street.nodes.indexOf(n);
+    const parent=street.nodes.find(p=>p.actions.some(a=>a.next===index));
+    if (!parent) throw Error("直前の判断が見つかりません。");
+    return parent;
+  };
+  const own=n=>n===street.nodes[0]?entryRange(street.ranges[n.actor],street):priorRange(street,prior(n));
+  const ranges=[new Float64Array(combos.length),new Float64Array(combos.length)];
+  for (const {combo,weight} of own(node)) ranges[node.actor][combo.id]=weight;
+  const opponent=ranges[1-node.actor];
+  if (node.opponent || node===street.nodes[0]) {
+    for (const {combo,weight} of priorRange(street,node)) opponent[combo.id]=weight;
+  } else {
+    // A decision facing a shove only has fold/call and no stored prior.
+    const parent=prior(node);
+    const index=parent.actions.findIndex(a=>street.nodes[a.next]===node);
+    const mix=new Float64Array(combos.length);
+    for (const row of decodeRows(street,parent)) mix[row.combo.id]=row.mix[index];
+    for (const {combo,weight} of own(parent)) opponent[combo.id]=weight*mix[combo.id];
+  }
+  return ranges;
 }
 
 export function handRows(rows) {
