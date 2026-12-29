@@ -5,6 +5,7 @@ fresh solution would almost never use that line. Both players retrain all
 other actions. The constrained and unconstrained deviations are distinct.
 """
 import argparse
+import base64
 from pathlib import Path
 
 import numpy as np
@@ -12,7 +13,18 @@ from feedback_data import CLASS, HANDS, decision, distribution, read, sample, sa
 from feedback_report import rounded
 
 
-def describe(result):
+def hand_values(node, ids, names):
+    mass, mix, ev = decision(node, len(ids))
+    values = {}
+    for name in names:
+        here = CLASS[ids] == HANDS.index(name)
+        if mass[here].sum() > 0:
+            weights = mass[here] / mass[here].sum()
+            values[name] = dict(mix=weights @ mix[here], ev=weights @ ev[here])
+    return values
+
+
+def describe(result, tags, board):
     # A lock fixes the mix of each hand. Aggregate BB frequencies can
     # still change as BTN sends a different range to the chosen size.
     btn = result['nodes'][1]
@@ -20,14 +32,29 @@ def describe(result):
     rake = 5.5 - sum(result['ev'])
     assert 0 <= rake <= 4
     ids = np.asarray(result['combos'][1])
-    mass, mix, ev = decision(btn, len(ids))
-    examples = {}
-    for name in ('KQo', 'AQo', '76s', '88'):
-        here = CLASS[ids] == HANDS.index(name)
-        if mass[here].sum() > 0:
-            weights = mass[here] / mass[here].sum()
-            examples[name] = dict(mix=weights @ mix[here], ev=weights @ ev[here])
-    return dict(btn=distribution(btn), bb=replies, ev=result['ev'], rake=rake, hands=examples)
+    examples = hand_values(btn, ids, ('KQo', 'AQo', '76s', '88', 'JJ', '99', 'AJo', '33', '87s'))
+    out = dict(btn=distribution(btn), bb=replies, ev=result['ev'], rake=rake, hands=examples)
+    # Measure the range sent to the large bet separately from BB's
+    # response to it. Do not describe lines with negligible reach.
+    if out['btn'][3] >= .005:
+        assert len(btn['actions']) == 4
+        mass, mix, _ = decision(btn, len(ids))
+        arriving = mass * mix[:, 3]
+        np.testing.assert_allclose(arriving.sum(), out['btn'][3], atol=1e-7)
+        labels = np.frombuffer(base64.b64decode(tags['rows'][board['id']]), np.uint8).reshape(-1, 2)
+
+        def shares(group, column):
+            weights = np.bincount(labels[ids, column], weights=arriving / arriving.sum(),
+                                  minlength=len(tags[group]))
+            assert len(weights) == len(tags[group])
+            return {k: v for k, v in zip(tags[group], weights) if v > 0}
+
+        reply = result['nodes'][btn['actions'][3]['next']]
+        out['overbet'] = dict(
+            composition=shares('made', 0), draws=shares('draw', 1),
+            responses=hand_values(reply, np.asarray(result['combos'][0]),
+                                  ('KJo', 'QJo', 'JTo', 'QTo', 'A9o')))
+    return out
 
 
 def compare(root, plan, b, actor):
@@ -53,10 +80,12 @@ def compare(root, plan, b, actor):
     assert locked['lock']['seat'] == actor and locked['lock']['releasedGain'] >= trial['gain'][seat] - 1e-8
     delta = deep['ev'][seat] - trial['ev'][seat]
     opponent = trial['ev'][other] - deep['ev'][other]
-    lock, ordinary = describe(trial), describe(deep)
+    tags = read(root / 'features.json')
+    assert tags['source'] == plan['source'] and plan['menu']['bets'] == [33, 75, 125]
+    lock, ordinary = describe(trial, tags, b), describe(deep, tags, b)
     np.testing.assert_allclose(delta, opponent + lock['rake'] - ordinary['rake'], atol=1e-10)
     return dict(iterations=steps, seconds=locked['seconds'], checks=checks,
-                shallow=describe(short), ordinary=ordinary, locked=lock,
+                shallow=describe(short, tags, b), ordinary=ordinary, locked=lock,
                 delta=delta, opponent=opponent, rake=lock['rake']-ordinary['rake'],
                 released=locked['lock']['releasedGain'],
                 direct=ref['audit']['fixed'][seat],
