@@ -7,7 +7,7 @@ import {actionLabel,handPicker,option,renderHand,tags} from "./td-hand.js";
 
 const $=q=>document.querySelector(q);
 let worker,serial=0,timer,toastTimer,result,request,settings={...defaults},mask;
-let band=null, page=0;
+let band=null, page=0, pendingRow;
 const screen=$("#screen");
 const offline=$("#td-engine");
 const source=offline ? URL.createObjectURL(new Blob([offline.textContent],{type:"text/javascript"})) :
@@ -166,7 +166,9 @@ function switchPanel(hand) {
   $("#columns").classList.toggle("hand-active",hand);
   press($("#showRange"),!hand);
   press($("#showHand"),hand);
+  if (!hand) revealSelection();
 }
+window.addEventListener("resize",revealSelection);
 $("#showRange").onclick=()=>switchPanel(false);
 $("#showHand").onclick=()=>switchPanel(true);
 const openPicker=handPicker(hand=>solve({...current(),hand,d:undefined,mask:undefined,showHand:true,reveal:true}));
@@ -343,6 +345,16 @@ function mixBar(mix) {
   bar.setAttribute("aria-label",bar.title);
   return bar;
 }
+// On narrow screens the hand editor hides the range until the next tab switch.
+function revealSelection() {
+  if (!pendingRow) return;
+  const list=$("#rangeList");
+  if (!list.clientHeight) return;
+  const hit=pendingRow;
+  pendingRow=null;
+  if (hit.offsetTop<list.scrollTop || hit.offsetTop+hit.offsetHeight>list.scrollTop+list.clientHeight)
+    list.scrollTop=Math.max(0,hit.offsetTop-Math.floor(list.clientHeight/hit.offsetHeight/2)*hit.offsetHeight);
+}
 function renderRows(move="start") {
   const {mode,draw,d,actions,end,detail}=result;
   const s=$("#filter").value.toUpperCase().replaceAll("10","T").replace(/[\s-]/g,"");
@@ -411,10 +423,8 @@ function renderRows(move="start") {
     count.replaceChildren(prev,el("span","", (start+1)+"–"+stop+" / "+rows.length),more);
   }
   $("#locateRow").hidden=!selected;
-  const hit=list.querySelector('[aria-pressed="true"]');
-  if (move==="reveal" && hit && list.clientHeight && (hit.offsetTop<list.scrollTop ||
-    hit.offsetTop+hit.offsetHeight>list.scrollTop+list.clientHeight))
-    list.scrollTop=Math.max(0,hit.offsetTop-Math.floor(list.clientHeight/hit.offsetHeight/2)*hit.offsetHeight);
+  pendingRow=move==="reveal" ? list.querySelector('[aria-pressed="true"]') : null;
+  revealSelection();
   $("#groupCaption").textContent=mode==="keep" ?
     "構成比は"+(d ? d+"枚交換":"パット")+"を選んだ手の内訳" :
     mode==="shape" ? "基本形はベットなしでの残し方" : "構成比はこの局面のレンジ全体に対する割合";
