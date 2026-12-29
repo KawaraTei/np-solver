@@ -222,6 +222,31 @@ internal static class BoardChecks
         tree.Train(3);
         var joint = tree.Finish();
         var btn = joint.Nodes[joint.Nodes[0].Actions.Single().Next!.Value];
+        var shortTree = new BoardGame(flop, weights, 5.5, rules, menu, 0, new(bet,null));
+        shortTree.Train(3);
+        var shorter = shortTree.Finish();
+        var audit = tree.AuditFirstDecisions(joint, shorter);
+        var same = tree.AuditFirstDecisions(joint, joint);
+        // Price the original one-move change independently using the
+        // exported per-hand EVs and the river-aware opponent's reach.
+        int[][] choices = [btn.Actions.Skip(1).Select(a=>a.Next!.Value).ToArray(), [1]];
+        for (int s = 0; s < 2; ++s)
+        {
+            double improvement = 0;
+            foreach (int id in choices[s])
+            {
+                var node = joint.Nodes[id];
+                foreach (var (longer, earlier) in node.Actions.Zip(shorter.Nodes[id].Actions))
+                for (int h = 0; h < joint.Combos[s].Length; h++)
+                    improvement += node.Mass[h] * (longer.Mix[h] - earlier.Mix[h]) * longer.Ev[h];
+            }
+            Near(audit.Fixed[s], improvement);
+            Near(same.Fixed[s], 0);
+            Near(same.BestAfter[s], 0);
+            Near(same.OpponentBest[s], 0);
+            Near(same.CombinedEv[s], joint.Ev[s]);
+            Near(same.CombinedGain[s], joint.Gain[s]);
+        }
         Near(joint.Continuations.Length, 10);
         Near(btn.Actions.Length, 4);
         Near(btn.Actions.Sum(a=>a.Frequency), 1);

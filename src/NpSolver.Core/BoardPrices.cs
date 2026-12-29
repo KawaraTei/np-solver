@@ -5,8 +5,91 @@ namespace NpSolver;
 // entry to the flop, with the previous investment already sunk.
 public sealed record BoardPrices(int[] Combos, double[] Mass, double[] Best, double[] Checkdown);
 
+// All arrays are indexed [BB, BTN]. OpponentBest measures how much more
+// the opponent can win when this seat reverts to the shorter lookahead.
+public sealed record FlopAudit(double[] Fixed, double[] BestAfter, double[] OpponentBest,
+    double[] OpponentExtra, double[] CombinedGain, double[] CombinedEv);
+
 public sealed partial class BoardGame
 {
+    private bool[]? fixedFlop;
+
+    // A rare size may be followed poorly by the average strategy. Price it
+    // again with the player's own later decisions optimized. Separately
+    // allow the opponent to react, including to a different CB composition.
+    public FlopAudit AuditFirstDecisions(BoardResult final, BoardResult shorter)
+    {
+        if (phase != Phase.Final || deals.Board.Length != 3 || step != final.Iterations ||
+            step != shorter.Iterations || first.Nodes[0].Edges is not [{Move:"Check", Child:1}] ||
+            final.Nodes.Length != shorter.Nodes.Length ||
+            !final.Combos[0].SequenceEqual(shorter.Combos[0]) ||
+            !final.Combos[1].SequenceEqual(shorter.Combos[1]))
+            throw new ArgumentException("Expected paired checked-flop games with the same hands and iterations.");
+
+        int[][] decisions = [final.Nodes[1].Actions.Skip(1).Select(a => a.Next!.Value).ToArray(), [1]];
+        var original = new Dictionary<int,double[][]>();
+        foreach (int seat in new[] {0,1})
+        foreach (int id in decisions[seat])
+        {
+            var a = final.Nodes[id];
+            var b = shorter.Nodes[id];
+            if (a.Actor != seat || b.Actor != seat ||
+                !a.Actions.Select(x => (x.Move,x.To)).SequenceEqual(b.Actions.Select(x => (x.Move,x.To))))
+                throw new InvalidDataException("Flop actions differ between arms.");
+            original[id] = Array.ConvertAll(policy.Nodes[id].Play, v => (double[])v.Clone());
+        }
+        void Switch(int seat, bool useShort)
+        {
+            foreach (int id in decisions[seat])
+                policy.Nodes[id].SetPlay(useShort
+                    ? Array.ConvertAll(shorter.Nodes[id].Actions, a => a.Mix) : original[id]);
+        }
+        var direct = new double[2];
+        var follow = new double[2];
+        var opponent = new double[2];
+        var extra = new double[2];
+        var joint = new double[2];
+        var ev = new double[2];
+        try
+        {
+            for (int s = 0; s < 2; s++)
+            {
+                int other = 1 - s;
+                fixedFlop = new bool[first.Nodes.Count];
+                foreach (int id in decisions[s]) fixedFlop[id] = true;
+                double after = Run(s, true);
+                Switch(s, true);
+                double previous = Run(s, true);
+                fixedFlop = null;
+                double played = Run(s, false);
+                direct[s] = final.Ev[s] - played;
+                follow[s] = after - previous;
+                if (after < final.Ev[s] - 1e-8 || after > final.Ev[s] + final.Gain[s] + 1e-8 ||
+                    previous < played - 1e-8 || previous > final.Ev[s] + final.Gain[s] + 1e-8)
+                    throw new InvalidDataException("Conditional response outside value bounds.");
+                double best = Run(other, true);
+                opponent[s] = best - final.Ev[other] - final.Gain[other];
+                extra[s] = best - Run(other, false) - final.Gain[other];
+                Switch(s, false);
+            }
+            Switch(0, true);
+            Switch(1, true);
+            for (int s = 0; s < 2; s++)
+            {
+                ev[s] = Run(s, false);
+                joint[s] = Run(s, true) - ev[s];
+                if (!(joint[s] >= -1e-8)) throw new InvalidDataException("Invalid joint best response.");
+            }
+            return new(direct, follow, opponent, extra, joint, ev);
+        }
+        finally
+        {
+            fixedFlop = null;
+            Switch(0, false);
+            Switch(1, false);
+        }
+    }
+
     // Borrow the fixed average opponent policy, including the compact river
     // histories. Only the evaluating player's hand dimension is extended.
     private BoardGame(BoardGame source, BoardDeals expanded)

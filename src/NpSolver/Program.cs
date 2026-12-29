@@ -28,9 +28,11 @@ try
     else if (args is ["runout-study", var bookFile, var catalog, var original, var planFile, var root, var jobs])
         Batch.RunoutStudy(bookFile, catalog, original, planFile, root, int.Parse(jobs), Log, stop.Token);
     else if (args is ["horizon", var specFile, var libPath, var studyFolder, var mode, var flop, var stages, .. var cbArgs]
-        && cbArgs is [] or ["--sizes"] or ["--sizes", "--probe", _] or ["--sizes", "--prices"])
+        && cbArgs is [] or ["--sizes"] or ["--sizes", "--probe", _] or ["--sizes", "--prices"]
+            or ["--sizes", "--prices", "--audit", _])
         Batch.Horizon(specFile, libPath, studyFolder, mode, flop, stages, cbArgs.Length>0,
-            cbArgs.Length == 3 ? cbArgs[2] : null, cbArgs is [_, "--prices"], Log, stop.Token);
+            cbArgs.Length == 3 ? cbArgs[2] : null, cbArgs is [_, "--prices", ..],
+            cbArgs.Length == 4 ? cbArgs[3] : null, Log, stop.Token);
     else if (args is ["cache", var spec, var directory, var stack])
         Batch.Prepare(Batch.ReadSettings(spec), directory, int.Parse(stack), Log, stop.Token);
     else if (args is ["feedback", var pf, var srp, var rootLib, var chance, var destStudy, .. var study] && study.Length <= 1)

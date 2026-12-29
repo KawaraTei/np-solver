@@ -274,10 +274,11 @@ public sealed partial class BoardGame
         bool readValue = !last && (phase == Phase.Measure || phase == Phase.Snapshot && graph != first);
         var frame = frames[depth];
         bool acting = node.Actor == hero;
+        bool maximize = acting && best && !(graph == first && fixedFlop?[id] == true);
         var scaled = frame.Scaled[node.Actor];
         var mass = frame.Mass[hero];
         bool counted = false;
-        Array.Fill(output, acting && best ? double.NegativeInfinity : 0);
+        Array.Fill(output, maximize ? double.NegativeInfinity : 0);
         for (int a = 0; a < node.Edges.Length; a++)
         {
             var e = node.Edges[a];
@@ -328,7 +329,7 @@ public sealed partial class BoardGame
             }
 
             if (!acting) Add(output, value);
-            else if (best) for (int i = 0; i < output.Length; i++) output[i] = Math.Max(output[i], value[i]);
+            else if (maximize) for (int i = 0; i < output.Length; i++) output[i] = Math.Max(output[i], value[i]);
             else Weight(output, p, value, true);
         }
         if (acting && phase == Phase.Train) s.DiscountedUpdate(own, output, step, stableTies:stableTies);
