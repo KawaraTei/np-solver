@@ -16,13 +16,14 @@ import { boardTransfer } from "./board-transfer.mjs";
 import { viewerBoards } from "./runout-library.mjs";
 
 const ui = fileURLToPath(new URL("../viewer/", import.meta.url));
-const assets = ["index.html", "mark.svg", "app.js", "strategy.js", "defense.js", "sizes.js", "raise-hands.js", "theme.css",
-  "game-switch.js", "27td.html", "27td.css", "27td.js", "td-hand.js", "td-text.js", "td-worker.js",
-  "td-cards.js", "td-model.js", "td-solver.js", "td-study.js",
-  "river.html", "river.css", "river-ui.js", "river-report.js", "river-worker.js",
-  "river-cards.js", "river-solver.js", "river-source.js", "boards-btn-bb.json",
+const shared = ["mark.svg", "theme.css", "river.css", "river-cards.js", "board-ui.js"];
+const draw = ["27td.html", "27td.css", "27td.js", "td-hand.js", "td-text.js", "td-worker.js",
+  "td-cards.js", "td-model.js", "td-solver.js", "td-study.js"];
+const holdem = ["index.html", "app.js", "strategy.js", "defense.js", "sizes.js", "raise-hands.js",
+  "river.html", "river-ui.js", "river-report.js", "river-worker.js",
+  "river-solver.js", "river-source.js", "boards-btn-bb.json",
   "boards.html", "boards.css", "boards.js", "board-data.js", "board-transfer.js", "board-study.js", "board-inspector.js",
-  "board-ui.js", "range-equity.js", "equity-chart.js", "equity-chart.css", "runout-types.js",
+  "range-equity.js", "equity-chart.js", "equity-chart.css", "runout-types.js",
   "runout-data.js", "runouts.html", "runouts.css", "runouts.js", "runout-report.js", "runout-notes.js",
   "runout-examples.js", "runout-actions.js", "runout-solve.js",
   "board-horizon.js", "board-compare.js", "board-blockers.js", "board-cost.js", "board-cost-hands.js",
@@ -30,6 +31,16 @@ const assets = ["index.html", "mark.svg", "app.js", "strategy.js", "defense.js",
   "board-guide.js", "board-notes.js", "board-import.js", "hand-history.js", "history-match.js", "history-line.js"];
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml" };
 const [cmd, folder = "library", arg] = process.argv.slice(2);
+const combined = !process.argv.includes("--holdem-only");
+const assets = [...shared, ...holdem, ...(combined ? [...draw, "game-switch.js"] : [])];
+// The menu exists only when both games are installed together locally.
+async function asset(name) {
+  const bytes = await readFile(join(ui, name));
+  const game = name === "index.html" ? "holdem" : name === "27td.html" ? "draw" : null;
+  if (!combined || !game) return bytes;
+  return Buffer.from(bytes.toString().replace("</head>",
+    `  <script type="module" src="./game-switch.js" data-game="${game}"></script>\n</head>`));
+}
 const data = resolve(folder, "data");
 const group = "(?:UTG|HJ|CO|BTN|SB)(?:\\.field|\\.(?:HJ|CO|BTN|SB)\\.BB(?:\\.joint)?)?";
 const namePattern = new RegExp("^\\d+-" + group + "-[a-f0-9]{16}\\.json$");
@@ -330,21 +341,30 @@ async function inspect(writeTo) {
     }
     for (const [seat, report] of sizes) await writeFile(join(writeTo, "data", seat + "-sizes.json"), encode(report));
     for (const [name, pack] of rangeFiles) await writeFile(join(writeTo, "data", name), pack());
-    for (const name of assets) await writeFile(join(writeTo, name), await readFile(join(ui, name)));
+    for (const name of assets) await writeFile(join(writeTo, name), await asset(name));
     await writeFile(join(writeTo, "data", "index.json"), packedIndex);
   }
   console.log({ depths: new Set(catalog.entries.map(e => e.stack)).size, files: liveFiles.size,
     decisions: count, bytes, maxGain, maxDelta, maxPost });
 }
 
-if (cmd === "serve") {
+if (cmd === "export-27td" && process.argv[3]) {
+  const output = resolve(folder);
+  const names = [...shared, ...draw];
+  const filename = n => n === "27td.html" ? "index.html" : n;
+  await mkdir(output, {recursive:true});
+  for (const item of await readdir(output))
+    assert(names.map(filename).includes(item), "Use a dedicated Triple Draw export directory");
+  for (const name of names) await writeFile(join(output, filename(name)), await readFile(join(ui, name)));
+  console.log("2-7 Triple Draw", names.length, "files");
+} else if (cmd === "serve") {
   const port = Number(arg ?? 7361);
   createServer(async (req, res) => {
     try {
       const file = new URL(req.url, "http://localhost").pathname.slice(1) || "index.html";
       if (!["GET", "HEAD"].includes(req.method)) throw new Error();
       const buf = file.startsWith("data/") ? await servePack(file.slice(5)) :
-        assets.includes(file) ? await readFile(join(ui, file)) : null;
+        assets.includes(file) ? await asset(file) : null;
       if (!buf) throw new Error();
       res.writeHead(200, { "Content-Type": file.endsWith(".bin") ? "application/octet-stream" : types[extname(file)] + "; charset=utf-8",
         "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" });
@@ -362,6 +382,6 @@ if (cmd === "serve") {
 } else if (cmd === "check" || cmd === "export" && arg) {
   await inspect(cmd === "export" ? resolve(arg) : undefined);
 } else {
-  console.error("Usage: node tools/viewer.mjs serve <library> [port] | check <library> | export <library> <directory>");
+  console.error("Usage: node tools/viewer.mjs serve <library> [port] | check <library> | export <library> <directory> [--holdem-only] | export-27td <directory>");
   process.exitCode = 2;
 }

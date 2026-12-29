@@ -1,5 +1,5 @@
 // Game navigation is separate from the choice of a Hold'em solution.
-export function gameSwitch(current) {
+function gameSwitch(current) {
   const choices = [
     ["holdem", "テキサスホールデム", "ノーリミット · 6人卓", "./"],
     ["draw", "2-7 トリプルドロー", "固定リミット · ヘッズアップ", "./27td.html"],
@@ -54,3 +54,5 @@ export function gameSwitch(current) {
   });
   window.addEventListener("pagehide", () => menu.hidePopover());
 }
+
+gameSwitch(document.querySelector("script[data-game]").dataset.game);

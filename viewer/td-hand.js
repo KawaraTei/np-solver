@@ -169,7 +169,7 @@ export function renderHand(result,k,onPick,changeCount) {
   }
   const status=$("#handStatus");
   status.replaceChildren(el("strong","",madeName(h.score)));
-  if (draw) status.append(el("span","","カードで交換を試す"));
+  if (draw) status.append(el("span","","交換する札を選ぶ"));
   else if (h.keep!=null)
     status.append(el("span","","基本形　"+drawName(drawCount[h.keep])));
   if (h.win!=null) status.append(el("span","","エクイティ "+pct(h.win+h.tie/2)));

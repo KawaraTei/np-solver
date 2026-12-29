@@ -16,6 +16,7 @@ assert.equal(await realpath(client),client);
 assert((await stat(join(client,"data","index.json"))).isFile());
 const pages = (await readdir(client)).filter(file => file.endsWith(".html"));
 assert(pages.includes("index.html"));
+assert(!pages.includes("27td.html"),"Export the Hold'em viewer with --holdem-only. Triple Draw has its own Site.");
 const compile = (entry, outfile) => build({
   entryPoints:[join(here,entry)],outfile,bundle:true,format:entry === "worker.js" ? "esm" : "iife",
   target:"es2022", loader:{".html":"text",".css":"text"},legalComments:"inline",charset:"utf8"

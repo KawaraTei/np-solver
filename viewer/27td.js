@@ -4,14 +4,12 @@ import {defaults,levels,options,seats} from "./td-solver.js";
 import {examples} from "./td-study.js";
 import {actionName,actionText,bb,pct,stage} from "./td-text.js";
 import {actionLabel,handPicker,option,renderHand,tags} from "./td-hand.js";
-import {gameSwitch} from "./game-switch.js";
 
 const $=q=>document.querySelector(q);
 let worker,serial=0,timer,toastTimer,result,request,settings={...defaults},mask;
 let band=null, page=0, pendingRow;
 const screen=$("#screen");
 const offline=$("#td-engine");
-if (!offline) gameSwitch("draw");
 const source=offline ? URL.createObjectURL(new Blob([offline.textContent],{type:"text/javascript"})) :
   new URL("./td-worker.js",location.href);
 if (offline) {
@@ -273,7 +271,10 @@ function rangeControls(reset) {
   const sort=$("#sorting");
   sort.replaceChildren(option("share","構成比順"),option("rank","ランク順"),
     option("ev",result.end ? "エクイティ順":"EV順"));
-  actions.forEach((a,i)=>sort.append(option(i,actionName(a)+"率順")));
+  actions.forEach((a,i)=>sort.append(option(i,rateName(a)+"順")));
+}
+function rateName(a) {
+  return actionName(a)+(/^[1-5]$/.test(a.code)?"交換率":"率");
 }
 $("#byDraw").onclick=()=>solve({...current(),mode:"auto",mask:undefined});
 $("#byMade").onclick=()=>solve({...current(),mode:"made"});
@@ -381,12 +382,14 @@ function renderRows(move="start") {
   }
   const head=$("#rangeHead"), list=$("#rangeList");
   const rowTitle=mode==="made" ? "現在の5枚" : mode==="keep" && d<5 ? "残す"+(5-d)+"枚" : "残すカード";
-  const rate=fixed>=0 ? actionName(actions[fixed])+"率" : "最多";
+  const rate=fixed>=0 ? rateName(actions[fixed]) : "最多";
   const cols=end ? [rowTitle,"構成比","エクイティ"] :
     [rowTitle,"構成比",draw?"交換枚数":"アクション",rate,"EV (bb)"];
   $("#rangePanel").classList.toggle("at-show",!!end);
   head.replaceChildren(...cols.map(c=>el("span","",c)));
-  if (!end && rate.length>4) {
+  if (!end && rate.endsWith("交換率")) {
+    head.children[3].replaceChildren(actionName(actions[fixed]),el("wbr"),"交換率");
+  } else if (!end && rate.length>4) {
     const cell=head.children[3];
     cell.replaceChildren(el("span","full-rate",rate),el("span","short-rate","頻度"));
     cell.title=rate;
@@ -472,7 +475,7 @@ $("#help").onclick=()=>{
     add("交換を試す","手札のカードや交換の行を押すと、残し方ごとのEVとローの確率を比較できます。画面上部で枚数を押すと、レンジ全体からその枚数を選んだ手で先に進みます。");
   if (result.mode==="keep") {
     add("残すカード","交換枚数を選ぶと、その枚数でどのカードを残すかをランク別に表示します。行を押すと、該当する5枚を確認できます。");
-    add("構成比と交換頻度","たとえば1枚交換の7532の行なら、構成比は1枚引く手のうち7532を残す割合。1枚率は、1枚引くなら7532を残す手のうち、実際に1枚引く割合です。");
+    add("構成比と交換頻度","1枚交換で7532を残す例です。構成比は、1枚引く手のうち7532を残す割合。1枚交換率は、1枚引くなら7532を残す手のうち、実際に1枚引く割合です。");
     add("EV","その枚数を選んだ手の平均EVです。手札の表では残すカードを変えてEVを比較できます。");
   } else {
     if (result.mode==="shape")
