@@ -159,7 +159,7 @@ const cache = new Map();
 async function servePack(name) {
   const seat = packPattern.exec(name)?.[1];
   const sizing = /^(UTG|HJ|CO|BTN|SB)-sizes\.json$/.exec(name)?.[1];
-  const ranges = /^ranges-[a-f0-9]{20}\.json$/.test(name);
+  const ranges = /^ranges-[a-f0-9]{20}\.bin$/.test(name);
   const postflop = name==="boards.json" || boardFile.test(name);
   if (!seat && !sizing && !ranges && !postflop && name !== "index.json") throw new Error();
   const catalog = JSON.parse(await readFile(join(data, "index.json")));
@@ -173,7 +173,7 @@ async function servePack(name) {
   if (!seat) {
     const rangeFiles = new Map();
     const sizes = await sizeReports(catalog, folder, false, rangeFiles);
-    if (ranges) return rangeFiles.get(name);
+    if (ranges) return rangeFiles.get(name)?.();
     return sizing ? encode(sizes.get(sizing)) : catalogBytes(catalog, sizes, await viewerBoards(folder,catalog,false));
   }
   const entries = catalog.entries.filter(e => key(e) === seat);
@@ -329,7 +329,7 @@ async function inspect(writeTo) {
       }
     }
     for (const [seat, report] of sizes) await writeFile(join(writeTo, "data", seat + "-sizes.json"), encode(report));
-    for (const [name, bytes] of rangeFiles) await writeFile(join(writeTo, "data", name), bytes);
+    for (const [name, pack] of rangeFiles) await writeFile(join(writeTo, "data", name), pack());
     for (const name of assets) await writeFile(join(writeTo, name), await readFile(join(ui, name)));
     await writeFile(join(writeTo, "data", "index.json"), packedIndex);
   }

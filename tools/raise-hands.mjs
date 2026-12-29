@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { gzipSync } from "node:zlib";
 import { active } from "../viewer/strategy.js";
 
 // Keep all five decimal places of the saved strategy. Pure hands only
@@ -57,6 +58,8 @@ export function splitHands(group,opener,defender,kind,hands,files,strict) {
     return {three,four,stages};
   }));
   const data = Buffer.from(JSON.stringify({opener,defender,kind,hands,rows}));
-  group.rangeFile = "ranges-"+createHash("sha256").update(data).digest("hex").slice(0,20)+".json";
-  files.set(group.rangeFile,data);
+  group.rangeFile = "ranges-"+createHash("sha256").update(data).digest("hex").slice(0,20)+".bin";
+  // readJson already handles gzipped .bin files. The local server builds
+  // the catalogue for a single request, so only compress the group it asks for.
+  files.set(group.rangeFile,()=>gzipSync(data));
 }
