@@ -113,24 +113,6 @@ function river() {
   return result;
 }
 
-function tripleDraw() {
-  const hand = board("#five"), heading = text("#phase");
-  return {
-    label: label("27TD", heading, selected("#actions .segments"), hand),
-    table: text(".structure"), heading, hand, seat: text("#handTitle"),
-    history: all("#trail > *").map(step => step.textContent),
-    pot: text("#potSize"), conditions: text("#metrics"),
-    choices: rows("#actions .action"), result: all("#actions > :is(span,strong)").map(contents),
-    view: selected("#modes"), grouping: text("#grouping option:checked"),
-    range: rows("#rangeHead, #rangeList [aria-pressed=true]"), scope: text("#groupCaption"),
-    handType: text("#handStatus"), actions: rows("#handRows > div, #handRows > button"),
-    exchange: text("#drawResult .result-title"), keep: all("#five button[aria-pressed=false] .playing-card").map(contents),
-    outcomes: rows("#drawResult .hit, #drawResult .share-line"), comparison: rows("#vs[open] .vs-line"),
-    blockers: rows("#blockers[open] .block-line", 14),
-    note: [text("#warning"), text("#rare"), text("#handNote")].filter(Boolean)
-  };
-}
-
 function feedback(hash) {
   const hand = selected("#content .matrix");
   const combo = hash.startsWith("#flop/") ? hash.split("/")[5] : "";
@@ -162,7 +144,7 @@ function withPanel(context) {
   return { ...(horizon ? {} : context), label: caption, panel: { title, choices, selection, values } };
 }
 
-const screens = { preflop, boards, runouts, river, feedback, "27td": tripleDraw };
+const screens = { preflop, boards, runouts, river, feedback };
 
 // The river editor does not rewrite its URL. Accept known entry routes only.
 const riverRoutes = [

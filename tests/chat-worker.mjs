@@ -49,11 +49,6 @@ try {
     assert.equal(model,"gpt-6.2-sol");
     assert.equal(store,false);
     const request=JSON.parse(input[0].content);
-    if (request.question==="draw") {
-      assert.deepEqual(request.context,draw);
-      assert.equal(JSON.parse(options.body).tool_choice,"none");
-      return message("ドロー");
-    }
     assert.deepEqual(request.context,context);
     if (request.question==="failure") return new Response(null,{status:503});
     if (request.question!=="lookup") return message("回答");
@@ -100,9 +95,9 @@ try {
   Date.now=()=>Date.parse("2026-12-29T15:00:00Z");
   assert.equal((await send("user")).remaining,limit);
   assert.equal((await send("user","ask")).remaining,limit-1);
-  const triple=await send("owner","draw",{context:draw});
-  assert.equal(triple.answer,"ドロー");
-  assert.deepEqual(triple.sources,[]);
+  const beforeDraw=calls;
+  assert.equal((await send("owner","draw",{context:draw})).status,400);
+  assert.equal(calls,beforeDraw);
   console.log("Chat Worker OK: sign-in, identity, lookup, refund, concurrent limit, exemption, JST reset.");
 } finally {
   Date.now=now;

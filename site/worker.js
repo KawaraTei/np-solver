@@ -24,7 +24,7 @@ async function parse(req) {
   const body = JSON.parse(data);
   const {context, question, history} = body;
   if (!isText(question,1000) || !question.trim() || body.accepted !== true ||
-      !["preflop","boards","runouts","river","feedback","27td"].includes(context?.page) ||
+      !["preflop","boards","runouts","river","feedback"].includes(context?.page) ||
       !isText(context.hash,241) || !isText(context.label,100) || JSON.stringify(context).length > 6000 ||
       !Array.isArray(history) || history.length > 3 ||
       history.some(h => !isText(h.question,1000) || !isText(h.answer,1200) || !isText(h.label,100))) return;
@@ -39,7 +39,7 @@ async function answer({question,context,history}, key, read) {
     const res = await fetch("https://api.openai.com/v1/responses", {
       method:"POST", headers:{"Content-Type":"application/json","Authorization":"Bearer " + key},
       body:JSON.stringify({model, instructions, input, store:false, reasoning:{effort:"low"},
-        tools, parallel_tool_calls:false, tool_choice:round === 3 || context.page === "27td" ? "none" : "auto", max_output_tokens:2400}),
+        tools, parallel_tool_calls:false, tool_choice:round === 3 ? "none" : "auto", max_output_tokens:2400}),
       signal
     });
     if (!res.ok) throw Error("Responses API " + res.status);
