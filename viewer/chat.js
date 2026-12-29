@@ -14,6 +14,59 @@ const login = q("#login"), terms = q("#terms"), input = q("textarea");
 const consentKey = "np-solver.research.v1";
 let session, sending = false, awaitingLogin = false, noticeTimer, resetTimer;
 const history = [];
+
+// Keep the bottom-right anchor and let CSS constrain the preferred size on smaller screens.
+const sizeKey = "np-solver.chat-size";
+const expand = q("#expand");
+function setExpanded(active) {
+  chat.classList.toggle("expanded", active);
+  expand.title = active ? "元のサイズに戻す" : "最大化";
+  expand.setAttribute("aria-label", expand.title);
+}
+expand.onclick = () => setExpanded(!chat.classList.contains("expanded"));
+function setSize(width, height) {
+  chat.style.setProperty("--chat-width", Math.max(340, width) + "px");
+  chat.style.setProperty("--chat-height", Math.max(340, height) + "px");
+}
+try {
+  const saved = JSON.parse(localStorage.getItem(sizeKey));
+  if (Number.isFinite(saved?.width) && Number.isFinite(saved?.height)) setSize(saved.width, saved.height);
+} catch {}
+for (const grip of root.querySelectorAll(".resize")) {
+  const edge = grip.dataset.edge;
+  grip.onpointerdown = event => {
+    if (!event.isPrimary || event.button !== 0 || chat.classList.contains("resizing")) return;
+    event.preventDefault();
+    const start = chat.getBoundingClientRect();
+    grip.setPointerCapture(event.pointerId);
+    chat.classList.add("resizing");
+    let changed = false;
+    grip.onpointermove = move => {
+      if (move.pointerId !== event.pointerId) return;
+      const dx = edge === "top" ? 0 : event.clientX - move.clientX;
+      const dy = edge === "left" ? 0 : event.clientY - move.clientY;
+      if (!changed && !dx && !dy) return;
+      if (!changed) setExpanded(false);
+      changed = true;
+      setSize(start.width + dx, start.height + dy);
+    };
+    grip.onlostpointercapture = () => {
+      grip.onpointermove = null;
+      chat.classList.remove("resizing");
+      if (!changed || chat.hidden) return;
+      const {width, height} = chat.getBoundingClientRect();
+      setSize(width, height);
+      try { localStorage.setItem(sizeKey, JSON.stringify({width, height})); } catch {}
+    };
+  };
+}
+q('[data-edge="corner"]').ondblclick = () => {
+  setExpanded(false);
+  chat.style.removeProperty("--chat-width");
+  chat.style.removeProperty("--chat-height");
+  try { localStorage.removeItem(sizeKey); } catch {}
+};
+
 const returnTo = () => "?return_to=" + encodeURIComponent(location.pathname + location.search + location.hash);
 function showLogin() {
   if (!login.open) login.showModal();

@@ -16,11 +16,20 @@
 </button>
 <div id="notice" role="alert" hidden></div>
 <section id="chat" aria-labelledby="heading" hidden>
+  <div class="resize" data-edge="left"></div>
+  <div class="resize" data-edge="top"></div>
+  <div class="resize" data-edge="corner" title="ドラッグでサイズ変更、ダブルクリックで初期サイズに戻す">
+    <svg viewBox="0 0 24 24"><path d="M5 16 16 5M10 17l7-7"/></svg>
+  </div>
   <div class="bar">
     <h2 id="heading">AIチャット</h2>
     <span id="quota"></span>
     <button id="clear" title="会話をリセット" aria-label="会話をリセット">
       <svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/></svg>
+    </button>
+    <button id="expand" title="最大化" aria-label="最大化">
+      <svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg>
+      <svg viewBox="0 0 24 24"><path d="M10 4v6H4m16 0h-6V4m0 16v-6h6M4 14h6v6"/></svg>
     </button>
     <button id="close" class="close" aria-label="チャットを閉じる">
       <svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg>
