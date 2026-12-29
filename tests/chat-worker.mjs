@@ -22,6 +22,7 @@ const env={
 
 const origin="https://solver.example.org";
 const context={page:"preflop",hash:"#100/BTN-BB/A7o",label:"BTN対BB 100bb A7o"};
+const draw={page:"27td",hash:"#line=rc2",label:"27TD · 第1ドロー BTNの交換枚数"};
 async function send(id,question,changes={}) {
   const headers={origin,"content-type":"application/json"};
   if (id) {
@@ -48,6 +49,11 @@ try {
     assert.equal(model,"gpt-6.2-sol");
     assert.equal(store,false);
     const request=JSON.parse(input[0].content);
+    if (request.question==="draw") {
+      assert.deepEqual(request.context,draw);
+      assert.equal(JSON.parse(options.body).tool_choice,"none");
+      return message("ドロー");
+    }
     assert.deepEqual(request.context,context);
     if (request.question==="failure") return new Response(null,{status:503});
     if (request.question!=="lookup") return message("回答");
@@ -94,6 +100,9 @@ try {
   Date.now=()=>Date.parse("2026-12-29T15:00:00Z");
   assert.equal((await send("user")).remaining,limit);
   assert.equal((await send("user","ask")).remaining,limit-1);
+  const triple=await send("owner","draw",{context:draw});
+  assert.equal(triple.answer,"ドロー");
+  assert.deepEqual(triple.sources,[]);
   console.log("Chat Worker OK: sign-in, identity, lookup, refund, concurrent limit, exemption, JST reset.");
 } finally {
   Date.now=now;
