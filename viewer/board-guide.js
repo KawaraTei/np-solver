@@ -216,7 +216,7 @@ export function renderGuide(ui,state,list,restore) {
   }
   const main=el("div","guide-text");
   main.append(el("h3","",bb?chapter.reply:chapter.title),el("p","",section.text));
-  const overviewBox=table("リバーの賭け","guide-stats guide-main");
+  const overviewBox=table("リバーのベット","guide-stats guide-main");
   for(const [,title,select] of metrics) overviewBox.append(values(title,select(p).rate));
   const raiseHeading="レイズ率（全CB）";
   const categories=table(bb?raiseHeading:"BTNのCB計","guide-stats");

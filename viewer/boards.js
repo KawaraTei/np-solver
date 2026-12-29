@@ -271,8 +271,8 @@ function accuracy() {
   const {street:s,depth,node}=state;
   const gap=s.gain[0]+s.gain[1], percent=100*gap/s.pot, goal=book.targetPercent[depth];
   const limit=percent>goal;
-  const scope=depth===0 ? "ターンの賭けまで計算。リバーは残り全カードの勝敗で評価。" :
-    depth===1 ? "ターン開始時のレンジから、全リバーでの賭けまで再計算。" :
+  const scope=depth===0 ? "ターンのベットまで計算。リバーは残り全カードの勝敗で評価。" :
+    depth===1 ? "ターン開始時のレンジから、全リバーでのベットまで再計算。" :
       "ターンの選択を反映したレンジでリバーを再計算。";
   $("#scope").textContent=scope;
   const precision=(v,d)=>v>0 && v<10**-d?"<"+(10**-d).toFixed(d):Math.max(0,v).toFixed(d);

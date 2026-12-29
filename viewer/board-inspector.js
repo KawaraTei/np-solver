@@ -107,7 +107,7 @@ export async function inspector({state,example,pick,colors,dialog,modal,read,car
     if (list.textContent.includes("※")) panel.append(note("※ この判断での重みが0.01%未満です。"));
     const explain=el("details");
     explain.append(el("summary","","勝率とブラフ候補の見方"),
-      note("相手が続行した場合に、残りのカードを全て開いて比較する勝率です。以後の賭けやレーキは含みません。"),
+      note("相手が続行した場合に、残りのカードを全て開いて比較する勝率です。以後のベットやレーキは含みません。"),
       note("25%未満はブラフ候補を探すための目安です。ドローでも勝率が高ければ対象外です。"),
       note("ブロッカーは相手の戦略を固定したときの変化です。選択の原因や期待値への寄与を直接示す値ではありません。"));
     panel.append(explain);

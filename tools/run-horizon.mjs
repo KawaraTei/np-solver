@@ -44,7 +44,7 @@ async function complete(b) {
 }
 
 const queue=[];
-console.log("BTNのCB "+menu.flop.cbet.join(" / ")+"% ・ リバーの賭けなし／あり ・ "+points.at(-1)+"反復");
+console.log("BTNのCB "+menu.flop.cbet.join(" / ")+"% ・ リバーのベットなし／あり ・ "+points.at(-1)+"反復");
 for (const id of ids) {
   const b=index.book.boards.find(b=>b.id===id);
   if (!b) throw Error(id+" の通常表がありません。先に Solve-Boards.cmd を実行してください。");

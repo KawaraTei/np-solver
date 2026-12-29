@@ -73,7 +73,7 @@ export async function costPanel(ui,arm,all,path=[]) {
     const info=el("details");
     info.append(el("summary","","EV損失の計算条件"),
       note("BTN対BBのSRP。BBチェック固定で、BTNはチェックと指定のCBを選べます。ベットにはフォールド、コール、コール後のポットの"+data.raisePot.join("%・")+"%レイズ。レイズにはフォールドかコールです。"),
-      note("ターンはチェックか"+later+"%ベット。リバーの賭けは「"+label(arm)+"」です。NL50・開始ポット"+bb(data.pot)+"・残り"+bb(data.stack)+"。レーキ"+pct(data.rake)+"、上限"+bb(data.cap)+"。"),
+      note("ターンはチェックか"+later+"%ベット。リバーのベットは「"+label(arm)+"」です。NL50・開始ポット"+bb(data.pot)+"・残り"+bb(data.stack)+"。レーキ"+pct(data.rake)+"、上限"+bb(data.cap)+"。"),
       note("各条件で両者の戦略を"+steps.at(-1)+"回ずつ計算しました。損失は3サイズ時のBTNのEVから固定時を引いた値です。チェックする手も含め、このフロップでの判断1回あたりで示します。"),
       note("マイナスは固定時のEVが高かった場合です。相手の戦略と支払うレーキも変わるため、僅差で優劣は決められません。通常のボード別戦略とは選択肢が異なります。"));
     return info;
@@ -242,7 +242,7 @@ export async function costPanel(ui,arm,all,path=[]) {
       panel.append(heading);
     }
     const switcher=el("div","hz-picker"), sizes=el("div","segments small");
-    switcher.append(el("span","secondary","リバーの賭け"),sizes);
+    switcher.append(el("span","secondary","リバーのベット"),sizes);
     for (const key of ["turn","river"]) {
       const available=all?summary[key]:target[key];
       const choice=press(button(label(key),()=>{arm=key;render();}),arm===key);

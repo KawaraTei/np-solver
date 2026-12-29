@@ -537,7 +537,7 @@ export async function horizonPanel(ui,index,hand,experiment) {
     for (const s of data.stages) box.append(values(s.steps.toLocaleString("ja")+"回",rates(s,decision)));
     const gaps=[stage.turn,stage.river].map(s=>(100*improvement(s)).toFixed(4)+"%");
     details.append(summary,el("h3","",decision.name+"の頻度"),box,
-      note("両者の最適応答による改善幅の合計は、初期ポット比で賭けなし "+gaps[0]+"、あり "+gaps[1]+"。"));
+      note("両者の最適応答による改善幅の合計は、初期ポット比でベットなし "+gaps[0]+"、あり "+gaps[1]+"。"));
     if (previous) details.append(note(previous.steps+"→"+stage.steps+"回で、各手の頻度が動いた幅は平均 "+
       report.drift.map(d=>(100*d.movement).toFixed(1)+"pt").join("／")+"。同じ反復数で条件を変えた差は平均 "+
       (100*report.movement).toFixed(1)+"pt。増減の絶対値を配札で加重しています。"));
@@ -545,8 +545,8 @@ export async function horizonPanel(ui,index,hand,experiment) {
       "pt、CBを受けた時点の手札の比率が変わった分は "+signed(report.reach*100,2)+"pt。"));
     details.append(note("比較専用の縮小ツリー。BTN "+bb(book.open)+"、SBフォールド、BBコール。フロップはBBチェック固定、BTNはチェックか"+
       sizes().join("%・")+"%。BBはフォールド、コール、コール後のポットの"+data.menu.raisePot.join("%・")+
-      "%レイズ。レイズにはフォールドかコール。ターンと賭けありのリバーはチェックか"+data.later.bets[0]+
-      "%ベット、応答はフォールドかコール。賭けなしはターン後にショーダウンの勝敗を集計します。"),
+      "%レイズ。レイズにはフォールドかコール。ターンはチェックか"+data.later.bets[0]+
+      "%ベットで、応答はフォールドかコール。リバーはベットありならターンと同じ選択肢、なしならそのままショーダウンです。"),
       note("どちらも手札と重複しない全ターン・リバーが対象です。重なりは、そのアクションを選んだ手の構成比をスート別に比べ、小さい方を足した値です。"));
     return details;
   }
@@ -584,15 +584,15 @@ export async function horizonPanel(ui,index,hand,experiment) {
       const stats=firstAction(stage,changes);
       const base=previous && firstAction(previous);
       const delta=x=>signed(x,4)+"bb";
-      info.append(note("BTNの最初のチェックと3サイズの選び方だけを入れ替えます。初手以外は両者ともリバーの賭けありでの戦略に固定します。"));
+      info.append(note("BTNの最初のチェックと3サイズの選び方だけを入れ替えます。初手以外は両者ともリバーでベットできる条件の戦略に固定します。"));
       const value=(text,n)=>row("analysis-rate",[text,el("strong","",n)]);
-      info.append(value("賭けなしの初手",stats.swapped.toFixed(4)+"bb"),
-        value("賭けありの初手",stats.native.toFixed(4)+"bb"),
+      info.append(value("ベットなしの初手",stats.swapped.toFixed(4)+"bb"),
+        value("ベットありの初手",stats.native.toFixed(4)+"bb"),
         value("差（あり − なし）",delta(stats.gap)));
       if (base) info.append(value(previous.steps+"回時点の差",delta(base.gap)));
       info.append(note("相手が対応を変えると結果も変わります。特にその手でほとんど使わない額は、その後の戦略が十分に定まっていない可能性があります。"));
       if (stats.gross>0) info.append(note("EV差のプラス分のうち"+pct(stats.rareHand/stats.gross)+
-        "は、賭けありでその手が選ぶ頻度が"+pct(rareReach)+"未満の行動を減らした分です。"));
+        "は、ベットありでその手が選ぶ頻度が"+pct(rareReach)+"未満の行動を減らした分です。"));
       const box=el("div","hz-table");
       box.append(row("hz-row analysis-head",["手札","なし","あり","差 bb"]));
       for (const h of stats.rows.sort((x,y)=>y.weight*y.gap-x.weight*x.gap).slice(0,5)) {
@@ -730,7 +730,7 @@ export async function horizonPanel(ui,index,hand,experiment) {
         const n=s.nodes[id];
         return showdownByReply(s,n,n.actions[i],counts)(hand);
       });
-      const title="リバーの賭け";
+      const title="リバーのベット";
       const box=table(title,"hz-detail");
       box.firstChild.lastChild.remove();
       const line=(text,fn)=>box.append(row("hz-row",[text,...samples.map(s=>{
@@ -758,7 +758,7 @@ export async function horizonPanel(ui,index,hand,experiment) {
     const info=el("details","hz-ev");
     info.open=showActionEV;
     info.ontoggle=()=>{if (info.isConnected) showActionEV=info.open;};
-    const box=table("リバーの賭け");
+    const box=table("リバーのベット");
     box.firstChild.lastChild.remove();
     let flagged=false;
     for (const [i,action] of node.actions.entries()) {
@@ -803,7 +803,7 @@ export async function horizonPanel(ui,index,hand,experiment) {
       ...data.board.map(c=>card(c,true)),el("span","",decision.name));
     const description=el("div","kinds");
     description.append(holder(pick.combo),el("span","",[a.made,...a.tags].join(" · ")));
-    const box=table("リバーの賭け","hz-detail");
+    const box=table("リバーのベット","hz-detail");
     box.firstChild.lastChild.textContent="";
     function line(text,p,format,cls="") {
       box.append(row("hz-row "+cls,[text,...p.map(v=>v==null?"—":format(v))]));
@@ -840,7 +840,7 @@ export async function horizonPanel(ui,index,hand,experiment) {
     const part=fromGuide && guideState.pocket && response() &&
       handReplies(stage,[pick.combo.name])[0].parts.find(p=>p.slot===decision.slot);
     if (part && part.rare.some(Boolean)) {
-      const conditions=["リバーの賭けなし","リバーで"+data.later.bets[0]+"%あり"];
+      const conditions=["リバーのベットなし","リバーで"+data.later.bets[0]+"%あり"];
       for (const [j,low] of part.rare.entries()) {
         if (!low) continue;
         const cause=part.frequency[j]<rareReach?"BTNの全レンジで"+part.title+"のCBを打つ割合":"この2枚で受けたCBのうち"+part.title+"の割合";
