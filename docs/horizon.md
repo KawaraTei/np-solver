@@ -42,9 +42,9 @@ BTN対BB・NL50・100bbのシングルレイズポットを、同じフロップ
 |[BB R50%](https://np-preflop.hiyoko-typing.chatgpt.site/boards#high-pair/cb/0/guide/list/r50)|7|4|2|+2.94pt|
 |[BB R100%](https://np-preflop.hiyoko-typing.chatgpt.site/boards#two-high/cb/0/guide/list/r100)|4|7|2|−1.20pt|
 
-- **[BTNの役とドロー](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-high/cb/0/boards//sizes/0)** で分けると、バックドアFDは対象12例すべて、アンダーペアは7例すべてでCB計が増えました。差の中央値はそれぞれ+16.91pt、+33.87ptです。セカンドペアは11例中10例で増え、トップペアは11例中7例で減りました。バックドアFDには両バックドアやガットショットなどに分類された手を含めません。
+- **[BTNの役とドロー](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-high/cb/0/boards//sizes/0)** で分けると、バックドアフラッシュドロー（バックドアFD）は対象12例すべて、アンダーペアは7例すべてでCB計が増えました。差の中央値はそれぞれ+16.91pt、+33.87ptです。セカンドペアは11例中10例で増え、トップペアは11例中7例で減りました。この集計では、ダブルバックドア（フラッシュとストレートの両方がバックドア）やガットショットに分類したハンドは、バックドアFDの行から除いています。
 - **似たフロップでも差があります。** [K♥8♥3♣](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-high/cb/0/guide)のCB計は+10.13pt、[K♥9♥4♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-nine/cb/0/guide)は−7.85ptです。フロップの75%が増えたのはQ♦J♥T♠とT♥9♣8♥ですが、ストレートでこの額を使う率は前者で16.50%から20.72%、後者で99.56%から68.57%へ動きました。
-- **[BBのレイズ](https://np-preflop.hiyoko-typing.chatgpt.site/boards#broadway/cb/0/boards//replies/0)** はCBを受けた場合の頻度です。完成ストレートでレイズする率は対象3例すべてで下がり、差の中央値は−27.25ptです。T♥9♣8♥ではBB全体でも10.86%から9.65%に下がりますが、BTNのCBが増えるため、フロップ開始からレイズまで進む割合は3.05%から3.46%に上がります。
+- **[BBのレイズ](https://np-preflop.hiyoko-typing.chatgpt.site/boards#broadway/cb/0/boards//replies/0)** はCBを受けた場合の頻度です。ストレートでのチェックレイズ頻度は対象3例すべてで下がり、差の中央値は−27.25ptです。T♥9♣8♥ではBB全体でも10.86%から9.65%に下がりますが、BTNのCBが増えるため、フロップ開始からレイズまで進む割合は3.05%から3.46%に上がります。
 
 ### 役・ドローごとに共通する変化を探す
 
@@ -64,7 +64,7 @@ BTN対BB・NL50・100bbのシングルレイズポットを、同じフロップ
 |---|---|---|
 |[A♣K♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards.html#a-high/cb/5/AcKd)・トップペア|33%に39.1%、75%に60.9%|チェックが99.96%|
 |[9♠7♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards.html#a-high/cb/0/9s7s)・セカンドペア|チェックが99.99%超|33%に97.5%|
-|[T♦9♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards.html#a-high/cb/0/Td9d)・両バックドア|75%に99.5%|33%に94.4%|
+|[T♦9♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards.html#a-high/cb/0/Td9d)・ダブルバックドア|75%に99.5%|33%に94.4%|
 
 T♦9♦で75%と33%のEVを比べると、75%の方が0.0024bb高かったのが、0.0057bb低くなりました。頻度がほぼ入れ替わっても、両額の損得は近い例です。
 
@@ -74,7 +74,7 @@ T♦9♦で75%と33%のEVを比べると、75%の方が0.0024bb高かったの�
 
 ### 7♠6♠5♦で増えた手と減った手
 
-ガットショットのCB率は24.4%から44.5%に上がりました。4でストレートになる[K♣3♣](https://np-preflop.hiyoko-typing.chatgpt.site/boards.html#low-straight/cb/0/Kc3c)はほぼチェックから、33%を58.6%、75%を41.2%使うようになりました。ベットありでの33%と75%のEV差は0.001bb未満です。
+ガットショットのCB率は24.4%から44.5%に上がりました。4を引けばストレートが完成する[K♣3♣](https://np-preflop.hiyoko-typing.chatgpt.site/boards.html#low-straight/cb/0/Kc3c)は、ほぼ毎回チェックしていたのが、33%のCBを58.6%、75%のCBを41.2%打つようになりました。ベットありでの33%と75%のEV差は0.001bb未満です。
 
 一方、ナッツFD・コンボドローを別に数えたFDのCB率は61.3%から48.0%に下がりました。[J♠T♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards.html#low-straight/cb/5/JsTs)は75%ベット97.3%からほぼ全てチェックへ移っています。チェックのEVを75%と比べると−0.067bbから+0.471bbへ変わりました。
 
@@ -82,19 +82,19 @@ T♦9♦で75%と33%のEVを比べると、75%の方が0.0024bb高かったの�
 
 3サイズ比較でリバーのベットを含めた場合、A♠7♦2♣と7♠6♠5♦の計算時間は開発PCでそれぞれ約85分、50分でした。並行していた計算やソルバーの版が異なり、時間差をボードだけに帰属できません。ピークメモリはどちらも約5.5GiBです。
 
-### Q♥Q♠4♦で33%が増えた二つの経路
+### Q♥Q♠4♦で33%のCBが増えた理由
 
-CB計は43.00%から68.36%へ増えます。フロップの全レンジを分母にすると、チェックからCBに移る分が33.32ポイント、逆が7.96ポイントです。別に34.97ポイントはCBを続けたまま額を変えています。CB率だけではこの入れ替わりが見えません。
+BTNのCB頻度は43.00%から68.36%に上がります。コンボごとのアクション頻度の変化をレンジ全体に占める割合に直すと、チェックからCBに移る分が33.32%、CBからチェックに移る分が7.96%です。さらに34.97%は、CBのサイズだけが変わる分です。
 
 - [6♠6♣](https://np-preflop.hiyoko-typing.chatgpt.site/boards#high-pair/cb/0/6s6c)はチェック99.84%から33%のCBが99.96%へ。リバーでベットできるとき、33%のEVはチェックを0.064bb上回ります。
 - [3♠3♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#high-pair/cb/0/3s3d)は75%を99.89%から33%を99.91%へ。両方でほぼ必ず打つ例です。
 - [J♠8♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#high-pair/cb/5/Js8s)は75%を97.41%からチェック80.65%へ。33%とチェックのEV差はリバーのベットありで0.001bb未満です。この2択の比率は変動し得ます。
 
-BBがCBを受けてレイズする割合も7.62%から24.31%へ増え、主に50%レイズを選びます。CBの額の構成が変わった寄与が約8.37ポイント、同じ額と同じ手札でBBの応答が変わった寄与が約8.16ポイント、残りがBBの手札構成です。元の33%のCB自体が0.01%未満なので、33%に対するBBの細かな頻度の前後比較は避けます。
+BBのチェックレイズ頻度も7.62%から24.31%に上がり、主にR50%を使います。増加分のうち約8.37ポイントはBTNのCBサイズの分布が変わった分、約8.16ポイントは同じサイズに対して同じハンドでBBのアクションが変わった分です。残りはBBのレンジ構成の変化によるものです。リバーのベットなしでは33%のCB頻度が0.01%未満なので、このサイズに対するBBの細かな頻度は比較に向きません。
 
-### J♠8♠3♠でフラッシュの強さによって分かれた選択
+### J♠8♠3♠ではどのフラッシュでCBを打つか
 
-BTNのCB計は29.30%から34.57%に上がりますが、完成フラッシュに限るとほぼ100%から58.05%に下がります。トップペアのCBは8.40%から27.63%に上がり、セカンドペアも5.41%から19.79%に上がりました。
+BTN全体のCB頻度は29.30%から34.57%に上がりますが、フラッシュに限るとほぼ100%から58.05%に下がります。トップペアのCBは8.40%から27.63%に上がり、セカンドペアも5.41%から19.79%に上がりました。
 
 |判断と手札|リバーのベットなし|リバーのベットあり|
 |---|---|---|
@@ -119,7 +119,7 @@ Kのスートだけが違う2例です。リバーのベットを加えると、
 |[8♥6♥](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-rainbow/cb/10/hand/8h6h)|35.03%|0.11%|
 |[K♠Q♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-rainbow/cb/10/hand/KsQd)|62.80%|94.87%|
 
-レインボーのA♥4♥はバックドアFDで33%を69.3%使い、33%と125%のEV差は約0.0006bbです。ツートーンではナッツFDです。同じハート2枚の8♥6♥はツートーンでほぼ全部チェックに回りました。FDを持つだけでは大きく打つ手を特定できません。
+K♣9♥4♠ではA♥4♥はボトムペアにバックドアフラッシュドローがついています。33%のCBを69.3%打ちますが、125%とのEV差は約0.0006bbです。K♥9♥4♠では同じA♥4♥がナッツフラッシュドローになります。こちらは大きく打ちますが、同じハート2枚でも8♥6♥はほぼ毎回チェックに回ります。
 
 レインボーで同じ手の選択全体の変化は50.81ptです。うち21.97ptはベット額の変更です。720回から960回の変動は1.35ptと1.59pt、最適応答による改善幅の合計は初期ポットの0.0069%と0.0205%でした。この2例ではポットと元のプリフロップレンジは同じですが、スートによる手札の衝突や持てるドロー、相手の応答も同時に変わります。
 
@@ -135,7 +135,7 @@ Kのスートだけが違う2例です。リバーのベットを加えると、
 |[3♥3♣](https://np-preflop.hiyoko-typing.chatgpt.site/boards#two-high/cb/10/3h3c)|<0.01 → <0.01%|−0.0636bb|
 |[9♦5♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#two-high/cb/10/9d5d)|80.59 → <0.01%|−0.3857bb|
 
-3♦を持つ3通りでは、ダイヤが2枚続けばフラッシュが完成します。その全てで125%のCB率が99%を超えました。一方、既にFDのある9♦5♦はほぼ全てチェックです。この手を除くと、125%に対する相手のフォールド率は2.53pt上がります。相手を降ろしやすくする効果があっても、自分がチェックで得られる価値を上回るとは限りません。
+33のうち3♦を含む3コンボにはバックドアフラッシュドローがあり、いずれも125%のCB頻度が99%を超えました。一方、フラッシュドローの9♦5♦はほぼ毎回チェックです。9♦5♦を持つと、BBは9♦か5♦を含むハンドを持てないため、125%のCBに対するBBのフォールド率は2.53pt上がります。それでも9♦5♦では、チェックのほうが125%のCBよりもEVが高くなります。
 
 ### K♥9♥4♠でCBを減らしながら125%を多く使う手
 
@@ -153,9 +153,9 @@ BTNが125%を打った後、BBはR50%を3.81%から0.05%に減らし、R100%を2
 
 同じ手での選択全体の変化は30.43ptです。720回から960回の変動は1.10ptと2.67pt、最適応答による改善幅の合計は初期ポットの0.0051%と0.0210%でした。ベットありの125%は最後の区間でも23.27%から25.06%へ動いています。33%のCBはベットありで0.1%未満なので、その額へのBBの応答は参考にとどめます。
 
-### T♥9♣8♥で75%が増えても、完成ストレートでは減る
+### T♥9♣8♥ではどのストレートをチェックに回すか
 
-[75%のCB](https://np-preflop.hiyoko-typing.chatgpt.site/boards#middle/cb/5)が28.00%から33.97%に増えます。アンダーペアで打つ割合は全サイズ合計で27.97%から41.10%、ストレートは99.97%から72.45%。何を持っていても75%を増やす形ではありません。
+[75%のCB](https://np-preflop.hiyoko-typing.chatgpt.site/boards#middle/cb/5)が28.00%から33.97%に増えます。全サイズを合計したCB頻度は、アンダーペアで27.97%から41.10%に上がる一方、ストレートでは99.97%から72.45%に下がります。
 
 |BTNの2枚|リバーのベットなしで75%|ありで75%|ありでの選択|
 |---|---:|---:|---|
@@ -178,24 +178,24 @@ BBがCBを受けたときのレイズ率は10.86%から9.65%に下がります�
 |[K♦T♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-two-tone/cb/10/example/KdTd)|>99.99 → >99.99%|+1.3193bb|
 |[8♦6♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-two-tone/cb/10/example/8d6d)|84.11 → <0.01%|−0.0712bb|
 
-KTはいずれもQでストレートになります。5♠があるため、K♠T♠はターンとリバーがともにスペードならフラッシュも完成します。K♥T♥にはこの可能性がありません。両者の125%の使用率は約96ポイント離れますが、どちらもチェックとほぼ同じEVです。一方、フラッシュドローもあるK♦T♦では金額でも明瞭な差がつきます。
+KTはQでストレートが完成するガットショットです。K♠T♠にはバックドアフラッシュドローもあり、K♥T♥にはありません。125%のCB頻度には約96ポイントの差がありますが、どちらもチェックとほぼ同じEVです。ナッツフラッシュドローもあるK♦T♦では、125%のCBのEVがチェックを1.3193bb上回ります。
 
-BBはどちらも主に125%を受けます。そこへの[A♠5♣](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-two-tone/cb/0/guide/raise/bb/As5c)はほぼ毎回R50%からほぼ毎回コールへ変わり、[A♥J♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-two-tone/cb/0/guide/raise/bb/AhJs)はほぼ毎回R100%を維持します。リバーのベットありでは、前者のコールは次善の行動より0.479bb高く、後者のR100%はコールより0.384bb高い計算です。
+どちらの条件でも、BTNの主なCBサイズは125%です。これに対してBBの[A♠5♣](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-two-tone/cb/0/guide/raise/bb/As5c)はほぼ毎回R50%を返していたのが、ほぼ毎回コールに変わります。[A♥J♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-two-tone/cb/0/guide/raise/bb/AhJs)では引き続きほぼ毎回R100%を返します。リバーのベットありでは、前者のコールは次善の行動より0.479bb高く、後者のR100%はコールより0.384bb高い計算です。
 
-### 8♦5♣2♠で同じ4を待つガットショットを比べる
+### 8♦5♣2♠で6♥3♥とA♦3♦のガットショットを比べる
 
 [BTNのセット](https://np-preflop.hiyoko-typing.chatgpt.site/boards#low-dry/cb/0/guide/cb75)は、両条件でほぼ毎回ベットします。主に変わるのは額です。125%を使う率は65.30%から0.03%に、75%は34.70%から98.53%になります。一方、トップペアのCB計は62.74%から35.46%へ下がります。[A♠8♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#low-dry/cb/5/example/As8s)はどちらでも打ち続け、75%を使う率は35.98%から99.93%に上がります。
 
-BBのレイズ率は13.21%から17.66%に上がり、特にR100%が増えます。ガットショットでのレイズ率は46.1%から67.0%です。次の2枚はどちらも4を引くとストレートが完成します。
+BBのレイズ率は13.21%から17.66%に上がり、特にR100%が増えます。ガットショットでのレイズ率は46.1%から67.0%です。6♥3♥もA♦3♦も4を引くとストレートが完成します。
 
 |BBの2枚|全CBにレイズ|75%にレイズ|75%にR100%|
 |---|---:|---:|---:|
 |[6♥3♥](https://np-preflop.hiyoko-typing.chatgpt.site/boards#low-dry/cb/0/guide/raise/bb/6h3h)|10.1 → 96.2%|<0.1 → 94.1%|<0.1 → 87.5%|
 |[A♦3♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#low-dry/cb/0/guide/raise/bb/Ad3d)|89.1 → 59.2%|99.8 → 36.9%|98.4 → 0.1%|
 
-どちらの手でも、受けるCBの6割以上は75%です。額を揃えても逆転します。リバーのベットありで[75%にR100%を返したとき](https://np-preflop.hiyoko-typing.chatgpt.site/boards#low-dry/cb/9/6h3h)、6♥3♥は続行する相手への勝率が21.34%で、カード除去による相手のフォールド率の変化は−0.45ptです。A♦3♦は36.29%と+1.18ptです。勝率とフォールド率の両方が高い方を常に大きくレイズするわけではありません。
+どちらのハンドでも、BTNのCBの6割以上が75%です。このサイズに絞っても、6♥3♥とA♦3♦のチェックレイズ頻度は逆転します。リバーのベットありで[75%にR100%を返したとき](https://np-preflop.hiyoko-typing.chatgpt.site/boards#low-dry/cb/9/6h3h)、6♥3♥はBTNの続行レンジに対するエクイティが21.34%で、ブロッカーによるBTNのフォールド率の変化は−0.45ptです。A♦3♦は36.29%と+1.18ptです。勝率とフォールド率の両方が高い方を常に大きくレイズするわけではありません。
 
-### Q♦J♥T♠で9待ちのJ8を比べる
+### Q♦J♥T♠でセカンドペアにガットショットがついたJ8
 
 [Q♦J♥T♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#broadway/cb/0/guide)ではBTNのCB率が44.83%から59.82%になり、差の14.99ptのうち10.63ptをガットショットが占めます。各手の使用率の変化に、フロップの開始時点でその手を持つ確率を掛けて足しました。このうち7.98ptは125%の増加です。例えば[A♦J♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#broadway/cb/10/example/AdJd)はセカンドペアで、Kを引くとAハイストレートになります。125%とチェックのEV差は−0.0582bbから+0.1698bbに変わります。
 
@@ -204,9 +204,9 @@ BBのレイズ率は13.21%から17.66%に上がり、特にR100%が増えます�
 |[J♠8♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#broadway/cb/10/example/Js8d)|<0.01 → 99.70%|<0.01 → 83.45%|+0.0024bb|
 |[J♠8♣](https://np-preflop.hiyoko-typing.chatgpt.site/boards#broadway/cb/10/example/Js8c)|<0.01 → 8.35%|<0.01 → 8.33%|−0.0002bb|
 
-どちらもJのペアで、9を引けばQハイストレートです。リバーのベットありでのCB計は720回でも99.29%と8.26%に分かれていました。一方、この条件でのBTN全体の75%は720回の19.98%から960回の16.70%に下がり、125%は40.44%から43.09%に上がっています。特定の額に固定すべきだとまでは読めません。
+どちらもセカンドペアとガットショットで、9を引けばQハイストレートです。リバーのベットありでのCB計は720回でも99.29%と8.26%に分かれていました。一方、この条件でのBTN全体の75%は720回の19.98%から960回の16.70%に下がり、125%は40.44%から43.09%に上がっています。特定の額に固定すべきだとまでは読めません。
 
-[BBのレイズ計](https://np-preflop.hiyoko-typing.chatgpt.site/boards#broadway/cb/0/guide/raise)はCBに対して6.54%から6.15%ですが、R50%が減ってR100%が増えます。完成したストレートではレイズ計が76.3%から49.1%に下がります。[K♦9♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#broadway/cb/0/guide/raise/bb/Kd9d)はほぼ毎回レイズするままです。一方、[K♣9♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#broadway/cb/0/guide/raise/bb/Kc9d)は125%のCBに対して100%から19.9%に下がります。
+[BBのレイズ計](https://np-preflop.hiyoko-typing.chatgpt.site/boards#broadway/cb/0/guide/raise)はCBに対して6.54%から6.15%ですが、R50%が減ってR100%が増えます。ストレートでのチェックレイズ頻度は76.3%から49.1%に下がります。[K♦9♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#broadway/cb/0/guide/raise/bb/Kd9d)では引き続きほぼ毎回レイズします。一方、[K♣9♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#broadway/cb/0/guide/raise/bb/Kc9d)は125%のCBに対して100%から19.9%に下がります。
 
 リバーのベットありで125%を受けたときのR100%も比べられます。[K♦2♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#broadway/cb/14/example/Kd2d/raise/bb/Kd2d)と[K♦6♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#broadway/cb/14/example/Kd6d/raise/bb/Kd6d)はどちらもオープンエンドで、続行する相手に対する勝率は27.60%と27.73%です。重なる手を除くと相手のフォールド率はそれぞれ2.46pt、1.58pt上がり、コールに対するR100%のEV差は+0.0318bbと+0.0004bb。R100%を選ぶ率は99.77%と14.71%に分かれます。ブロッカーに加えて、コールした先の価値も違うため、除外効果だけが原因とは断定できません。
 
@@ -214,7 +214,7 @@ BBのレイズ率は13.21%から17.66%に上がり、特にR100%が増えます�
 
 [BTNのCB計](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-high/cb/0/guide)は+10.13pt。Aを持つノーペアで+5.90pt、セカンドペアで+4.64pt、トップペアで−3.37ptと、役ごとに差の向きが異なります。[A♣K♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-high/cb/0/example/AcKd)では33%を打つ率が90.42%から4.56%に下がり、チェックとのEV差は+0.5917bbから−0.0028bbになります。反対に[A♥8♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-high/cb/0/example/Ah8s)は、ほぼチェックから約7割で33%を打つようになります。
 
-[J♥6♥](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-high/cb/5/example/Jh6h)は完成まであと1枚のフラッシュドローです。リバーでベットできると75%のCBとチェックのEV差は+0.1691bbから−0.1075bbへ動き、他の額もチェックを下回ります。[J♣6♣](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-high/cb/0/example/Jc6c)は逆にCBがほぼ0%から49.08%になりますが、33%を打つEVはチェックより0.0010bb高いだけです。
+[J♥6♥](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-high/cb/5/example/Jh6h)はハートのフラッシュドローです。リバーでベットできると75%のCBとチェックのEV差は+0.1691bbから−0.1075bbへ動き、他の額もチェックを下回ります。[J♣6♣](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-high/cb/0/example/Jc6c)はバックドアフラッシュドローで、逆にCB頻度がほぼ0%から49.08%になりますが、33%を打つEVはチェックより0.0010bb高いだけです。
 
 [BBのレイズ計](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-high/cb/0/guide/raise)は7.24%から9.91%に増えました。+2.67ptのうち、受けるCB額の構成の変化が+2.18pt、同じ額を受けた手の構成が+0.02pt、同じ手の選択が+0.47ptです。次の2例のように、全CBへのレイズ率が似ても同じ額への応答は違います。
 
@@ -227,7 +227,7 @@ BBのレイズ率は13.21%から17.66%に上がり、特にR100%が増えます�
 
 ### 9♥4♠4♣で増えた33%はどこから来るか
 
-[BTNのCB計](https://np-preflop.hiyoko-typing.chatgpt.site/boards#low-pair/cb/0/guide)の増加19.65ptのうち、15.25ptはボードのペアだけを持つ手、4.40ptはツーペアです。33%を選ぶ率は34.57pt上がりますが、もともと大きく打っていた手も小さく打つようになります。[Q♥Q♠4♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#high-pair/cb/0/guide)と違い、リバーのベットありでも75%のCBが全レンジの20.15%残ります。
+[BTNのCB頻度](https://np-preflop.hiyoko-typing.chatgpt.site/boards#low-pair/cb/0/guide)は19.65pt上がります。内訳は、ノーヒットのハンドで15.25pt、ツーペアで4.40ptです。ここでのノーヒットは、9も4も持たず、ポケットペアでもないハンドを指します。33%のCB頻度が34.57ptも上がるのは、もともと大きく打っていたハンドの一部も33%に変わるためです。[Q♥Q♠4♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#high-pair/cb/0/guide)と違い、リバーのベットありでも75%のCBが全レンジの20.15%残ります。
 
 - [K♣Q♣](https://np-preflop.hiyoko-typing.chatgpt.site/boards#low-pair/cb/0/example/KcQc)はチェックが99.98%から14.50%になり、33%を66.75%使います。[K♦Q♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#low-pair/cb/0/example/KdQd)はもともと75%を91.89%使っており、33%を73.13%使うようになります。後者は主にサイズの変更です。
 - [T♠9♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#low-pair/cb/0/example/Ts9s)と[T♦9♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#low-pair/cb/0/example/Td9d)の33%のCB率は、リバーのベットありで54.74%と0.21%です。チェックとのEV差は+0.0080bbと−0.0020bbです。
@@ -322,7 +322,7 @@ K♣9♥4♠のベットなしでは候補全体と実際の差が6.76ptあり�
 
 Q♥Q♠4♦は13例中でEV差が最大ですが、プラス分の93.7%は全レンジで使用率0.1%未満の行動に由来します。めったに起きない分岐の評価に依存する点に注意が必要です。
 
-K♠Q♦6♦のBTNは、ベットありの初手で3.0334bb、ベットなしの初手に替えると3.0286bbでした。平均差は0.0048bbですが、[9♦5♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#two-high/cb/10/9d5d)を持った場合の差は0.355bbです。この差には75%と125%の両方からチェックに移った分が入ります。[J♠8♠3♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#monotone/cb/0)は全体の差0.01042bbのうち、完成フラッシュの寄与が0.00877bbでした。
+K♠Q♦6♦のBTNは、ベットありの初手で3.0334bb、ベットなしの初手に替えると3.0286bbでした。平均差は0.0048bbですが、[9♦5♦](https://np-preflop.hiyoko-typing.chatgpt.site/boards#two-high/cb/10/9d5d)を持った場合の差は0.355bbです。この差には75%と125%の両方からチェックに移った分が入ります。[J♠8♠3♠](https://np-preflop.hiyoko-typing.chatgpt.site/boards#monotone/cb/0)は全体の差0.01042bbのうち、0.00877bbがフラッシュでの差です。
 
 - コンボごとに行動価値と使用率の積を合計し、ベットありの初手からベットなしの初手の値を引きます。全体と役別の寄与は、BBチェック後にそのコンボを持つ確率で重み付けします。役の寄与とドローの寄与は同じ手を別々に集計しています。
 - 行動別の内訳は、その手で一番高いEVと各行動のEVとの差に、ベットなしからありへ減らした頻度を掛けます。全ての行動の寄与を足すと、上の初手のEV差に一致します。`gross` はプラス分だけの合計です。`rareHand` はそのうちベットありでその手が使う頻度が0.1%未満、`rareAction` は全レンジでの使用率が0.1%未満だった分です。重複するので足しません。
