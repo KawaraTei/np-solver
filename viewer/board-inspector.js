@@ -1,6 +1,6 @@
 import { bb, pct } from "./strategy.js";
 import { label, players, streets, rareReach } from "./board-data.js";
-import { analyze, blockedHands, groups, compareRaises } from "./board-study.js";
+import { analyze, blockedHands, groups, compareRaises, groupLabel } from "./board-study.js";
 
 const percent = n => n==null ? "—" : pct(n);
 const signed = n => Math.abs(n)<.005 ? "0.00" : (n>0?"+":"−")+Math.abs(n).toFixed(2);
@@ -89,14 +89,14 @@ export async function inspector({state,example,pick,colors,dialog,modal,read,car
     }
     const labels={
       made:"使用率はその役の手でこの額を選ぶ割合です。",
-      draw:"フラッシュとストレートの両方を引ける手はコンボドロー。片方だけならそのドローに分類し、どちらもなければバックドアを調べます。",
+      draw:"フラッシュドローとストレートドローが両方あればコンボドロー。どちらもバックドアならダブルバックドアです。",
       blocker:other+"のフォールド率の変化。自分の手札を除くと上がる場合が＋です。",
       equityGroup:other+"のコールと再レイズに対する勝率です。引き分けは半分とします。",
     };
     const list=el("div","group-list");
     list.append(tableRow("group-line",[axes[axis],"使用率","構成比"]));
     for (const g of groups(view,axis,low)) {
-      const name=el("span","",g.name+(g.weight<.0001?" ※":""));
+      const name=el("span","",groupLabel(axis,g.name)+(g.weight<.0001?" ※":""));
       list.append(tableRow("group-line",[name,percent(g.rate),bar(ratio(g.chosen,view.total))],
         ()=>{group=g.name;limit=16;display();}));
     }
@@ -116,7 +116,7 @@ export async function inspector({state,example,pick,colors,dialog,modal,read,car
     const g=groups(view,axis,low).find(g=>g.name===group);
     if (!g) { group=null; bins(view); return; }
     const top=el("div","analysis-find");
-    top.append(button("‹ "+axes[axis]+"別に戻る",()=>{group=null;display();},"text-button"),el("strong","",group));
+    top.append(button("‹ "+axes[axis]+"別に戻る",()=>{group=null;display();},"text-button"),el("strong","",groupLabel(axis,group)));
     const list=el("div","combo-list");
     list.append(tableRow("candidate",["手札","使用率","勝率","ΔFold","構成比"]));
     for (const r of g.items.slice(0,limit)) {
@@ -238,7 +238,7 @@ export async function inspector({state,example,pick,colors,dialog,modal,read,car
     const mode=segments([["rate","使用率"],["share","構成比"]],metric,k=>{metric=k;display();});
     if (selected) {
       controls.append(button("‹ "+axes[axis]+"別",()=>{group=null;display();},"text-button"),mode);
-      panel.append(controls,el("strong","",selected.name+" · "+selected.pairs.length+"通り"));
+      panel.append(controls,el("strong","",groupLabel(axis,selected.name)+" · "+selected.pairs.length+"通り"));
     } else {
       if (depth<2) controls.append(segments([["made","役"],["draw","ドロー"]],axis,k=>{axis=k;display();}));
       else controls.append(el("span","","現在の役"));
@@ -253,11 +253,11 @@ export async function inspector({state,example,pick,colors,dialog,modal,read,car
         list.append(line(shortName(p.combo),values.map(bar),()=>openHand(p.rows[0])));
       }
     } else for (const g of sections)
-      list.append(line(g.name,g[metric].map(bar),()=>{group=g.name;limit=16;display();}));
+      list.append(line(groupLabel(axis,g.name),g[metric].map(bar),()=>{group=g.name;limit=16;display();}));
     panel.append(list);
     if (selected && limit<selected.pairs.length) panel.append(button("さらに表示　"+limit+" / "+selected.pairs.length,
       ()=>{limit+=32;display(dialog.scrollTop);},"text-button"));
-    panel.append(note("通常レイズに占める割合の高い順です。"+(axis==="draw"?"複合ドロー、単独のドロー、バックドアの順で分類します。":"")));
+    panel.append(note("通常レイズに占める割合の高い順です。"+(axis==="draw"?"コンボドロー、単独のドロー、バックドアの順で分類します。":"")));
   }
   function display(at=0) {
     const options=plays.map(a=>[a.i,label(a,node,true)]);

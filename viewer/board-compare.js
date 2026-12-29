@@ -1,7 +1,7 @@
 import { pct, bb } from "./strategy.js";
 import { label, rareReach } from "./board-data.js";
 import { blocks, cards } from "./river-cards.js";
-import { features, showdownByReply } from "./board-study.js";
+import { features, groupLabel, showdownByReply } from "./board-study.js";
 import { blockerTable } from "./board-blockers.js";
 import { reading } from "./board-notes.js";
 import { guideMetrics, guidePath, readGuidePath, renderGuide } from "./board-guide.js";
@@ -15,7 +15,6 @@ function signed(n,digits=1) {
 const points=n=>n==null?"—":signed(n*100);
 const ev=n=>n.toFixed(3);
 const heads={made:"役",draw:"ドロー",combo:"手札"};
-const groupLabel=(axis,name)=>axis==="draw" && name==="該当なし"?"ドローなし":name;
 const frequency=n=>n>0 && n<rareReach?"<"+pct(rareReach):pct(n);
 
 export async function horizonPanel(ui,index,hand,experiment) {
@@ -258,7 +257,7 @@ export async function horizonPanel(ui,index,hand,experiment) {
       rare ||= thin;
       const {made,draw}=features(board,combo);
       first.append(el("small","",made+(thin?" ※":"")));
-      if (draw!=="該当なし") first.append(el("small","",draw));
+      if (draw!=="該当なし") first.append(el("small","",groupLabel("draw",draw)));
       if (steps.length>1) first.append(el("small","",(prior?p.previous:p.steps)+"回"));
       const i=prior?2:0;
       const r=values(first,rates.slice(i,i+2).map(x=>x/65535),()=>load(b,combo.name));

@@ -1,6 +1,7 @@
 import { bb, pct } from "./strategy.js";
 import { rareReach } from "./board-data.js";
 import { costHands, costGroups } from "./board-cost-hands.js";
+import { groupLabel } from "./board-study.js";
 
 export const costTitle="CBを1サイズに絞るEV損失";
 export const costTitleShort="CB固定のEV損失";
@@ -147,7 +148,7 @@ export async function costPanel(ui,arm,all,path=[]) {
     if (bucket && !group) throw Error("選んだ分類はこのボードにありません。");
     if (chosen) {
       const title=el("div","analysis-context");
-      title.append(comboName(chosen.combo),el("span","",chosen.made+"・"+(chosen.draw==="該当なし"?"ドローなし":chosen.draw)));
+      title.append(comboName(chosen.combo),el("span","",chosen.made+"・"+groupLabel("draw",chosen.draw)));
       const box=table("BTN");
       const cols=fn=>bets.map((_,i)=>fn(i+1));
       box.append(row("EV差 bb",cols(i=>num(chosen.ev[0]-chosen.ev[i])),"emphasis"),
@@ -169,7 +170,7 @@ export async function costPanel(ui,arm,all,path=[]) {
       panel.append(tabs);
     } else {
       const total=el("div","analysis-rate");
-      total.append(el("strong","",group.name),el("span","","レンジの"+rate(group.weight)));
+      total.append(el("strong","",groupLabel(category,group.name)),el("span","","レンジの"+rate(group.weight)));
       panel.append(total,note("この分類のCB率は3サイズで"+rate(group.cb[0])+"、固定で"+rate(group.cb[selected+1])+"。平均EV差は"+num(group.loss)+"bbです。"));
     }
     const box=el("div","hz-table cost-groups");
@@ -181,7 +182,7 @@ export async function costPanel(ui,arm,all,path=[]) {
       box.replaceChildren(box.firstChild);
       const found=byHand && query ? items.filter(h=>[h.combo.hand,h.combo.name].some(s=>s.toLowerCase().includes(query))) : items;
       for (const h of found.slice(0,limit)) {
-        const name=byHand?comboName(h.combo):h.name;
+        const name=byHand?comboName(h.combo):groupLabel(category,h.name);
         const line=row(name,[rate(h.weight),num(h.loss),num(h.part,5)],"",undefined,()=>{
           if (byHand) hand=h.combo.name;
           else bucket=h.name;

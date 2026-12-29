@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
 import { join } from "node:path";
 import { cards, combos, clashes, blocks, strength } from "../viewer/river-cards.js";
-import { features, reactions, blockedHands, matchup, analyze, groups, compareRaises } from "../viewer/board-study.js";
+import { features, groupLabel, reactions, blockedHands, matchup, analyze, groups, compareRaises } from "../viewer/board-study.js";
 import { follow } from "../viewer/board-data.js";
 
 const near=(a,b,epsilon=1e-10)=>assert(Math.abs(a-b)<=epsilon,a+" vs "+b);
@@ -16,6 +16,8 @@ assert.equal(feature("As7d2c","4s3s").draw,"ガットショット");
 assert.deepEqual(feature("As7d2c","4s3s").tags,["ガットショット（5）","バックドアFD"]);
 assert.equal(feature("Kh9h4s","AhJh").draw,"ナッツFD");
 assert.equal(feature("Kh9h4s","AsJs").draw,"両バックドア");
+assert.equal(groupLabel("draw",feature("QhQs4d","JsTs").draw),"ダブルバックドア");
+assert.equal(groupLabel("draw",feature("QhQs4d","JcTc").draw),"バックドアSD");
 assert.equal(feature("7s6s5d","As8s").draw,"コンボドロー");
 assert.equal(feature("7s6s5d","Js8h").draw,"オープンエンド");
 assert.equal(feature("8s6d4c","Th7s").draw,"ダブルガット");

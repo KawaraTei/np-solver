@@ -5,6 +5,13 @@ const rank = c => 14 - (c >> 2);
 const suit = c => c & 3;
 const holdingRanks = c => [rank(c.a),rank(c.b)];
 const rankName = r => "  23456789TJQKA"[r];
+// Keep the category keys used by saved profiles and shared links intact.
+export function groupLabel(axis,name) {
+  if (axis!=="draw") return name;
+  if (name==="両バックドア") return "ダブルバックドア";
+  return name==="該当なし"?"ドローなし":name;
+}
+
 export const blockerThreshold=.01;
 export const blockerBand=d=>d>=blockerThreshold?"more":d<=-blockerThreshold?"less":"neutral";
 const bandPoints=blockerThreshold*100+"pt";

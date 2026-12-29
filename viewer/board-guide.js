@@ -1,6 +1,7 @@
 import { cbProfile, handReplies, replyProfile, trend } from "./board-horizon.js";
 import { decodeRows, rareReach } from "./board-data.js";
 import { reading } from "./board-notes.js";
+import { groupLabel } from "./board-study.js";
 
 // Keep the sort key independent of the seat being read. A BTN-sorted list
 // must not get re-ordered when the reader opens the BB side of one flop.
@@ -223,9 +224,9 @@ export function renderGuide(ui,state,list,restore) {
   for (const name of section.groups) {
     const axis=p.moves[bb?1:0].made[name]?"made":"draw";
     const g=bb?replyProfile(p,0,axis,name):cbProfile(p,axis,name);
-    if (g) categories.append(values(name,g.all.rate));
+    if (g) categories.append(values(groupLabel(axis,name),g.all.rate));
   }
-  const hands=table(bb?raiseHeading:"実際の手札","guide-hands");
+  const hands=table(bb?raiseHeading:"ハンド別の戦略","guide-hands");
   for(const [i,h] of holdings.entries()) {
     const column=el("span","guide-combo");
     column.append(holder(h.combo),el("small","","CB額別 ›"));
@@ -245,8 +246,8 @@ export function renderGuide(ui,state,list,restore) {
     row.dataset.combo=e.combo.name;
     hands.append(row);
   }
-  panel.append(note("通常表とは別に、BBの初手をチェックに固定。リバーのベットなしから"+ui.later+"%ありへの変化です。"),main,
-    overviewBox,note(bb?"BBのレイズ率は、各手でCBを受けた場合の割合です。受ける額の違いも含みます。":"BBのレイズ率はCBを受けた場合の割合です。"),categories);
+  panel.append(note("フロップはBBのチェックで固定です。リバーでベットできない場合と、ポットの"+ui.later+"%を打てる場合を比べます。"),main,
+    overviewBox,note("BBのレイズ率は、BTNのCBに対してレイズを返す割合です。"+(bb?"ハンド別の集計には、BTNが各サイズのCBを打つ頻度も反映しています。":"")),categories);
   if (section.groups.includes("FD")) panel.append(note("「FD」の行にはナッツFDとコンボドローを含めません。"));
   panel.append(el("p","guide-detail",section.detail),hands);
   const related=find(chapter.related);
