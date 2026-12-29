@@ -692,13 +692,37 @@ button.guide-row:hover {background:#223044}
   .guide-row small {font-size:.72rem}
 }
 #families #boards {color:var(--mint);border-left:1px solid var(--edge);border-radius:0}
-#families #tripleDraw {display:grid;place-items:center;color:var(--mint);border-left:1px solid var(--edge);
-  height:33px;text-decoration:none;padding:0 10px;font-size:.87rem;font-weight:650}
-#tripleDraw:hover {background:#26384e}
+#gameName {white-space:nowrap;font-size:1rem;font-weight:650;letter-spacing:0;margin:0}
+.gamePick {display:flex;gap:10px;align-items:center;min-height:40px;white-space:nowrap;color:var(--white)}
+.gamePick::after {content:"";width:7px;height:7px;border:solid var(--mint);border-width:0 2px 2px 0;
+  transform:translateY(-2px) rotate(45deg);margin-right:2px}
+.gamePick:hover,body:has(#gameChoices:popover-open) .gamePick {color:var(--mint)}
+body:has(#gameChoices:popover-open) .gamePick::after {transform:translateY(2px) rotate(225deg)}
+#gameChoices {position:fixed;inset:auto;margin:0;width:min(270px,calc(100vw - 68px));padding:6px;
+  border:1px solid #42546b;border-radius:12px;background:#151e2b;color:var(--white);box-shadow:0 10px 34px #04080fc9}
+#gameChoices>span {display:block;color:var(--muted);padding:6px 10px 8px;font-size:.88rem}
+#gameChoices .gameOption {display:grid;align-content:center;text-decoration:none;padding:9px 34px 9px 10px;
+  border-radius:7px;color:var(--white);position:relative;gap:1px}
+.gameOption strong {font-weight:650}
+.gameOption small {font-size:.86rem;color:var(--soft)}
+#gameChoices .gameOption[aria-current] {background:var(--tint);color:var(--mint)}
+.gameOption[aria-current]::after {content:"✓";position:absolute;right:14px;align-self:center;font-size:1.1rem}
+#gameChoices a::after {content:"›";font-size:1.4rem;position:absolute;right:14px;align-self:center;color:var(--soft)}
+#gameChoices a:is(:hover,:focus-visible) {background:#253347;outline:2px solid var(--mint);outline-offset:-1px}
+@media(max-width:600px) {
+  .topbar:has(#gameName) .brand {font-size:0;gap:0}
+  .td .topbar #gameName {font-size:.94rem;padding:0}
+  #gameName {font-size:.94rem}
+  .gamePick {gap:6px}
+  .gamePick::after {width:6px;height:6px}
+}
+@media(max-width:380px) {
+  #gameName,.td .topbar #gameName {font-size:.87rem}
+}
 @media(min-width:991px) and (max-width:1200px) {
-  .topbar:has(#tripleDraw) {gap:8px}
-  #families:has(#tripleDraw) {margin-left:0}
-  #families:has(#tripleDraw) button {padding-inline:6px}
+  .topbar:has(#gameName) {gap:8px}
+  #families {margin-left:0}
+  #families:has(#boards:not([hidden])) button {padding-inline:6px}
 }
 @media(max-width:1410px) {
   #families:has(#boards:not([hidden])) .family-extra {display:none}
@@ -708,7 +732,6 @@ button.guide-row:hover {background:#223044}
   .topbar:has(#boards:not([hidden])) #model span {display:none}
 }
 @media(max-width:600px) {
-  #families #tripleDraw {height:29px;font-size:.77rem;padding-inline:3px}
   #families:has(#boards:not([hidden])) button {padding:0;min-width:0}
   .topbar:has(#boards:not([hidden])) #model span {display:inline}
 }

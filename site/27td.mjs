@@ -11,8 +11,7 @@ const bundle=async name=>(await build({entryPoints:[source(name)],bundle:true,fo
 const target=resolve(process.argv[2]??"artifacts/27td/27TD.html");
 assert(target.toLowerCase().endsWith(".html"),"Specify a new HTML file");
 const icon="data:image/svg+xml;base64,"+(await readFile(source("mark.svg"))).toString("base64");
-let page=(await readFile(source("27td.html"),"utf8")).replaceAll("./mark.svg",icon)
-  .replace('<a class="brand" href="./">','<span class="brand">').replace('NP Solver</a>','NP Solver</span>');
+let page=(await readFile(source("27td.html"),"utf8")).replaceAll("./mark.svg",icon);
 for (const [link,name] of page.matchAll(/<link rel="stylesheet" href="\.\/([^"]+)">/g)) {
   const css=await bundle(name);
   page=page.replace(link,()=>"<style>"+css+"</style>");

@@ -4,12 +4,14 @@ import {defaults,levels,options,seats} from "./td-solver.js";
 import {examples} from "./td-study.js";
 import {actionName,actionText,bb,pct,stage} from "./td-text.js";
 import {actionLabel,handPicker,option,renderHand,tags} from "./td-hand.js";
+import {gameSwitch} from "./game-switch.js";
 
 const $=q=>document.querySelector(q);
 let worker,serial=0,timer,toastTimer,result,request,settings={...defaults},mask;
 let band=null, page=0, pendingRow;
 const screen=$("#screen");
 const offline=$("#td-engine");
+if (!offline) gameSwitch("draw");
 const source=offline ? URL.createObjectURL(new Blob([offline.textContent],{type:"text/javascript"})) :
   new URL("./td-worker.js",location.href);
 if (offline) {

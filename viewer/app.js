@@ -5,7 +5,9 @@ import {
 } from "./strategy.js";
 import { defense, benchmark, compareToCall } from "./defense.js";
 import { sizePanel, guidePanel } from "./sizes.js";
+import { gameSwitch } from "./game-switch.js";
 
+gameSwitch("holdem");
 const $ = q => document.querySelector(q);
 const main = $("main");
 const dialog = $("dialog");

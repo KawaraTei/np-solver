@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0d121c">
   <meta name="color-scheme" content="dark">
-  <title>NP Solver｜プリフロップ</title>
+  <title>ホールデムのプリフロップ｜NP Solver</title>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./theme.css">
   <script type="module" src="./app.js"></script>
@@ -25,6 +25,7 @@
   <header>
     <div class="wrap topbar">
       <div class="brand"><img src="./mark.svg" alt="">NP Solver</div>
+      <span id="gameName">ホールデム</span>
       <span id="game"></span>
       <div id="families" role="group" aria-label="計算の種類" class="segments small" hidden>
         <button id="field" hidden></button>
@@ -32,7 +33,6 @@
         <button id="multi"><span class="family-extra"><span class="long-label">コールド</span>コール・</span>スクイーズ</button>
         <button id="boards" hidden title="ポストフロップのアクション表">ボード別</button>
         <button id="river" aria-haspopup="dialog">リバー<span class="family-extra">解析</span></button>
-        <a href="./27td.html" id="tripleDraw" title="2-7 トリプルドロー">27TD</a>
       </div>
       <div class="tools">
         <button id="guide" hidden aria-haspopup="dialog" aria-label="100bbのサイズ早見表">サイズ表</button>
