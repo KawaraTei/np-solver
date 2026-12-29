@@ -7,3 +7,4 @@ library/
 *.user
 *.tmp
 node_modules/
+__pycache__/

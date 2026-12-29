@@ -1,0 +1,50 @@
+// Optional external validation. Do not copy individual chart rows into
+// the exported summaries or use them when building continuation prices.
+import assert from "node:assert/strict";
+import {readFile,writeFile} from "node:fs/promises";
+import {join} from "node:path";
+import {classes} from "../viewer/river-cards.js";
+import {firstMix} from "../viewer/strategy.js";
+import {actionTotals,rangeOverlap} from "./hand-groups.mjs";
+import baseline from "../benchmarks/nl50-100.json" with {type:"json"};
+
+const [root,observations,batch="models"]=process.argv.slice(2);
+if(!root || !observations) throw Error("node tools/feedback-overlap.mjs <folder> <measured charts.json>");
+const {source,spots}=JSON.parse(await readFile(observations));
+const {profiles,source:digest}=JSON.parse(await readFile(join(root,"pf",batch+".scores.json")));
+const ref=JSON.parse(await readFile(join(root,"pf","reference.json")));
+assert.deepEqual(source,baseline.source);
+assert.equal(digest,baseline.revisions["BTN.SB.BB.joint"]);
+assert.equal(digest,ref.source);
+assert.deepEqual(ref.hands,classes);
+const comparison={};
+for(const spot of ["BTN","BTN-SB","BTN-BB"]) {
+  const current=baseline.report.find(r=>r.spot===spot);
+  comparison[spot]={};
+  for(const [key,p] of Object.entries(profiles)){
+    const node=p.nodes.find(n=>n.id===current.id);
+    const {observed,model,scores,rows}=rangeOverlap(classes,spots[spot],i=>firstMix(node,i),spot);
+    if(key==="base") for(const [group,values] of Object.entries({observed,model,scores}))
+      values.forEach((v,i)=>assert(Math.abs(v-current[group][i])<.000001,spot+" "+group));
+    comparison[spot][key]={model,scores};
+    if(spot==="BTN-BB") {
+      // The group is determined by the original solve, before using the
+      // external chart. Each error is a fraction of all 1,326 combos.
+      const error=[0,0];
+      for(const [i,row] of rows.entries()) error[ref.reference.reach[0][i]>0?0:1]+=row.diff;
+      assert(Math.abs(error[0]+error[1]+scores[0]-1)<.0001);
+      comparison[spot][key].errorByReach=error;
+      // Keep opposite mistakes on different hands separate. Extra calls
+      // on one hand do not make up for missed calls on another hand.
+      const totals=sign=>model.map((_,i)=>actionTotals(rows,i,sign).combos/1326);
+      const excess=totals(1),shortfall=totals(-1);
+      assert(Math.abs(excess.reduce((a,b)=>a+b)+scores[0]-1)<.0001);
+      for(const [j,x] of excess.entries())
+        assert(Math.abs(x-shortfall[j]-(model[j]-observed[j]))<1e-8);
+      Object.assign(comparison[spot][key],{excess,shortfall});
+    }
+    if(!key.startsWith("fit"))
+      console.log(spot,key,scores.map(v=>v==null?"-":(100*v).toFixed(2)).join(" "));
+  }
+}
+await writeFile(join(root,batch+".overlap.json"),JSON.stringify({source,digest,comparison}));
