@@ -129,9 +129,11 @@ export class RangeView {
 
   rows() {
     const {actions,deck,range,equity,mode,d}=this;
-    const {street}=this.position, {group}=street.round;
+    const {street,node}=this.position, {group}=street.round;
     const groups=new Map(), count=actions.length;
     const denominator=mode==="keep" ? actions[d].frequency : 1;
+    const payoff=node?.draw && actions.map((a,i)=>mode!=="keep" || i===d ?
+      this.model.drawPayoff(street.round,i,a.continuation) : null);
     for (let h=0;h<H;h++) {
       if (!range[h]) continue;
       const key=this.key(h), g=group[h], w=this.weight(h);
@@ -155,7 +157,7 @@ export class RangeView {
       for (let i=0;i<count;i++) {
         const p=range[h]*actions[i].mix[g];
         row.mix[i]+=p;
-        if (mode!=="keep" || i===d) row.ev+=p*actions[i].ev[g];
+        if (mode!=="keep" || i===d) row.ev+=p*(payoff ? payoff[i](h) : actions[i].ev[g]);
       }
       if (!count && equity) row.ev+=w*(equity.win[g]+.5*equity.tie[g]);
     }

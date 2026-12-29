@@ -110,6 +110,20 @@ near(mixed.detail.vs[1].ev[15],reply.holds[15].ev);
 assert.deepEqual(mixed.detail.vs[1].mix,reply.mix);
 const pat=new RangeView(study,initial,{d:0});
 assert.notEqual(pat.key(id("75432")),pat.key(id("7s5s4s3s2s")));
+// All suit variants of an all-spade flush are equivalent. Its displayed
+// pat EV must not be diluted by different hands in the same training group.
+const patRows=pat.rows();
+for (const hand of ["7s5s4s3s2s","9s8s7s6s5s"]) {
+  const selected=pat.detail(hand);
+  near(patRows.find(row=>row.key===selected.key).ev,selected.holds[31].ev);
+}
+const madeRows=new RangeView(study,initial,{mode:"made"}).rows();
+const reach=aggregate(initial.ranges[1],initial.street.round.group,initial.street.round.n);
+const value=(a,g)=>a.mix[g]*a.ev[g];
+const groupEV=total(reach.map((p,g)=>p*total(initial.node.actions.map(a=>value(a,g)))));
+near(total(madeRows.map(row=>row.share*row.ev)),groupEV);
+near(total(mixed.rows.map(row=>row.share*row.ev))*mixed.actions[1].frequency,
+  total(reach.map((p,g)=>p*value(initial.node.actions[1],g))));
 near(total(mixed.rows.map(r=>r.share)),1);
 near(total(mixed.rows.map(r=>r.weight*r.mix[1])),mixed.actions[1].frequency);
 near(total(mixed.detail.mix),1);

@@ -155,6 +155,27 @@ function transitions(deck,policy,current,next,hist,range,reach) {
   return matrix;
 }
 
+// The acting player has already paid any earlier bets. Each continuation
+// gives their expected return after a particular public exchange count.
+function completionSum(round,values) {
+  const {hist,next}=round;
+  return subset=>{
+    let sum=0;
+    for (let i=0,off=subset*next.n;i<next.n;i++) sum+=hist[off+i]*values[i];
+    return sum;
+  };
+}
+
+function holdValue(deck,h,k,pat,sumFor) {
+  const d=drawCount[k];
+  let sum=d&1 ? -pat : pat;
+  for (let j=k;j<31;j=(j+1)|k) {
+    const x=sumFor(deck.sub[h*31+j]);
+    sum+=((d-drawCount[j])&1) ? -x : x;
+  }
+  return sum/combinations[d];
+}
+
 export class TripleDrawModel {
   constructor() {
     this.deck=new DrawDeck();
@@ -194,24 +215,26 @@ export class TripleDrawModel {
     return result;
   }
 
-  // Evaluate every possible keep for the selected five cards against
-  // the same continuation as the group strategy, without bucketing them.
+  // A displayed row can cut across training groups. Compute its EV using
+  // each actual hand rather than attributing the group average to every
+  // member. Reuse one total per subset across the entire range.
+  drawPayoff(round,d,values) {
+    const {deck}=this, {group}=round.next;
+    if (!d) return h=>values[group[h]];
+    const sum=completionSum(round,values), totals=vector(deck.partialWeight.length);
+    for (let i=0;i<totals.length;i++) totals[i]=sum(i);
+    const subtotal=i=>totals[i], keep=round.policy.keep.subarray(d*H);
+    return h=>holdValue(deck,h,keep[h],values[group[h]],subtotal);
+  }
+
+  // For just one hand it is faster to evaluate only its own subsets.
   holds(round,h,continuation) {
-    const {hist,next,policy}=round;
+    const {next,policy}=round;
     const hits=this.low.map(({flags,sums})=>this.deck.expectation(h,sums,flags[h]));
-    const ev=vector(32);
-    for (let k=0;k<32;k++) {
-      const d=drawCount[k], v=continuation[d];
-      let sum=d&1 ? -v[next.group[h]] : v[next.group[h]];
-      for (let j=k;j<31;j=(j+1)|k) {
-        const off=this.deck.sub[h*31+j]*next.n;
-        let x=0;
-        for (let i=0;i<next.n;i++) x+=hist[off+i]*v[i];
-        sum+=((d-drawCount[j])&1) ? -x : x;
-      }
-      ev[k]=sum/combinations[d];
-    }
-    return Array.from(ev,(v,k)=>({k,d:drawCount[k],ev:v,
-      used:policy.keep[drawCount[k]*H+h]===k, low:hits.map(a=>a[k])}));
+    const sums=continuation.map(v=>completionSum(round,v));
+    return Array.from(drawCount,(d,k)=>({
+      k,d,ev:holdValue(this.deck,h,k,continuation[d][next.group[h]],sums[d]),
+      used:policy.keep[d*H+h]===k, low:hits.map(a=>a[k])
+    }));
   }
 }
