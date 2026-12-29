@@ -26,6 +26,23 @@ function checkOpening(street,start,row) {
 // A rebuild of the original book cannot silently point at an older solve.
 export async function viewerBoards(library,catalog,strict) {
   const result=await boardCatalog(library,catalog,strict);
+  const feedback=join(library,"feedback.json");
+  if (result && existsSync(feedback)) {
+    const study=JSON.parse(await readFile(feedback));
+    if(study.source===result.book.source && study.config===result.book.config) {
+      assert(study.version===1 && study.files.includes(study.file));
+      for(const name of study.files) {
+        assert(boardFile.test(name) && !result.names.has(name));
+        result.names.add(name);
+      }
+      if(strict) {
+        const report=JSON.parse(gunzipSync(await boardBytes(library,study.file)));
+        assert.equal(report.source,study.source);
+        assert.deepEqual([...report.boards.map(b=>b.file),study.file],study.files);
+      }
+      result.book.feedback={file:study.file,count:study.files.length-1};
+    } else if(strict) throw Error("Rebuild the postflop feedback study for the current ranges.");
+  }
   const path=join(library,"runouts.json");
   if (!result || !existsSync(path)) return result;
   const manifest=JSON.parse(await readFile(path));

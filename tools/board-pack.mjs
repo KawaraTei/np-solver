@@ -48,6 +48,13 @@ function auditLoss(indices,weights,ids) {
   return lost/total;
 }
 
+export function frequencyWords(mix) {
+  near(sum(mix),1);
+  const p = mix.map(v => Math.round(v*65535));
+  p[mix.indexOf(Math.max(...mix))] += 65535-sum(p);
+  return p;
+}
+
 function table(ids, n, floatEv) {
   assert(n.actions.length <= 8);
   const peak = Math.max(...n.mass);
@@ -64,9 +71,7 @@ function table(ids, n, floatEv) {
       continue;
     }
     const mix = n.actions.map(a => a.mix[k]);
-    near(sum(mix),1);
-    const p = mix.map(v => Math.round(v*65535));
-    p[mix.indexOf(Math.max(...mix))] += 65535-sum(p);
+    const p = frequencyWords(mix);
     const mask = p.reduce((f,v,j)=>v ? f | (1<<j) : f,0);
     data[i++] = mask;
     for (const [j,v] of p.entries()) if (v && mask>>(j+1)) i = data.writeUInt16LE(v,i);

@@ -173,6 +173,7 @@ function compareBoards() {
 }
 function picker() {
   const controls=el("div","board-menu");
+  if (book.feedback) controls.append(button($("#feedbackLink").textContent,()=>$("#feedbackLink").click(),"compare-link"));
   if (!$("#guideList").hidden) controls.append(button($("#guideList").textContent,()=>openGuide(true),"compare-link"));
   controls.append(button($("#compareBoards").textContent+" ›",compareBoards,"compare-link"));
   if (!$("#horizonList").hidden) controls.append(button($("#horizonList").textContent,()=>openComparison(),"compare-link"));
@@ -476,6 +477,10 @@ function render(pick) {
   $("#picker span").textContent=example.type;
   $("#picker").setAttribute("aria-label",example.type+"　ボードを選択");
   $("#examples").replaceChildren(list());
+  if (book.feedback) {
+    $("#feedbackLink").hidden=false;
+    $("#feedbackLink").textContent=book.feedback.count+"フロップの比較 ›";
+  }
   $("#guideList").hidden=!book.boards.some(reading);
   $("#horizonList").hidden=!experiments.some(e=>book.boards.some(b=>b[e.file]));
   $("#horizon").hidden=!experiments.some(e=>example[e.file]) || depth!==0;

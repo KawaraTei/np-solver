@@ -305,6 +305,8 @@ button.break-row span:first-child {padding-inline:8px 0;border-left:5px solid va
 #qualityPanel .compare-link,#horizonList,#costList {margin:4px 0 0;display:block}
 #horizonList {margin:-6px 14px 6px}
 #guideList {margin:-5px 14px 7px}
+#feedbackLink {display:flex;align-items:center;justify-content:center;margin:-6px 14px 8px;text-decoration:none}
+#feedbackLink:hover {text-decoration:underline}
 .board-menu {display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:10px}
 .board-menu button {text-align:left;min-height:42px;margin:0;padding:4px 8px;background:#1d2d40;border-radius:6px}
 .board-menu .compare-link {min-height:42px;font-size:.84rem}

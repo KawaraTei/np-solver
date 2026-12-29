@@ -26,6 +26,7 @@ const assets = ["index.html", "mark.svg", "app.js", "strategy.js", "defense.js",
   "runout-data.js", "runouts.html", "runouts.css", "runouts.js", "runout-report.js", "runout-notes.js",
   "runout-examples.js", "runout-actions.js", "runout-solve.js",
   "board-horizon.js", "board-compare.js", "board-blockers.js", "board-cost.js", "board-cost-hands.js",
+  "feedback.html", "feedback.css", "feedback.js", "feedback-data.js",
   "board-guide.js", "board-notes.js", "board-import.js", "hand-history.js", "history-match.js", "history-line.js"];
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml" };
 const [cmd, folder = "library", arg] = process.argv.slice(2);

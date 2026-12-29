@@ -55,6 +55,10 @@ if (boards) {
   const paired = book.boards.filter(b=>b[mode.file]);
   const files = new Set([book[mode.profiles], book[mode.hands], ...paired.map(b=>b[mode.file])].filter(Boolean));
   result.boards.threeSizesIncluded = {count:paired.length, ...total([...files].map(k=>sizes.get(k)))};
+  if (book.feedback) {
+    const manifest=JSON.parse(await readFile(join(library,"feedback.json")));
+    result.boards.feedbackIncluded={count:book.feedback.count,...total(manifest.files.map(k=>sizes.get(k)))};
+  }
   if (boards.runouts) result.boards.runoutsIncluded = {
     count:book.boards.filter(b=>b.runoutFile).length,...total([...boards.runouts].map(k=>sizes.get(k)))
   };
