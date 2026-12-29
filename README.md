@@ -1,5 +1,7 @@
 # NP Solver
 
+**[2-7 トリプルドロー（27TD）](docs/27td.md)** もローカルで計算できます。ビュアー上部の「27TD」から、ヘッズアップの固定リミットで配札から最終ベットまで進めます。交換枚数と残すランクでレンジを絞り、スート付きの5枚で交換ごとのEVやローができる確率を比較できます。ホールデムの事前計算は不要です。
+
 NLテキサスホールデムの局面をPCで計算し、[ブラウザで閲覧](https://np-preflop.hiyoko-typing.chatgpt.site/)できます。公開版にはプリフロップの戦略・EVと、[BTN対BBの13ボード](https://np-preflop.hiyoko-typing.chatgpt.site/boards.html)を収録しています。フロップからリバーまで進み、双方のレンジを手直しして[リバーを解析](docs/river.md)できます。
 
 [ターン・リバー比較](https://np-preflop.hiyoko-typing.chatgpt.site/runouts#k-nine/As/2c/0)では、13フロップでターン49枚と続くリバー48枚を選べます。13×13のアクション表からベットやレイズをたどり、手札・スート別の頻度とEVを確認できます。同じリバーでターンの両者チェックとベット・コールを比べるには、上部で経路を切り替えます。[実例と再計算手順](docs/runouts.md)
@@ -18,6 +20,10 @@ NLテキサスホールデムの局面をPCで計算し、[ブラウザで閲覧
 標準の6人卓NL50は、17スタック × 9種類と100bbの詳細4種類で157条件です。初回の共通キャッシュは約3.72GiBです。100bbの詳細は1条件でも数時間かかる場合があります。短時間で試すなら[計算対象を絞れます](#コマンドと再計算)。
 
 ## 使い始める
+
+27TDだけを使う場合は、Node.jsで `node tools/viewer.mjs serve library 7361` を実行し、[27TDを開きます](http://127.0.0.1:7361/27td.html)。[単体HTMLの作成と近似の範囲](docs/27td.md)も参照してください。
+
+### ホールデム
 
 Windowsでは [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) と [Node.js](https://nodejs.org/) が必要です。開発時は .NET SDK 10.0.300 と Node.js 24 を使いました。
 
