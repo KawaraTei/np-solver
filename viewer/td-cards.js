@@ -51,6 +51,9 @@ export function lowScore(hand) {
 }
 export const category = score => score>>>20;
 export const high = score => (score>>>16)&15;
+export const madeBand = (type,rank) => type ? 4 : Math.min(rank-7,3);
+export const madeBands = ["7ハイ","8ハイ","9ハイ","T〜Aハイ","ペアなど"];
+export const shapeBands = ["パット","1枚","2枚","3枚","4枚以上"];
 export function madeName(score) {
   return category(score) ? handTypes[category(score)] : ranks[high(score)-2]+"ハイ";
 }
@@ -79,6 +82,25 @@ function excludeDiscards(s) {
   for (let bit=1;bit<32;bit*=2)
     for (let base=0;base<32;base+=2*bit)
       for (let k=base;k<base+bit;k++) s[k]-=s[k+bit];
+}
+
+// Each bit in a 4 x 4 mask forbids one assignment of an opponent suit
+// to a physical suit. Count all permutations avoiding the forbidden bits.
+// Even when suits coincide in an orbit, all its hands occur equally often.
+const suitPermutations=[];
+for (let a=0;a<4;a++) for (let b=0;b<4;b++) if (b!==a)
+  for (let c=0;c<4;c++) if (c!==a && c!==b) {
+    const d=6-a-b-c;
+    suitPermutations.push((1<<a)|(16<<b)|(256<<c)|(4096<<d));
+  }
+const survival=new Float64Array(65536).fill(-1);
+function compatible(banned) {
+  if (survival[banned]<0) {
+    let count=0;
+    for (const mask of suitPermutations) if (!(mask&banned)) count++;
+    survival[banned]=count/suitPermutations.length;
+  }
+  return survival[banned];
 }
 
 export class DrawDeck {
@@ -145,6 +167,21 @@ export class DrawDeck {
     if (h==null) throw Error("手札を確認してください");
     const suits=[0,1,2,3].sort((a,b)=>bits[b]-bits[a]);
     return {h, hand:Array.from(this.hand(h), c=>(c&~3)+suits[c&3])};
+  }
+
+  // Exact removal for a single inspected hand against the opponent's
+  // marginal range. This diagnostic never changes the trained strategies.
+  unblocked(hand) {
+    const conflict=new Uint16Array(52);
+    for (const card of hand)
+      for (let s=0;s<4;s++) conflict[(card&~3)+s]|=1<<(4*s+(card&3));
+    const out=vector(handCount);
+    for (let h=0,i=0;h<handCount;h++) {
+      let banned=0;
+      for (let j=0;j<5;j++) banned|=conflict[this.cards[i++]];
+      out[h]=compatible(banned);
+    }
+    return out;
   }
 
   // Sum over all completions of each *physical* subset. An orbit may

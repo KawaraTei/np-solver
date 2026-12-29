@@ -1,4 +1,4 @@
-import { category, handCount as H, high, names, parseHand, rankText, vector } from "./td-cards.js";
+import { category, drawCount, handCount as H, high, madeBand, names, parseHand, rankText, vector } from "./td-cards.js";
 import { normalize, TripleDrawModel } from "./td-model.js";
 import { forecasts, options, StreetSolver } from "./td-solver.js";
 
@@ -7,7 +7,7 @@ export const examples=[
   {path:"rc2",label:"第1ドロー・BBが2枚",hand:"Ks7h5d3c2s"},
   {path:"rc21xbc1",label:"第2ドロー・BBが1枚",hand:"9s7h5d3c2s"},
   {path:"rc21xbc11xx",label:"第3ドロー・両者チェック",hand:"9s7h5d3c2s"},
-  {path:"rc21xbc11xx10",label:"最終ベット・BBが1枚、BTNはパット",hand:"8s7h5d3c2s"}
+  {path:"rc21xbc11xx11",label:"最終ベット・両者1枚交換",hand:"8s7h5d3c2s"}
 ];
 
 function after(range,group,mix) {
@@ -63,11 +63,12 @@ export class Study {
     if (this.position?.path===path) return this.position;
     const {deck}=this.model, history=[];
     let ranges=[deck.uniform,deck.uniform], pot=1.5, probability=1;
-    let street=this.street(3,"",ranges.slice(),pot,progress), node=street.root, end=null;
+    let street=this.street(3,"",ranges.slice(),pot,progress), node=street.root, end=null, prior;
     for (let i=0;i<path.length;i++) {
       const edge=node?.actions.find(a=>a.code===path[i]);
       if (!edge) throw Error("この計算条件では選べないアクションです");
       const {actor,r,draw}=node, {group,policy}=street.round;
+      prior=node;
       history.push({path:path.slice(0,i),r,actor,draw,...publicAction(edge)});
       probability*=edge.frequency;
       ranges[actor]=after(ranges[actor],group,edge.mix);
@@ -84,13 +85,13 @@ export class Study {
         if (!node) end=edge.code==="f" ? "fold" : "show";
       }
     }
-    this.position={path,ranges,history,pot,probability,street,node,end};
+    this.position={path,ranges,history,pot,probability,street,node,prior,end};
     return this.position;
   }
 }
 
 function groupKey(deck,round,h,mode,d) {
-  if (mode==="made") return deck.order[h];
+  if (mode==="made" || mode==="keep" && !d) return deck.order[h];
   const k=mode==="keep" ? round.policy.keep[d*H+h] : round.policy.best[h];
   return rankText(deck.hand(h),k);
 }
@@ -103,7 +104,7 @@ function groupRow(key,n) {
 // The mix within a row uses all eligible hands before that decision.
 // Keeping these denominators separate avoids counting one mixed hand twice.
 export class RangeView {
-  constructor(study,position,{mode,d=1,seat=0}={}) {
+  constructor(study,position,{mode,d,seat=0}={}) {
     const {street,node,ranges,end}=position;
     const {round}=street, {deck}=study.model;
     this.model=study.model;
@@ -112,6 +113,7 @@ export class RangeView {
     this.actor=node?.actor ?? (seat===1?1:0);
     this.range=ranges[this.actor];
     this.mode=mode==="made" || !round.r || end ? "made" : node.draw ? "keep" : "shape";
+    this.autoDraw=d==null;
     this.d=Number.isInteger(d) && d>=0 && d<=5 ? d : 1;
     this.actions=node?.actions ?? [];
     if (end==="show" || !round.r && !end) this.equity=equity(deck,this.range,ranges[1-this.actor]);
@@ -136,7 +138,7 @@ export class RangeView {
       let row=groups.get(key);
       if (!row) {
         row=groupRow(key,count);
-        if (mode==="made") {
+        if (typeof key==="number") {
           const score=deck.score[h];
           row.type=category(score);
           row.high=high(score);
@@ -190,6 +192,36 @@ export class RangeView {
     return [...rows.values()].sort((a,b)=>b.weight-a.weight);
   }
 
+  // A snapshot of the opponent now. In position, the BB has already
+  // exchanged cards. Do not use the BTN's as yet unchosen draw count.
+  blockers(h) {
+    const {deck,position,actor}=this;
+    const range=position.ranges[1-actor];
+    const remaining=position.street.round.r-(position.node?.draw && actor===1 ? 1 : 0);
+    const best=this.model.policy[remaining].best;
+    const available=deck.unblocked(deck.hand(h));
+    const before=vector(5), after=vector(5), shape=vector(5), shapeAfter=vector(5);
+    let mass=0, equity=0;
+    for (let j=0;j<H;j++) {
+      const p=range[j], w=p*available[j], score=deck.score[j];
+      const band=madeBand(category(score),high(score));
+      before[band]+=p;
+      after[band]+=w;
+      mass+=w;
+      if (best) {
+        const d=Math.min(4,drawCount[best[j]]);
+        shape[d]+=p;
+        shapeAfter[d]+=w;
+      }
+      if (this.equity) equity+=w*(score>deck.score[h] ? 1 : score===deck.score[h] ? .5 : 0);
+    }
+    if (!mass) return {mass};
+    const data={mass,remaining,before,after:normalize(after)};
+    if (best) Object.assign(data,{shape,shapeAfter:normalize(shapeAfter)});
+    if (this.equity) data.equity=equity/mass;
+    return data;
+  }
+
   detail(input) {
     const {deck,actions,range,position,equity}=this;
     const {round}=position.street;
@@ -200,16 +232,36 @@ export class RangeView {
     const g=round.group[h], order=deck.order[h];
     const mix=actions.map(e=>e.mix[g]), ev=actions.map(e=>e.ev[g]);
     const selected={h,order,key:this.key(h),cards:hand.map(c=>names[c]),score:deck.score[h],
-      share:range[h],weight:this.weight(h),mix,ev,ratio:range[h]/deck.uniform[h]};
+      share:range[h],weight:this.weight(h),mix,ev,ratio:range[h]/deck.uniform[h],
+      blockers:this.blockers(h)};
     if (equity) Object.assign(selected,{win:equity.win[order],tie:equity.tie[order]});
     if (position.node?.draw) {
       selected.holds=this.model.holds(round,h,actions.map(a=>a.continuation));
-    } else if (round.r) selected.keep=round.policy.best[h];
+      if (this.actor===1) {
+        // The BTN knows the BB's count but cannot see the cards drawn.
+        // Compare the same five, without filtering by a later BTN action.
+        selected.vs=position.prior.actions.map(edge=>{
+          const replies=edge.child.actions;
+          const holds=this.model.holds(round,h,replies.map(a=>a.continuation));
+          return {frequency:edge.frequency,mix:replies.map(a=>a.mix[g]),
+            range:replies.map(a=>a.frequency),ev:holds.map(x=>x.ev)};
+        });
+      }
+    } else if (round.r) {
+      selected.keep=round.policy.best[h];
+      selected.low=this.model.low.map(({flags,sums})=>deck.expectation(h,sums,flags[h])[selected.keep]);
+    }
     return selected;
   }
 
   report(input) {
     const {path,pot,node,history,probability,end,street}=this.position;
+    if (this.mode==="keep" && this.autoDraw && input!=null) {
+      const h=typeof input==="string" ? this.deck.identify(parseHand(input)).h : input;
+      const g=street.round.group[h];
+      const mix=this.actions.map(a=>a.mix[g]);
+      this.d=mix.indexOf(Math.max(...mix));
+    }
     const rows=end==="fold" ? [] : this.rows();
     const result={rows,path,pot,history,probability,end,actor:this.actor,mode:this.mode,d:this.d,
       r:street.round.r,draw:!!node?.draw,actions:this.actions.map(publicAction),status:street.status};
