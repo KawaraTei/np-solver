@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d121c">
+  <meta name="color-scheme" content="dark">
+  <title>2-7 トリプルドロー｜NP Solver</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./theme.css">
+  <link rel="stylesheet" href="./river.css">
+  <link rel="stylesheet" href="./27td.css">
+  <script type="module" src="./27td.js"></script>
+</head>
+<body class="td">
+<header>
+  <div class="wrap topbar">
+    <a class="brand" href="./"><img src="./mark.svg" alt="">NP Solver</a>
+    <h1>2-7 トリプルドロー</h1>
+    <span class="structure">ヘッズアップ・固定リミット</span>
+    <nav class="tools" aria-label="解析メニュー">
+      <button id="settings" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3m4 0h11M3 18h11m4 0h3M3 12h8m4 0h6"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="18" r="2"/><circle cx="13" cy="12" r="2"/></svg>
+        計算条件
+      </button>
+      <button id="shareLink" aria-label="局面のリンクをコピー" title="局面のリンクをコピー" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 8 3-3a4.25 4.25 0 0 1 6 6l-3 3M8 10l-3 3a4.25 4.25 0 0 0 6 6l3-3m-5-1 6-6"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <div id="loadingBox" role="status">
+    <span id="progressText">計算を準備しています…</span>
+    <progress></progress>
+    <button id="stop">中止</button>
+  </div>
+  <div id="problem" role="alert" hidden></div>
+  <div id="screen" hidden>
+    <nav class="pathbar" aria-label="アクション履歴">
+      <button id="back" aria-label="1つ前の判断に戻る" title="1つ前の判断に戻る">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5-6 6 6 6M4 11h11a5 5 0 0 1 5 5v3"/></svg>
+      </button>
+      <select id="examples" aria-label="局面例を開く"><option value="">局面例</option></select>
+      <div id="trail"></div>
+    </nav>
+    <section id="decision" aria-label="現在の局面">
+      <div class="turn">
+        <h2 id="phase"></h2>
+        <div id="potSize"></div>
+      </div>
+      <div id="actions"></div>
+    </section>
+    <div id="warning" hidden></div>
+    <div id="mobileTabs" class="segments">
+      <button id="showRange">レンジ</button><button id="showHand">手札</button>
+    </div>
+    <div id="columns">
+      <section id="rangePanel" class="pane" aria-label="レンジ表">
+        <div class="pane-head">
+          <h2 id="rangeTitle"></h2>
+          <div class="segments small" id="modes" role="group" aria-label="レンジの分類">
+            <button id="byDraw">残すカード</button>
+            <button id="byMade">現在の役</button>
+          </div>
+        </div>
+        <p id="bandTitle" hidden></p>
+        <div id="bands" role="group" aria-label="レンジの構成"></div>
+        <div class="filters">
+          <select id="grouping" aria-label="表示するグループ"></select>
+          <label class="search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
+            <input id="filter" type="search" maxlength="10" placeholder="ランクで絞る" aria-label="ランクで絞る" autocomplete="off" spellcheck="false">
+          </label>
+          <select id="sorting" aria-label="並び順"></select>
+          <button id="help" title="レンジ表の読み方" aria-label="レンジ表の読み方" aria-haspopup="dialog">?</button>
+        </div>
+        <div id="rangeHead" class="range-line"></div>
+        <div id="rangeList"></div>
+        <div class="table-foot">
+          <span id="rowCount"></span>
+          <label id="minor"><input type="checkbox" id="allShares">0.01%未満も表示</label>
+          <button id="locateRow" hidden>選択行へ</button>
+        </div>
+        <p id="groupCaption"></p>
+      </section>
+      <section id="handPanel" class="pane" aria-label="手札の詳細">
+        <div class="pane-head">
+          <h2 id="handTitle"></h2>
+          <select id="variants" aria-label="同じグループの5枚"></select>
+          <button class="edit" id="change" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 14 11-11 5 5-11 11-6 1 1-6ZM13 6l5 5"/></svg>手札を指定
+          </button>
+        </div>
+        <div class="five-line">
+          <div id="five"></div>
+          <div id="handStatus"></div>
+        </div>
+        <p id="rare" hidden></p>
+        <div id="handRows"></div>
+        <div id="drawResult"></div>
+        <details id="vs" hidden>
+          <summary>BBの交換枚数別に比較</summary>
+          <div id="vsRows"></div>
+        </details>
+        <details id="blockers">
+          <summary></summary>
+          <div id="blockerRows"></div>
+        </details>
+        <p id="handNote"></p>
+      </section>
+    </div>
+    <div id="metrics"></div>
+  </div>
+</main>
+<dialog id="setupDialog" aria-labelledby="setupTitle">
+  <form id="setupForm">
+    <div class="dialog-head"><h2 id="setupTitle">計算条件</h2><button type="button" class="dismiss" aria-label="閉じる">×</button></div>
+    <div class="modal-body">
+      <div class="setting-line"><label for="level">計算量</label><select id="level"></select></div>
+      <div class="setting-line"><label for="cap">各ラウンドの上限</label><select id="cap"></select></div>
+      <p>BTNがスモールブラインド。ブラインドは0.5 / 1bb。第1ドロー後まで1bb刻み、以降は2bb刻み。初回はBBの1bbを最初のベットに含めます。レーキなし。</p>
+      <h3>近似の範囲</h3>
+      <p>交換は自分の5枚を除く47枚から。戦略とEVの計算では相手が持つカードと前のドローの捨て札を除外しません。ストレートとフラッシュはローに含めず、Aは常にハイです。</p>
+      <p>似た手をまとめ、グループごとにベットや交換枚数の頻度を計算します。交換枚数ごとに、ベットなしでショーダウンまで進めたときのエクイティが最も高くなるカードを残します。</p>
+      <p>次のベットまでをまとめて解き、それより先はポット額別の推定値を使います。両者の交換枚数を選ぶたび、実際の経路のレンジで解き直します。</p>
+      <div id="diagnostics"></div>
+      <button type="submit" class="primary">計算する</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="helpDialog" aria-labelledby="helpTitle">
+  <div class="dialog-head"><h2 id="helpTitle">レンジ表の読み方</h2><button class="dismiss" aria-label="閉じる">×</button></div>
+  <div class="modal-body" id="howTo"></div>
+</dialog>
+<dialog id="pickerDialog" aria-labelledby="pickerTitle">
+  <form id="pickForm">
+    <div class="dialog-head"><h2 id="pickerTitle">手札を指定</h2><button type="button" class="dismiss" aria-label="閉じる">×</button></div>
+    <div class="modal-body">
+      <div class="picker-input">
+        <input id="handInput" aria-label="5枚の手札" aria-describedby="pickHint pickError" placeholder="Ks 7h 5d 3c 2s" autocomplete="off" spellcheck="false" maxlength="40">
+        <button type="button" id="clearHand">クリア</button>
+      </div>
+      <div class="pick-message">
+        <p id="pickHint">ランクだけでも入力できます。K7532のように入力すると、スートは自動で分かれます。</p>
+        <p id="pickError" role="alert" hidden></p>
+      </div>
+      <div id="deckPicker"></div>
+      <button type="submit" class="primary" id="applyHand">この手札を見る</button>
+    </div>
+  </form>
+</dialog>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>

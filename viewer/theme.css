@@ -354,9 +354,9 @@ dialog::backdrop {background:#030811af;backdrop-filter:blur(3px)}
   .filter {padding-block:8px;margin-block:-8px}
 }
 @media (max-width:600px) {
-  #families {width:100%;display:grid;grid-template-columns:1.2fr 2fr 1fr}
-  #families:has(#multi[hidden]) {grid-template-columns:1fr 1fr}
-  #families button {font-size:.85rem;height:29px;padding-inline:2px}
+  #families {width:100%}
+  #families>* {flex:1 1 auto;min-width:0}
+  #families button {font-size:.85rem;height:29px;padding-inline:2px;min-width:0}
   #branches {gap:4px;margin-bottom:9px;font-size:.8rem}
   #branches span {margin-right:0}
   #branches button {height:32px;padding-inline:6px;flex:1;max-width:100px}
@@ -466,7 +466,6 @@ dialog::backdrop {background:#030811af;backdrop-filter:blur(3px)}
 }
 @media (max-width:440px) {
   #families .long-label {display:none}
-  #families {grid-template-columns:1.25fr 1.6fr 1fr}
 }
 @media (max-width:370px) {
   #families button {font-size:.77rem}
@@ -529,8 +528,6 @@ button.study-row:hover {background:#27374d}
 @media(max-width:600px) {
   .delta-examples,.study-tabs button,.delta-examples .segments button {font-size:.87rem}
   .delta-examples .secondary {font-size:.79rem}
-  #families:has(#field:not([hidden])) {grid-template-columns:1.2fr .7fr 1.2fr .8fr}
-  #families:has(#field:not([hidden])):has(#multi[hidden]) {grid-template-columns:1.2fr .8fr .9fr}
   #dialogBody:has(.study-list) {padding:0 12px 12px}
   .study-row {gap:4px;padding-inline:4px;font-size:.87rem}
   .study-row small,.study-label {font-size:.78rem}
@@ -695,6 +692,14 @@ button.guide-row:hover {background:#223044}
   .guide-row small {font-size:.72rem}
 }
 #families #boards {color:var(--mint);border-left:1px solid var(--edge);border-radius:0}
+#families #tripleDraw {display:grid;place-items:center;color:var(--mint);border-left:1px solid var(--edge);
+  height:33px;text-decoration:none;padding:0 10px;font-size:.87rem;font-weight:650}
+#tripleDraw:hover {background:#26384e}
+@media(min-width:991px) and (max-width:1200px) {
+  .topbar:has(#tripleDraw) {gap:8px}
+  #families:has(#tripleDraw) {margin-left:0}
+  #families:has(#tripleDraw) button {padding-inline:6px}
+}
 @media(max-width:1410px) {
   #families:has(#boards:not([hidden])) .family-extra {display:none}
   #families:has(#boards:not([hidden])) button {padding-inline:9px}
@@ -703,7 +708,7 @@ button.guide-row:hover {background:#223044}
   .topbar:has(#boards:not([hidden])) #model span {display:none}
 }
 @media(max-width:600px) {
-  #families:has(#field:not([hidden])):has(#boards:not([hidden])) {grid-template-columns:1.34fr .67fr 1.18fr .98fr .82fr}
+  #families #tripleDraw {height:29px;font-size:.77rem;padding-inline:3px}
   #families:has(#boards:not([hidden])) button {padding:0;min-width:0}
   .topbar:has(#boards:not([hidden])) #model span {display:inline}
 }

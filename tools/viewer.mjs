@@ -17,6 +17,8 @@ import { viewerBoards } from "./runout-library.mjs";
 
 const ui = fileURLToPath(new URL("../viewer/", import.meta.url));
 const assets = ["index.html", "mark.svg", "app.js", "strategy.js", "defense.js", "sizes.js", "raise-hands.js", "theme.css",
+  "27td.html", "27td.css", "27td.js", "td-hand.js", "td-text.js", "td-worker.js",
+  "td-cards.js", "td-model.js", "td-solver.js", "td-study.js",
   "river.html", "river.css", "river-ui.js", "river-report.js", "river-worker.js",
   "river-cards.js", "river-solver.js", "river-source.js", "boards-btn-bb.json",
   "boards.html", "boards.css", "boards.js", "board-data.js", "board-transfer.js", "board-study.js", "board-inspector.js",
