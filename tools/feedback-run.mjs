@@ -7,11 +7,12 @@ import {setPriority,constants,freemem} from "node:os";
 import {setTimeout as delay} from "node:timers/promises";
 import {startBoard} from "./board-pack.mjs";
 
-const [exe,library,planPath,output,mode,steps,first,last,workers,audit]=process.argv.slice(2);
+const [exe,library,planPath,output,mode,steps,first,last,workers,paired,lock]=process.argv.slice(2);
 const positive=s=>/^[1-9]\d*$/.test(s);
 if(!["turn","river"].includes(mode) || ![first,last,workers].every(positive)
+  || (paired && mode!=="river") || (lock && (!paired || !["BTN","BB"].includes(lock)))
   || +first>+last || +workers>(mode==="turn"?8:4))
-  throw Error("node tools/feedback-run.mjs <exe> <library> <plan.json> <output> turn|river <steps|matched> <from> <through> <workers> [paired folder]");
+  throw Error("node tools/feedback-run.mjs <exe> <library> <plan.json> <output> turn|river <steps|matched> <from> <through> <workers> [paired folder [BTN|BB]]");
 const plan=JSON.parse(readFileSync(planPath));
 if(+last>plan.boards.length || (await startBoard(library,plan)).entry.digest!==plan.source)
   throw Error("Check range source and requested board count.");
@@ -35,8 +36,10 @@ async function worker(id) {
     // Keep space for the OS and active work. Let started games finish.
     if(freemem()<2**30*(mode==="river"?14:6)) {await delay(10000); continue;}
     const n=index++,b=plan.boards[n];
-    const args=["horizon",book,library,output,mode,b.id,schedule[n],"--sizes","--prices"];
-    if(audit) args.push("--audit", audit);
+    const args=["horizon",book,library,output,mode,b.id,schedule[n],"--sizes"];
+    if(lock) args.push("--lock",lock,paired);
+    else if(paired) args.push("--prices","--audit",paired);
+    else args.push("--prices");
     const game=spawn(exe,args,{windowsHide:true,stdio:["ignore","pipe","pipe"]});
     if(game.pid) {
       try {setPriority(game.pid,constants.priority.PRIORITY_BELOW_NORMAL);}

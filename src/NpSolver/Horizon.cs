@@ -17,16 +17,20 @@ internal static partial class Batch
             new([book.Menu.Bets[1]], [], false), bets);
     }
 
+    private sealed record FlopLock(string Seat, string Source, double ReleasedGain);
     private sealed record HorizonSample(int Version, Street Street, BoardHorizon Horizon, double Seconds,
         [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         BoardPrices[]? Prices = null,
         [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-        FlopAudit? Audit = null);
+        FlopAudit? Audit = null,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        FlopLock? Lock = null);
 
     // A controlled experiment, kept outside the ordinary street library.
     // Both arms use identical first two rounds, card removal and rake.
     public static void Horizon(string file, string library, string output, string mode, string id,
-        string stages, bool allSizes, string? probe, bool prices, string? audit, Action<string> log, CancellationToken cancel)
+        string stages, bool allSizes, string? probe, bool prices, string? paired, string? lockSeat,
+        Action<string> log, CancellationToken cancel)
     {
         if (mode is not ("turn" or "river")) throw new ArgumentException("Choose turn or river.");
         var book = JsonSerializer.Deserialize<Book>(File.ReadAllBytes(file), Json)!;
@@ -61,25 +65,34 @@ internal static partial class Batch
         string folder = Path.Combine(output, id);
         if (allSizes) folder = Path.Combine(folder, "sizes");
         if (probe != null) folder = Path.Combine(folder, probe);
+        if (lockSeat != null) folder = Path.Combine(folder, "lock-" + lockSeat);
         Directory.CreateDirectory(folder);
         string Sample(int n) => Path.Combine(folder, $"{mode}-{n}.json.gz");
         Limits SettingsAt(int n) => new(first, cutoff, index.Rake, index.Cap, n, n, 0);
-        string Key(int n, BoardHorizon? alternative = null) => Hash(JsonSerializer.SerializeToUtf8Bytes(new {
-            version = "horizon-2", source, initial, board, limits = SettingsAt(n), horizon = alternative ?? horizon
-        }, Json));
-        BoardResult? shorter = null;
-        if (audit != null)
+        string? lockedSource = null;
+        string Key(int n, BoardHorizon? alternative = null)
         {
-            if (mode != "river" || !allSizes || !prices)
-                throw new ArgumentException("Audit needs the paired turn-only folder for a river solve.");
+            var key = Hash(JsonSerializer.SerializeToUtf8Bytes(new {
+                version = "horizon-2", source, initial, board, limits = SettingsAt(n), horizon = alternative ?? horizon
+            }, Json));
+            return lockedSource == null ? key : Hash(JsonSerializer.SerializeToUtf8Bytes(new { key, lockSeat, lockedSource }, Json));
+        }
+        BoardResult? shorter = null;
+        if (paired != null)
+        {
+            if (mode != "river" || !allSizes || prices != (lockSeat == null))
+                throw new ArgumentException("Expected a paired turn-only folder for a river solve.");
             int n = points[^1];
-            using var input = File.OpenRead(Path.Combine(audit, id, "sizes", $"turn-{n}.json.gz"));
+            using var input = File.OpenRead(Path.Combine(paired, id, "sizes", $"turn-{n}.json.gz"));
             using var gz = new GZipStream(input, CompressionMode.Decompress);
             var sample = JsonSerializer.Deserialize<HorizonSample>(gz, Json);
             if (sample is not { Version: 2 } || sample.Street.Key != Key(n, new(betting,null)) ||
                 sample.Street.Result.Iterations != n)
                 throw new InvalidDataException("Mismatch in paired turn sample.");
             shorter = sample.Street.Result;
+            if (lockSeat != null)
+                lockedSource = Hash(JsonSerializer.SerializeToUtf8Bytes(shorter.Nodes.Select(
+                    node => node.Actions.Select(action => action.Mix)), Json));
         }
         bool Verified(int n)
         {
@@ -89,7 +102,8 @@ internal static partial class Batch
             var sample = JsonSerializer.Deserialize<HorizonSample>(gz, Json);
             return sample is { Version: 2, Seconds: > 0 } && sample.Street.Key == Key(n) &&
                 sample.Street.Result.Iterations == n && (!prices || n != points[^1] || sample.Prices is { Length: 2 }) &&
-                (shorter == null || n != points[^1] || sample.Audit != null);
+                (shorter == null || n != points[^1] || (lockSeat == null ? sample.Audit != null :
+                    sample.Lock?.Seat == lockSeat && sample.Lock.Source == lockedSource));
         }
 
         string pause = Path.Combine(folder, mode + ".pause");
@@ -107,6 +121,7 @@ internal static partial class Batch
         var cpuStart = process.TotalProcessorTime;
         var clock = Stopwatch.StartNew();
         var game = new BoardGame(board, initial.Ranges, initial.Pot, rules, first, cutoff, horizon);
+        if (lockSeat != null) game.LockFirstDecision(shorter!, lockSeat == "BTN" ? 1 : 0);
         double priorTime = 0, priorCpu = 0;
         if (File.Exists(state))
         {
@@ -140,9 +155,10 @@ internal static partial class Batch
             var r = end == points[^1] ? game.Finish() : game.Snapshot();
             var street = new Street(Key(end), source, null, board, initial.Pot, initial.Stack, 1, SettingsAt(end), r);
             var pricesAtEnd = prices && end == points[^1] ? game.PriceAllHands(r) : null;
-            var measured = shorter != null && end == points[^1] ? game.AuditFirstDecisions(r, shorter) : null;
+            var measured = shorter != null && lockSeat == null && end == points[^1] ? game.AuditFirstDecisions(r, shorter) : null;
+            var locked = lockSeat != null && end == points[^1] ? new FlopLock(lockSeat, lockedSource!, game.ReleasedGain(r)) : null;
             double seconds = priorTime + clock.Elapsed.TotalSeconds;
-            SaveGzip(Sample(end), new HorizonSample(2, street, horizon, seconds, pricesAtEnd, measured));
+            SaveGzip(Sample(end), new HorizonSample(2, street, horizon, seconds, pricesAtEnd, measured, locked));
             var btn = r.Nodes[r.Nodes[0].Actions[0].Next!.Value];
             var cbs = btn.Actions.Where(a => a.Move == "Bet").ToArray();
             if (cbs.Length != bets.Length) throw new InvalidOperationException("CB amounts did not remain distinct.");

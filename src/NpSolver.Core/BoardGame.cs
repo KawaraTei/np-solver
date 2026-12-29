@@ -332,7 +332,8 @@ public sealed partial class BoardGame
             else if (maximize) for (int i = 0; i < output.Length; i++) output[i] = Math.Max(output[i], value[i]);
             else Weight(output, p, value, true);
         }
-        if (acting && phase == Phase.Train) s.DiscountedUpdate(own, output, step, stableTies:stableTies);
+        if (acting && phase == Phase.Train && !(graph == first && fixedFlop?[id] == true))
+            s.DiscountedUpdate(own, output, step, stableTies:stableTies);
     }
 
     // During a probe the unused value matrices hold the average policies.

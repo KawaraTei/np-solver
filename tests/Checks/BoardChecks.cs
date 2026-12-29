@@ -246,6 +246,18 @@ internal static class BoardChecks
             Near(same.OpponentBest[s], 0);
             Near(same.CombinedEv[s], joint.Ev[s]);
             Near(same.CombinedGain[s], joint.Gain[s]);
+            var locked = new BoardGame(flop, weights, 5.5, rules, menu, 0, new(bet,bet));
+            locked.LockFirstDecision(shorter, s);
+            locked.Train(1);
+            var mid = locked.Snapshot();
+            locked.Train(2);
+            var constrained = locked.Finish();
+            foreach (int id in choices[s])
+            foreach (var stage in new[] { mid, constrained })
+            foreach (var (prior,applied) in shorter.Nodes[id].Actions.Zip(stage.Nodes[id].Actions))
+                if (!prior.Mix.SequenceEqual(applied.Mix)) throw new Exception("Locked strategy changed.");
+            if (locked.ReleasedGain(constrained) + 1e-8 < constrained.Gain[s])
+                throw new Exception("Relaxed best response worse than constrained.");
         }
         Near(joint.Continuations.Length, 10);
         Near(btn.Actions.Length, 4);

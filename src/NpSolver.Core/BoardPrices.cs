@@ -14,12 +14,59 @@ public sealed partial class BoardGame
 {
     private bool[]? fixedFlop;
 
+    // Hold one player's first decision fixed throughout training. A locked
+    // strategy gets no regret update, so CopyAverageTo retains its input
+    // play. Other hands and later decisions still see the changed reach.
+    public void LockFirstDecision(BoardResult source, int seat)
+    {
+        if (phase != Phase.Train || step != 0 || fixedFlop != null || seat is not (0 or 1) ||
+            deals.Board.Length != 3 || first.Nodes[0].Edges is not [{ Move: "Check", Child: 1 }] ||
+            source.Nodes.Length != first.Nodes.Count ||
+            !deals.Ranges[seat].Hands.Select(BoardCards.ComboId).SequenceEqual(source.Combos[seat]))
+            throw new ArgumentException("Expected a fresh checked flop with the same hands.");
+        int[] ids = seat == 1 ? [1] : first.Nodes[1].Edges.Skip(1).Select(e => e.Child!.Value).ToArray();
+        var locked = new bool[first.Nodes.Count];
+        foreach (int id in ids)
+        {
+            var node = source.Nodes[id];
+            if (node.Actor != seat || first.Nodes[id].Actor != seat ||
+                !node.Actions.Select(a => (a.Move,a.To)).SequenceEqual(
+                    first.Nodes[id].Edges.Select(e => (e.Move,e.To / 100d))))
+                throw new ArgumentException("Locked action menu differs.");
+            var mix = Array.ConvertAll(node.Actions, a => a.Mix);
+            for (int h = 0; h < source.Combos[seat].Length; ++h)
+                if (mix.Any(p => !(p[h] is >= 0 and <= 1.00000001)) || Math.Abs(mix.Sum(p => p[h])-1) > 1e-8)
+                    throw new ArgumentException("Invalid locked strategy.");
+            policy.Nodes[id].SetPlay(mix);
+            locked[id] = true;
+        }
+        fixedFlop = locked;
+    }
+
+    // Best-response improvement if the lock were removed after both
+    // players have adapted. No change to the stored constrained solution.
+    public double ReleasedGain(BoardResult result)
+    {
+        if (phase != Phase.Final || fixedFlop == null || result.Iterations != step)
+            throw new InvalidOperationException("Finish the locked game first.");
+        var locked = fixedFlop;
+        int seat = first.Nodes[Array.IndexOf(locked, true)].Actor;
+        try
+        {
+            fixedFlop = null;
+            double gain = Run(seat, true) - result.Ev[seat];
+            if (!(gain >= result.Gain[seat] - 1e-8)) throw new InvalidOperationException("Lock improved the best response.");
+            return gain;
+        }
+        finally { fixedFlop = locked; }
+    }
+
     // A rare size may be followed poorly by the average strategy. Price it
     // again with the player's own later decisions optimized. Separately
     // allow the opponent to react, including to a different CB composition.
     public FlopAudit AuditFirstDecisions(BoardResult final, BoardResult shorter)
     {
-        if (phase != Phase.Final || deals.Board.Length != 3 || step != final.Iterations ||
+        if (phase != Phase.Final || fixedFlop != null || deals.Board.Length != 3 || step != final.Iterations ||
             step != shorter.Iterations || first.Nodes[0].Edges is not [{Move:"Check", Child:1}] ||
             final.Nodes.Length != shorter.Nodes.Length ||
             !final.Combos[0].SequenceEqual(shorter.Combos[0]) ||
@@ -107,7 +154,7 @@ public sealed partial class BoardGame
 
     public BoardPrices[] PriceAllHands(BoardResult result)
     {
-        if (phase != Phase.Final || result.Iterations != step || deals.Board.Length != 3)
+        if (phase != Phase.Final || fixedFlop != null || result.Iterations != step || deals.Board.Length != 3)
             throw new InvalidOperationException("Price the finished flop game.");
         return [Price(0), Price(1)];
 
