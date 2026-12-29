@@ -711,3 +711,14 @@ button.guide-row:hover {background:#223044}
   .topbar:has(#boards:not([hidden])) #model span {display:none}
   #families:has(#boards:not([hidden])) button {font-size:.735rem}
 }
+:root:has(np-chat) .topbar #families .family-extra {display:none}
+@media(max-width:420px) {
+  :root:has(np-chat) .topbar:has(#boards:not([hidden])) #model span {display:none}
+  :root:has(np-chat) .topbar:has(#importHand) {
+    position:relative;flex-wrap:wrap;row-gap:0;padding-top:5px
+  }
+  :root:has(np-chat) .topbar:has(#importHand) h1 {line-height:36px}
+  :root:has(np-chat) .topbar:has(#importHand) .brand {display:flex}
+  :root:has(np-chat) .topbar:has(#importHand) .tools {width:100%;justify-content:space-between}
+  .topbar:has(#importHand) np-chat {position:absolute;right:0;top:5px}
+}

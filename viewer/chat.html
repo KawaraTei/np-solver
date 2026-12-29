@@ -1,0 +1,43 @@
+<dialog id="terms" aria-labelledby="terms-title">
+  <div class="brand"><img src="/mark.svg" alt="" width="26" height="26">NP Solver</div>
+  <h2 id="terms-title">ご利用にあたって</h2>
+  <p>このサイトはゲーム理論としてのポーカーの戦術研究・学習目的の利用に限定されています。実際のギャンブルへの利用は禁止されています。</p>
+  <button class="primary" id="agree" autofocus>同意して利用する</button>
+</dialog>
+<dialog id="login" aria-labelledby="login-title">
+  <button class="close" aria-label="閉じる" id="cancel"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+  <h2 id="login-title">AIチャットにログイン</h2>
+  <p>質問するにはChatGPTでのログインが必要です。</p>
+  <a class="primary" id="signin" href="/signin-with-chatgpt?return_to=%2F%3Fchat-login%3Ddone" target="_blank" rel="noopener">ChatGPTでログイン</a>
+</dialog>
+<button id="launch" aria-label="AIチャット" title="AIチャット" aria-expanded="false" aria-controls="chat">
+  <svg viewBox="0 0 24 24"><path d="M8 18H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-6l-5 3zM8 9h8m-8 4h5"/></svg>
+  <span>AIチャット</span>
+</button>
+<div id="notice" role="alert" hidden></div>
+<section id="chat" aria-labelledby="heading" hidden>
+  <div class="bar">
+    <h2 id="heading">AIチャット</h2>
+    <span id="quota"></span>
+    <button id="clear" title="会話をリセット" aria-label="会話をリセット">
+      <svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/></svg>
+    </button>
+    <button id="close" class="close" aria-label="チャットを閉じる">
+      <svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg>
+    </button>
+  </div>
+  <div id="log" role="log" aria-label="会話" tabindex="0"></div>
+  <form>
+    <div class="attachment">
+      <svg viewBox="0 0 24 24"><path d="m8 12 6-6a4 4 0 0 1 6 6L11 21a6 6 0 0 1-8-9l9-9M7 14a2 2 0 0 0 3 3l7-7"/></svg>
+      <span id="selection"></span>
+    </div>
+    <div class="entry">
+      <textarea rows="2" maxlength="1000" aria-label="質問" placeholder="この局面について質問"></textarea>
+      <button id="send" type="submit" aria-label="送信" disabled>
+        <svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg>
+      </button>
+    </div>
+    <div class="foot"><span>質問と選択中の局面をOpenAIに送信</span><a id="signout" target="_top">ログアウト</a></div>
+  </form>
+</section>
