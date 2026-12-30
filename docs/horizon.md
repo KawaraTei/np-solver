@@ -4,6 +4,8 @@ BTN対BB・NL50・100bbのシングルレイズポットを、同じフロップ
 
 フロップのCBを33%・75%・125%から選ぶ比較を中心にしています。各ボードでターンのベットまでと、リバーのベットまでの両方が同じ反復数で揃ったものを収録します。33%固定で両方が揃ったのはA♠7♦2♣、K♥9♥4♠、7♠6♠5♦、J♠8♠3♠の4例です。
 
+追加の検証で[T♠9♥5♦のCBと公開例](t95.md)を比べました。4サイズでリバーまで読むとCB率は48.20%で、うち99.97%はポットの125%を使います。この1例は以下の13例の集計から外しています。
+
 ## 3サイズでのCB率と手札の変化
 
 [先読み解説](https://np-preflop.hiyoko-typing.chatgpt.site/boards#a-high/cb/0/guide/list)では、CBや[BBのレイズ率の差が大きい順](https://np-preflop.hiyoko-typing.chatgpt.site/boards#high-pair/cb/0/guide/list/raise/diff)にボードを探せます。解説の手札を押すとその2枚の頻度とEVが開きます。たとえば[K♥9♥4♠の4♦4♣](https://np-preflop.hiyoko-typing.chatgpt.site/boards#k-nine/cb/14/example/4d4c)では、相手の125%に対するBBの判断を確認できます。右上のリンクから開いている表を共有できます。

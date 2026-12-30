@@ -55,12 +55,14 @@ internal static partial class Batch
         // Turn-only control: leave every flop action unchanged.
         if (probe != null)
         {
-            if (mode != "turn" || !allSizes || book.Menu.Flop != null || bets.Length < 3)
-                throw new ArgumentException("Use a standard multi-size menu with turn --sizes for a probe.");
+            if (mode != "turn" || !allSizes || bets.Length < 3)
+                throw new ArgumentException("Use a multi-size menu with turn --sizes for a probe.");
+            // A custom flop can include 50% without adding it to the turn.
+            var turn = book.Menu with { Flop = null, Jam = false };
             betting = probe switch
             {
-                "turn-bets" => book.Menu with { RaisePot = [], Jam = false },
-                "turn-raises" => book.Menu with { Jam = false },
+                "turn-bets" => turn with { RaisePot = [] },
+                "turn-raises" => turn,
                 _ => throw new ArgumentException("Unknown menu probe.")
             };
         }
