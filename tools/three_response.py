@@ -10,7 +10,7 @@ from feedback_data import CLASS, COUNT, HANDS, PAIRS, decision, expansion, hand_
 from feedback_report import rounded
 from feedback_three import collect
 from three_stability import base, best_margin, choice, compare, SHARE, WATCH
-from three_adaptation import ARMS, KEYS, keep, collect_variant, original
+from three_adaptation import ARMS, KEYS, checkdown, keep, collect_variant, original
 from three_evidence import grade, test_rows, combo_effect
 
 # Two large influences on 87o and two different connected boards, all
@@ -231,6 +231,33 @@ def by_flop(previous,root,mode):
     return report
 
 
+def opponents_on_entry(root):
+    """Who do the new hands face? Condition each on legal opponent combos."""
+    old,new=support(root)
+    report={}
+    for i,seat in enumerate(SEATS):
+        w=COUNT*memberships(old[i],new[i])['enter']
+        w=w/w.sum()
+        groups=memberships(old[1-i],new[1-i])
+        sides={}
+        for label,r in [('original',old),('changed',new)]:
+            total=legal_mass(r)[i]
+            rows={}
+            for group,mask in groups.items():
+                subset=r.copy()
+                subset[1-i]*=mask
+                if not subset[1-i].any():
+                    continue
+                mass=w*legal_mass(subset)[i]/total
+                rows[group]=dict(share=mass.sum(),value=mass@checkdown(subset)[i]/mass.sum())
+            avg=w@checkdown(r)[i]
+            np.testing.assert_allclose(sum(g['share'] for g in rows.values()),1,atol=1e-10)
+            np.testing.assert_allclose(sum(g['share']*g['value'] for g in rows.values()),avg,atol=1e-10)
+            sides[label]=dict(groups=rows,value=avg)
+        report[seat]=sides
+    return report
+
+
 def trips_example(previous,root,mode,key,*,refine=False):
     """BTN reactions if BB holds 87o on a paired seven, before and after.
 
@@ -309,6 +336,7 @@ def summarize(previous,root,mode,dest):
                        for name,sel in [('fit',True),('hold',False)]})
     report['trips87o']={key:trips_example(previous,root,mode,key) for key in ('f-7s7h2s','f-7s7h5d')}
     if mode=='river':
+        report['opponentsOnEntry']=opponents_on_entry(root)
         report['precision']=precision(previous,root)
         report['precision']['trips87o']=trips_example(previous,root,mode,'f-7s7h2s',refine=True)
     save(dest/f'three-response-{mode}-nl50-100.json',rounded(report))
