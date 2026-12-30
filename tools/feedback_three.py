@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from feedback_data import (HANDS, distribution, expansion, hand_values, legal_mass,
+from feedback_data import (CLASS, HANDS, distribution, expansion, hand_values, legal_mass,
                            load, read, reference, save)
 from feedback_interaction import select
 
@@ -34,13 +34,14 @@ def prepare(old, root):
     save(root / 'control.json', dict(source=plan['source'], hands=HANDS, models={}, threeBets={}, tests=[]))
 
 
-def collect(root, plan, reach, mode):
+def collect(root, plan, reach, mode, *, group='main', steps=None):
     records = []
-    steps = 240 if mode == 'turn' else 160
+    if steps is None:
+        steps = 240 if mode == 'turn' else 160
     bets = plan['menu']['bets']
     later = dict(bets=[bets[1]], raisePot=[], jam=False)
     for board in plan['boards']:
-        f = root / 'main' / board['id'] / 'sizes' / f'{mode}-{steps}.json.gz'
+        f = root / group / board['id'] / 'sizes' / f'{mode}-{steps}.json.gz'
         record = json.loads(gzip.decompress(f.read_bytes()))
         s = record['street']
         r = s['result']
@@ -50,7 +51,13 @@ def collect(root, plan, reach, mode):
         assert r['iterations'] == steps and s['limits']['menu'] == dict(
             bets=[], raisePot=[50, 100], jam=False, flop=dict(lead=bets, cbet=bets, jam=False))
         assert record['horizon'] == dict(turn=later, river=later if mode == 'river' else None)
-        hand, mass = hand_values(record, board, reach, bb_bets=True)
+        # BoardRange normalizes by the largest unblocked hand. Undo this
+        # before combining different boards (a pair can be fully blocked).
+        live = CLASS[np.asarray(record['prices'][0]['combos'])]
+        scale = reach[:, live].max(axis=1)
+        hand, mass = hand_values(record, board, reach / scale[:, None], bb_bets=True)
+        hand *= scale[::-1, None, None]
+        mass *= scale.prod()
         first = r['nodes'][0]
         assert [a['move'] for a in first['actions']] == ['Check', 'Bet', 'Bet', 'Bet']
         records.append(dict(hands=hand, mass=mass, ev=r['ev'], gain=r['gain'],
