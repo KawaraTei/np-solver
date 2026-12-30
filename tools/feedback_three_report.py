@@ -48,6 +48,27 @@ def summary(root, stage, chart):
     return dict(models=models, tests=tests)
 
 
+def local_differences(root, chart):
+    """Keep per-hand comparisons in the local study directory only."""
+    batch = read(root / 'pf/river.scores.json')
+    observed = np.array([chart['spots']['BTN-BB'][h] for h in HANDS])
+    labels = ['Fold', 'Call', 'Raise']
+    rows = []
+    for tag in (*MAIN, 'repeat', 'repeat3'):
+        mix = profile(batch['profiles'][tag]['nodes'][2])['mix']
+        diff = np.column_stack([mix[0], mix[1], mix[2:].sum(axis=0)]) - observed
+        # Directed excesses in combos, with mixed actions cancelling per hand.
+        flow = np.minimum(np.maximum(diff[:, :, None], 0), np.maximum(-diff[:, None, :], 0))
+        flow *= COUNT[:, None, None]
+        np.testing.assert_allclose(flow.sum(axis=2) - flow.sum(axis=1), diff * COUNT[:, None], atol=1e-8)
+        for h, i, j in zip(*np.where(flow > 1e-8)):
+            rows.append([tag, HANDS[h], labels[i], labels[j], round(flow[h,i,j], 8)])
+    with (root / 'pf/hand-differences.csv').open('w', newline='', encoding='utf-8-sig') as f:
+        writer = csv.writer(f, lineterminator='\n')
+        writer.writerow(['model', 'hand', 'solver_action', 'chart_action', 'combos'])
+        writer.writerows(rows)
+
+
 def hand_table(root, dest):
     batch = read(root / 'pf/river.scores.json')
     replies = read(root / 'pf/river.responses.json')['replies']
@@ -168,4 +189,5 @@ if __name__ == '__main__':
                   boards=boards(a.old, a.root, plan), catch=read(a.root / 'catch.json'))
     board_table(result['boards'], a.out / 'feedback-three-boards-nl50-100.csv')
     result['prices'] = hand_table(a.root, a.out / 'feedback-three-hands-nl50-100.csv')
+    local_differences(a.root, chart)
     save(a.out / 'feedback-three-nl50-100.json', rounded(result))
