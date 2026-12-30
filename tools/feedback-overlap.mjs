@@ -13,10 +13,16 @@ if(!root || !observations) throw Error("node tools/feedback-overlap.mjs <folder>
 const {source,spots}=JSON.parse(await readFile(observations));
 const {profiles,source:digest}=JSON.parse(await readFile(join(root,"pf",batch+".scores.json")));
 const ref=JSON.parse(await readFile(join(root,"pf","reference.json")));
+const compareRaises=["cross-turn","cross-river","first","policy","second"].includes(batch);
+const responses=compareRaises ? JSON.parse(await readFile(join(root,"pf",batch+".responses.json"))) : null;
 assert.deepEqual(source,baseline.source);
 assert.equal(digest,baseline.revisions["BTN.SB.BB.joint"]);
 assert.equal(digest,ref.source);
 assert.deepEqual(ref.hands,classes);
+if(compareRaises) {
+  assert.equal(responses.source,digest);
+  assert.deepEqual(responses.hands,classes);
+}
 const comparison={};
 for(const spot of ["BTN","BTN-SB","BTN-BB"]) {
   const current=baseline.report.find(r=>r.spot===spot);
@@ -42,7 +48,23 @@ for(const spot of ["BTN","BTN-SB","BTN-BB"]) {
       for(const [j,x] of excess.entries())
         assert(Math.abs(x-shortfall[j]-(model[j]-observed[j]))<1e-8);
       Object.assign(comparison[spot][key],{excess,shortfall});
-      if(batch==="river-repeat") {
+      if(compareRaises) {
+        // Grade disagreement only after the strategy is frozen. For a rare
+        // 3-bet use the optimal BB reply to a 4-bet against this same BTN.
+        assert.deepEqual(node.actions.map(a=>a.move),["Fold","Call","ThreeBet","Jam"]);
+        const best=responses.replies[key].bestRaise;
+        const mismatch={near:0,raiseBetter:0,otherBetter:0};
+        for(const [i,{h,v,q}] of rows.entries()) {
+          const [fold,call,raise,jam]=node.actions.map(a=>a.ev[i]);
+          assert(Number.isFinite(best[i]) && best[i]>=raise-1e-5);
+          const margin=Math.max(best[i],jam)-Math.max(fold,call);
+          const bucket=Math.abs(margin)<=.05?"near":margin>0?"raiseBetter":"otherBetter";
+          mismatch[bucket]+=Math.abs(v[2]-q[2])*comboCount(h);
+        }
+        assert(Math.abs(Object.values(mismatch).reduce((s,n)=>s+n,0)-1326*(excess[2]+shortfall[2]))<1e-6);
+        comparison[spot][key].raiseMismatchCombos=mismatch;
+      }
+      if(batch==="river-repeat" || compareRaises) {
         // Contributions in units of the entire deck, so that differences
         // add up across all three parts of the hand matrix.
         const byShape={};
@@ -51,10 +73,13 @@ for(const spot of ["BTN","BTN-SB","BTN-BB"]) {
           byShape[shape]={
             error:group.reduce((total,row)=>total+row.diff,0),
             extraCalls:actionTotals(group,1,1).combos/1326,
-            missedCalls:actionTotals(group,1,-1).combos/1326
+            missedCalls:actionTotals(group,1,-1).combos/1326,
+            extraRaises:actionTotals(group,2,1).combos/1326,
+            missedRaises:actionTotals(group,2,-1).combos/1326
           };
         }
-        for(const [name,total] of [["error",1-scores[0]],["extraCalls",excess[1]],["missedCalls",shortfall[1]]])
+        for(const [name,total] of [["error",1-scores[0]],["extraCalls",excess[1]],["missedCalls",shortfall[1]],
+          ["extraRaises",excess[2]],["missedRaises",shortfall[2]]])
           assert(Math.abs(Object.values(byShape).reduce((a,g)=>a+g[name],0)-total)<1e-6);
         comparison[spot][key].byShape=byShape;
       }

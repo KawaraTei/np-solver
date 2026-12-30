@@ -48,6 +48,8 @@ def grade(folder, batch):
         overlap,_,call,raise_ = public['scores']
         values[name] = dict(mix=mix@SHARE,chart=overlap,callDice=call,raiseDice=raise_,gain=tree['gain'],
                             byHand={h:[*mix[:,HANDS.index(h)],delta[HANDS.index(h)]] for h in WATCH})
+        if 'raiseMismatchCombos' in public:
+            values[name].update({k:public[k] for k in ('excess','shortfall','byShape','raiseMismatchCombos')})
     return values
 
 

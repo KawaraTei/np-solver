@@ -10,6 +10,7 @@
 - プリフロップではBTN・SB・BBの3席を初手から解き直す。通常表を再現できることを全79判断で確認し、指定したコール後の評価だけを差し替える。手ごとの平均EVを相手の169ハンド別のEVに戻すときは、元の組み合わせ別の値を使い、両席の平均とレーキの制約を満たすよう調整する。各組み合わせを独立に解いた値とは区別する。
 - 判断の頻度は各ハンドをコンボ数で重み付けした1,326コンボ比。レイズにはプリフロップで直接オールインする頻度も含む。13bbのEV差は、13bbのEVからフォールド、コール、オールインのうち最も高いEVを引いた値。フォールドのEVは0。
 - 3ベットやコールの一致度は、両方がそのアクションに使う共通コンボ数を両方のコンボ数の平均で割る。全体の一致率は各アクションの共通コンボ数を合計し1,326で割る。公開図との比較は[読み取り手順](comparison.md)に従い、採点にだけ使う。
+- `raiseMismatchCombos` はハンドごとのレイズ頻度の差の絶対値をコンボ数に換算した合計。BBがレイズする場合は13bbと直接オールインの高いほうを採用する。13bbの後はBTNの戦略を固定し、BBは4ベットへの応答を選び直せる。コールとフォールドの高いほうと比べ、EV差が0.05bb以内、レイズがそれより有利、コールかフォールドがそれより有利の3組に分ける。ここで使うEVは各案のソルバーが計算したもの。
 - `first` は、ほかの判断をすべて通常表に固定し、BTNオープン、SBフォールド後のBBの最初の判断だけを差し替えたときの利得の差。単位は全員がフォールドしてBTNに回った100回あたりのbb。BTNがオープンしなかった場合も分母に入る。`bb` はBBのその後の判断も変更する。`sameGain` は3席とも候補の戦略を使ったとき、各席が単独で最適応答して増やせる利得の合計。いずれも評価用のプリフロップのゲーム木で測る。
 
 ## フロップとリバーの標本
@@ -64,3 +65,33 @@ python -X utf8 tools/three_evidence.py $old $run benchmarks bridge
 ```
 
 前回の32例を再利用し、ターンは33番目から開始する。実行先のフォルダーに `turn.stop`、`river.stop` を置くと、その実行中のボードを終えて新しい計算を止める。再開時は停止用のファイルを取り除いて同じコマンドを使う。設定やレンジを変えた場合は実行先を分ける。
+
+## BBとBTNを片方ずつ変える
+
+[32フロップで全量反映したとき](feedback-three.md)のBBの13bbへの3ベット頻度、BTNのオープン頻度と13bbへのコール頻度の積を取り出す。各席で最大の重みを1とし、0.0005未満を除く。初期レンジを使う条件と、BBだけ・BTNだけ・両方を取り替える3条件で同じフロップを解く。BTNのコールに対してBBが得る受取額には、プリフロップで払った13bbを含むポットを使う。
+
+1. 各条件で、対戦できる相手の手とボード5枚の全組み合わせからチェックダウン時の受取額を求める。両者チェックならポット26.5bbからレーキを引いた25.175bbを分け合う。
+2. フロップ以降のベットで増減するEVを加える。初期レンジに入っていない手では、同じ相手戦略に対する最適応答で比較した値も集計する。自分のレンジだけの変更では、対戦可能な相手の重みとチェックダウン時の受取額が変わらないことを確認する。
+3. それぞれの単独変更の差を足し、両者を同時に変えたときの差から引いた残りが相互作用。たとえばBBだけの変更で−1bb、BTNだけで+3bb、同時に変更して+1.5bbなら相互作用は−0.5bb。
+4. ターンまでとリバーまでの2通りでプリフロップを解き直す。ここでは前回の32フロップと照合するため、リバーの評価を直接使う。両方の条件でSRPの更新は前回と同じ。初期レンジのリバーで前回のプリフロップ戦略を再現できることを確認する。
+
+`fit` にはA・Bからターン256例、リバー32例、`hold` にはVからそれぞれ同数を使う。旧レンジで計算した分は再利用する。リバーの反復数を倍にする4例は7♠7♥2♠、T♠8♠8♥、5♠4♠2♥、8♠6♥4♦。元の32例で影響の大きかったボードを含め、変更後の結果を見る前に決めた。
+
+```powershell
+python -X utf8 tools/three_adaptation.py $old $run prepare
+python -X utf8 tools/three_response.py $old $run benchmarks prepare
+foreach ($seat in "bb","btn","joint") {
+    $folder = "$run/cross/$seat"
+    node tools/feedback-run.mjs $exe library "$folder/plan.json" "$folder/main" turn 240 1 512 3
+    node tools/feedback-run.mjs $exe library "$folder/plan.json" "$folder/main" river 80,160 1 64 4
+}
+foreach ($seat in "original","bb","btn","joint") {
+    $folder = "$run/cross/$seat"
+    node tools/feedback-run.mjs $exe library "$folder/refine.json" "$folder/refine" river 320 1 4 2
+}
+foreach ($stage in "turn","river") {
+    python -X utf8 tools/three_adaptation.py $old $run $stage
+    Invoke-ThreeBetComparison "cross-$stage"
+    python -X utf8 tools/three_response.py $old $run benchmarks $stage
+}
+```

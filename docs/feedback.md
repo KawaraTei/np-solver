@@ -1,6 +1,6 @@
 # BTN対BBでリバーまで読む効果
 
-[3ベットポットの全1,755フロップとリバー補正](three-stability.md)では、手別のEVとBBが3ベットに使う手の安定性を調べています。
+[3ベットポットの全1,755フロップとリバー補正](three-stability.md)では、手別のEVとBBが3ベットに使う手の安定性を調べています。[BBとBTNのレンジを片方ずつ変えた比較](three-response.md)では、87oの評価が下がる理由を7♠7♥2♠と7♠7♥5♦で追えます。
 
 [192フロップのアクション表](https://np-preflop.hiyoko-typing.chatgpt.site/feedback) ｜ [ハンド別の解説](feedback-hands.md) ｜ [BBのコールと3ベット](feedback-preflop.md) ｜ [リバー再解析後のBB](feedback-river.md) ｜ [3ベットポットとBBの判断](feedback-three.md) ｜ [検証方法と再計算](feedback-method.md)
 
