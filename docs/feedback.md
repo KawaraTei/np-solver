@@ -1,6 +1,6 @@
 # BTN対BBでリバーまで読む効果
 
-[192フロップのアクション表](https://np-preflop.hiyoko-typing.chatgpt.site/feedback) ｜ [ハンド別の解説](feedback-hands.md) ｜ [BBのコールと3ベット](feedback-preflop.md) ｜ [検証方法と再計算](feedback-method.md)
+[192フロップのアクション表](https://np-preflop.hiyoko-typing.chatgpt.site/feedback) ｜ [ハンド別の解説](feedback-hands.md) ｜ [BBのコールと3ベット](feedback-preflop.md) ｜ [リバー再解析後のBB](feedback-river.md) ｜ [検証方法と再計算](feedback-method.md)
 
 NL50・100bb。BTNが2.5bbにオープン、SBがフォールド、BBがコール。ポット5.5bbでBBがチェックしたところから、リバーでベットできるかどうかだけを変えた。
 

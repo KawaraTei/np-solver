@@ -140,6 +140,27 @@ dialog form button {width:40px;height:40px;border-radius:6px;color:var(--soft);f
 #handSpot {display:flex;align-items:center;gap:16px;font-size:.91rem}
 #handSpot b {font-size:.89rem}
 .matrixHeading .ratePicker button {padding:0 10px;min-width:48px;font-size:.87rem}
+.preMode {position:relative}
+.preMode select {
+  display:block;appearance:none;cursor:pointer;font:inherit;font-weight:600;font-size:.94rem;
+  height:41px;padding:0 32px 0 10px;border:1px solid #38465b;border-radius:7px;background:var(--panel);color:var(--white)
+}
+.preMode:after {content:"";position:absolute;top:42%;right:13px;width:6px;height:6px;border:solid var(--mint);border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+.pf .handButton {min-width:43px;font-weight:650;background:var(--panel);border-radius:6px}
+.riverReview .mixHead,.riverSummary .rates {font-size:.875rem}
+.mixHead[aria-current] .armName {color:var(--mint);font-weight:650}
+.riverSummary .external {margin-top:9px}
+.riverSummary .sectionTitle:not(:first-child) {margin-top:18px;padding-top:16px;border-top:1px solid var(--edge)}
+.riverSummary .rates {margin-bottom:0}
+.riverSummary .rates th,.riverSummary .rates td {padding:9px 2px}
+.riverHands {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.riverHands .sectionTitle {grid-column:1/-1;margin-bottom:3px}
+.riverHands button {display:grid;gap:2px;justify-items:center;padding:7px 0;min-height:48px;background:var(--panel);border:1px solid var(--edge);border-radius:7px;color:var(--white);font-size:.9rem}
+.riverHands button span {font-size:.82rem;color:var(--soft)}
+.riverHands button[aria-pressed=true],.riverHands button:hover {background:var(--tint);border-color:#51a68e;color:var(--mint)}
+.holdingHead>b {font-size:1rem}
+.evScope {font-size:.875rem;line-height:1.45;color:var(--soft);font-weight:600;margin:0 0 7px}
+.riverArms button {font-size:.875rem;padding:0 10px;width:auto;white-space:nowrap}
 .pf .matrix {height:clamp(390px,calc(100dvh - 300px),620px)}
 .choiceHead {white-space:nowrap}
 #handContent {padding:16px}
@@ -170,6 +191,8 @@ dialog form button {width:40px;height:40px;border-radius:6px;color:var(--soft);f
   .flopLine .decision {max-width:none;min-width:100%}
   .preLine {align-items:flex-start;flex-direction:column}
   .pf .decision {width:100%}
+  .preMode select {font-size:.875rem}
+  .riverReview .matrixHeading .segments button {padding:0 9px}
 }
 @media(max-width:760px) {
   .wrap,main.wrap {width:calc(100% - 24px)}
@@ -180,8 +203,8 @@ dialog form button {width:40px;height:40px;border-radius:6px;color:var(--soft);f
   .topbar .tools {gap:12px}
   .topbar .tools button,.topbar a:not(.brand) {font-size:.83rem}
   #studyNav {margin-bottom:12px}
-  #studyNav p {font-size:.82rem}
-  #studyNav p span {display:none}
+  #studyNav p {font-size:.82rem;flex-direction:column;align-items:flex-end;gap:1px;line-height:1.25}
+  #studyNav p span {font-size:.77rem;white-space:nowrap}
   nav {gap:18px}
   nav a {height:45px;font-size:.91rem}
   .headline {padding:3px 3px 12px}
@@ -227,6 +250,10 @@ dialog form button {width:40px;height:40px;border-radius:6px;color:var(--soft);f
   #phoneHand {margin-top:auto;margin-bottom:0;width:100%;max-height:85dvh;border-radius:14px 14px 0 0}
   .pf .matrixHeading {gap:4px}
   .pf .matrixHeading h2 {font-size:.85rem}
+  .preMode select {padding:0 24px 0 7px}
+  .preMode:after {right:10px}
+  .riverReview .matrixHeading .segments button {font-size:.875rem}
+  .riverHands .sectionTitle {margin:3px 0}
   .matrixHeading .ratePicker button {min-width:42px;padding:0 6px}
   .pf .matrix {height:auto}
 }
@@ -249,7 +276,15 @@ dialog form button {width:40px;height:40px;border-radius:6px;color:var(--soft);f
   .matrixHeading .segments button {padding:0 6px}
   .matrixHeading h2,.handButton {font-size:.82rem}
   .pf .matrixHeading h2 {font-size:.78rem}
-  .matrixHeading .ratePicker button {min-width:37px;padding:0 4px}
+  .preMode select {font-size:.8rem;padding:0 20px 0 5px}
+  .preMode:after {right:8px;width:5px;height:5px}
+  .riverReview .matrixHeading .segments button {font-size:.83rem;padding:0 5px}
+  .pf .handButton {min-width:39px}
+  .riverSummary .rates,.riverReview .mixHead {font-size:.81rem}
+  .riverHands {gap:4px}
+  .riverHands button span {font-size:.78rem}
+  .matrixHeading .ratePicker {gap:1px}
+  .matrixHeading .ratePicker button {min-width:0;white-space:nowrap;padding:0 4px}
   .selectBoard select {padding:0 2px;font-size:.75rem}
   .selectBoard select+select {font-size:.81rem}
   .key,.mixHead,.comboKey {font-size:.72rem}

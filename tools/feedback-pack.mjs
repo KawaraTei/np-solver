@@ -83,9 +83,9 @@ export function encodeFlop(arms,source,b,steps) {
   return {payload,delta};
 }
 
-// Keep retests, per-fold diagnostics and unused comparison models in the
-// benchmark. The first browser request needs only the displayed results.
-export function viewerReport({version,source,overall,boards,types,preflop}) {
+// Keep per-fold diagnostics and unused comparison models in the benchmark.
+// The first browser request needs only the displayed results.
+export function viewerReport({version,source,overall,boards,types,preflop},river) {
   const {gain,btn,bestAfter}=overall;
   const {profiles,boundary,fractions,observations}=preflop;
   const named=fn=>Object.fromEntries(Object.keys(profiles).map(k=>[k,fn(k)]));
@@ -99,18 +99,52 @@ export function viewerReport({version,source,overall,boards,types,preflop}) {
     const scores=spot=>named(k=>({scores:comparison[spot][k].scores}));
     pre.observations={source,comparison:{BTN:scores("BTN"),"BTN-BB":scores("BTN-BB")}};
   }
+  if(river) {
+    assert.equal(river.source,source);
+    assert.equal(river.boards.length,types.length*2);
+    assert.equal(new Set(river.boards).size,river.boards.length);
+    assert(river.boards.every(id=>boards.some(b=>b.id===id)));
+    const pair=["integrated-repeat","river-repeat"];
+    pre.river={count:river.boards.length,profiles:{},boundary:{}};
+    for(const seat of ["BB","BTN"]) {
+      const models=pair.map(k=>river.profiles[k][seat]);
+      for(const p of models) {
+        assert.deepEqual(p.moves,profiles.base[seat].moves);
+        assert.deepEqual(p.to,profiles.base[seat].to);
+        assert(p.mix.every(a=>a.length===169) && p.ev.every(a=>a.length===169));
+      }
+      pre.river.profiles[seat]=models;
+      pre.river.boundary[seat]=pair.map(k=>river.boundary[seat==="BB"?"bbCall":"btnOpen"][k]);
+    }
+    if(river.observations) {
+      assert.equal(river.observations.digest,source);
+      const {source:chart,comparison}=river.observations;
+      if(observations) assert.deepEqual(chart,observations.source);
+      const scores=spot=>pair.map(k=>comparison[spot][k].scores);
+      pre.river.observations={source:chart,BB:scores("BTN-BB"),BTN:scores("BTN")};
+    }
+  }
   return {version,source,overall:{gain,btn,bestAfter},preflop:pre,
     boards:boards.map(({id,cards,type,probability,gain,btn,bb,file})=>({id,cards,type,probability,gain,btn,bb,file})),
     types:types.map(({type,mass,sample,gain,btn})=>({type,mass,sample,gain,btn}))};
 }
 
-async function pack(root,library) {
+async function pack(root,library,includeRiver) {
   const {entry,catalog}=await startBoard(library,spec);
   const {book}=await boardCatalog(library,catalog,true);
   const report=JSON.parse(await readFile(join(root,'summary.json')));
   assert.equal(report.source,entry.digest);
   const deep=JSON.parse(await readFile(join(root,'deep.json')));
   assert.deepEqual(report.boards.map(b=>b.id),deep.boards.map(b=>b.id));
+  let river;
+  if(includeRiver) {
+    river=JSON.parse(await readFile(join(root,'interaction.json')));
+    const selection=JSON.parse(await readFile(join(root,'rerun-integrated','river.json')));
+    assert.equal(selection.parent,entry.digest);
+    assert.equal(selection.source,river.shifted);
+    assert.deepEqual(selection.boards.map(b=>b.id),river.boards);
+    for(const t of deep.types) assert.equal(selection.boards.filter(b=>b.type===t.type).length,2);
+  }
   const files=[];
   let total=0;
   async function save(data) {
@@ -133,7 +167,7 @@ async function pack(root,library) {
     assert(Math.abs(delta[0]-b.gain[0])<.00005 && Math.abs(sum(delta.slice(1))-b.gain[1])<.00005);
     b.file=await save(payload);
   }
-  const file=await save(viewerReport(report));
+  const file=await save(viewerReport(report,river));
   const manifest={version:1,source:book.source,config:book.config,files,file};
   const target=join(library,"feedback.json");
   await writeFile(target+".tmp",JSON.stringify(manifest));
@@ -142,7 +176,7 @@ async function pack(root,library) {
 }
 
 if (import.meta.main) {
-  const [root,library]=process.argv.slice(2);
-  if (!library) throw Error("node tools/feedback-pack.mjs <experiment> <library>");
-  await pack(root,library);
+  const [root,library,option]=process.argv.slice(2);
+  if (!library || (option && option!=="--river")) throw Error("node tools/feedback-pack.mjs <experiment> <library> [--river]");
+  await pack(root,library,option==="--river");
 }

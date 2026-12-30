@@ -4,7 +4,9 @@
 
 NLテキサスホールデムの局面をPCで計算し、[ブラウザで閲覧](https://np-preflop.hiyoko-typing.chatgpt.site/)できます。公開版にはプリフロップの戦略・EVと、[BTN対BBの13ボード](https://np-preflop.hiyoko-typing.chatgpt.site/boards.html)を収録しています。フロップからリバーまで進み、双方のレンジを手直しして[リバーを解析](docs/river.md)できます。
 
-[192フロップで見る先読みの効果](https://np-preflop.hiyoko-typing.chatgpt.site/feedback)では、出現率順に16種類のフロップを選び、リバーでベットできるとBTNのCBやBBの対応がどう変わるかを比較できます。[BBのコールと3ベット](https://np-preflop.hiyoko-typing.chatgpt.site/feedback#pre/BB/25/1/87o)では、コール後のEV差を反映する割合を切り替えられます。[検証レポート](docs/feedback.md) ｜ [プリフロップの一致率が下がる理由](docs/feedback-preflop.md) ｜ [再計算手順](docs/feedback-method.md)
+[192フロップで見る先読みの効果](https://np-preflop.hiyoko-typing.chatgpt.site/feedback)では、出現率順に16種類のフロップを選び、リバーでベットできるとBTNのCBやBBの対応がどう変わるかを比較できます。[BBのコールと3ベット](https://np-preflop.hiyoko-typing.chatgpt.site/feedback#pre/BB/25/1/87o)では、コール後のEV差を反映する割合を切り替えられます。[リバー再解析](https://np-preflop.hiyoko-typing.chatgpt.site/feedback#pre/BB/river/1)では、新しいレンジで32例を解き直した前後の頻度とEVを比較できます。
+
+[検証レポート](docs/feedback.md) ｜ [プリフロップの一致率が下がる理由](docs/feedback-preflop.md) ｜ [リバー再解析後のBB](docs/feedback-river.md) ｜ [再計算手順](docs/feedback-method.md)
 
 [ターン・リバー比較](https://np-preflop.hiyoko-typing.chatgpt.site/runouts#k-nine/As/2c/0)では、13フロップでターン49枚と続くリバー48枚を選べます。13×13のアクション表からベットやレイズをたどり、手札・スート別の頻度とEVを確認できます。同じリバーでターンの両者チェックとベット・コールを比べるには、上部で経路を切り替えます。[実例と再計算手順](docs/runouts.md)
 

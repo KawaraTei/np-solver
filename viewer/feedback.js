@@ -9,6 +9,8 @@ const $=s=>document.querySelector(s);
 const mobile=matchMedia("(max-width:760px)");
 const content=$("#content"), status=$("#messageBox"), phone=$("#phoneHand");
 const stages=["ターンまで","リバーまで"];
+const riverLabels=["再解析前","再解析後"];
+const riverReport="https://github.com/KawaraTei/np-solver/blob/master/docs/feedback-river.md";
 const size=[0,33,75,125];
 const btnNames=["Check","33%","75%","125%"];
 const bbNames=["Fold","Call","R50%","R100%"];
@@ -50,7 +52,7 @@ function bands(mix,colors) {
   }
   return bar;
 }
-function comparison(names,colors,labels,rows) {
+function comparison(names,colors,labels,rows,selected,format=pct) {
   const box=el("div","mixes");
   const legend=grid("mixHead",el("span"));
   legend.style.setProperty("--columns",names.length);
@@ -61,7 +63,8 @@ function comparison(names,colors,labels,rows) {
   }
   box.append(legend);
   for (const [i,row] of rows.entries()) {
-    const values=grid("mixHead",el("span","armName",labels[i]),...row.map(v=>el("b","",pct(v))));
+    const values=grid("mixHead",el("span","armName",labels[i]),...row.map(v=>el("b","",format(v,i))));
+    if(i===selected) values.setAttribute("aria-current","true");
     values.style.setProperty("--columns",names.length);
     box.append(values,bands(row,colors));
   }
@@ -113,8 +116,18 @@ function renderSummary() {
   const score=pre.observations?.comparison["BTN-BB"];
   if(score) rebuy.append(grid("change",el("span","","BBの公開レンジとの一致率"),
     el("b","",pct(score.base.scores[0])+" → "+pct(score.integrated.scores[0]))));
-  rebuy.append(link("反映率を変えて比較　›","#pre/BB/100/1","more"));
+  rebuy.append(link("反映率を変えて比較","#pre/BB/100/1","more"));
   secondary.append(rebuy);
+  if(pre.river) {
+    const {profiles,count,observations}=pre.river;
+    const line=(label,values)=>grid("change",el("span","",label),
+      el("b","",values.map(v=>(v*100).toFixed(2)+"%").join(" → ")));
+    const box=grid("panel aggregate",title("リバー再解析",count+"ボード"),
+      line("BBのコール率",profiles.BB.map(p=>p.freq[1])));
+    if(observations) box.append(line("公開図との一致度（全体）",observations.BB.map(s=>s[0])));
+    box.append(link("BBのハンドごとに比較","#pre/BB/river/1","more"));
+    secondary.append(box);
+  }
   const table=grid("typeGrid",grid("typeHead",
     el("span","","フロップ"),tableTitle("mass","出現率"),el("span","samples","ボード数"),
     el("span","cbet","CB率の差"),tableTitle("btn","BTN"),tableTitle("bb","BB"),el("span")));
@@ -170,8 +183,13 @@ function choose(v,requested) {
 
 function mixCells(view,group) {
   const list=grid("choiceTable");
-  const labels=view.pre?["反映前EV","再計算後EV"]:["リバーまでのEV"];
-  list.append(grid("choiceHead",el("span","","選択肢"),...labels.map(n=>el("span","",n+" (bb)"))));
+  if(view.river) {
+    list.append(el("h3","evScope","3席のプリフロップを解き直した場合"),
+      grid("choiceHead",el("span","","EV (bb)"),...riverLabels.map(label=>el("span","",label))));
+  } else {
+    const labels=view.pre?["反映前EV","再計算後EV"]:["リバーまでのEV"];
+    list.append(grid("choiceHead",el("span","","選択肢"),...labels.map(n=>el("span","",n+" (bb)"))));
+  }
   for(const [i,name] of view.names.entries()) {
     const dot=el("i");
     dot.style.background=view.colors[i];
@@ -201,7 +219,9 @@ function inspect(view,target) {
     const subject=selected==null?view.hand:grid("suits",...pair(rows[1].combo));
     const heading=grid("holdingHead",subject);
     if (!view.pre) heading.append(el("span","","EV差"),gain(total(rows[1])-total(rows[0]),3),"bb");
-    focus.replaceChildren(heading,comparison(view.names,view.colors,view.labels,mix),mixCells(view,rows));
+    if(view.river) heading.append(el("span","",(view.path[1]==="BB"?"コール":"オープン")+"率の差"),
+      el("b","",diff(100*(mix[1][1]-mix[0][1]),1)+"pt"));
+    focus.replaceChildren(heading,comparison(view.names,view.colors,view.labels,mix,view.river?view.arm:null),mixCells(view,rows));
     [...comboRows.querySelectorAll("button")].forEach((b,j)=>press(b,selected===j));
   }
   if (!view.pre) {
@@ -217,13 +237,13 @@ function inspect(view,target) {
   const initial=view.pre?-1:groups[1].mixes.findIndex(r=>r.combo.name===view.combo);
   show(initial<0?null:initial);
   target.replaceChildren(focus,comboRows);
-  if(view.pre && study.preflop.boundary) {
+  if(view.boundary) {
     const bb=view.path[1]==="BB";
     const hand=classes.indexOf(view.hand);
-    const v=study.preflop.boundary[bb?"bbCall":"btnOpen"];
-    target.append(grid("fixed",el("span","","相手とその後の打ち方を変えない場合"),
+    target.append(grid("fixed",view.river?el("h3","evScope","3席とも「100bb詳細」の戦略に固定した場合"):
+      el("span","","相手とその後の打ち方を変えない場合"),
       grid("change",el("span","",(bb?"Call":"Open")+" EV (bb)"),
-        el("b","",v.base[hand].toFixed(3)+" → "+v[view.model][hand].toFixed(3)))));
+        el("b","",view.boundary.map(v=>v[hand].toFixed(3)).join(" → ")))));
   }
 }
 function matrix(view) {
@@ -235,12 +255,29 @@ function matrix(view) {
   const detail=el("div","inspect");
   const cells=el("div","matrix");
   const cards=new Map();
+  const shortcuts=new Map();
+  function toggle() {
+    const group=grid("segments riverArms");
+    for(const [j,label] of view.labels.entries()) {
+      const b=button(label,()=>{
+        update(j);
+        $("#handSpot").querySelector("[aria-pressed=true]").focus({preventScroll:true});
+      });
+      b.type="button";
+      group.append(press(b,j===view.arm));
+    }
+    group.setAttribute("aria-label","リバー再解析");
+    group.setAttribute("role","group");
+    return group;
+  }
   function showHand(h,popup) {
     if(cards.has(view.hand)) press(cards.get(view.hand),false);
     if(view.hand!==h) view.combo=null;
     view.hand=h;
     press(cards.get(h),true);
-    handLabel.textContent=h+"　›";
+    handLabel.textContent=view.pre?h:h+"　›";
+    handLabel.setAttribute("aria-label",h+"の内訳");
+    for(const [key,b] of shortcuts) press(b,key===h);
     if(host.isConnected) for (const a of content.querySelectorAll(".decision a,.boardRow")) {
       const parts=a.hash.split("/");
       parts.splice(-2,2,view.arm,h);
@@ -248,13 +285,14 @@ function matrix(view) {
     }
     inspect(view,detail);
     focusUrl(view);
-    if(popup && mobile.matches) {
+    if((popup || phone.open) && mobile.matches) {
       const spot=view.pre?view.caption:grid("suits",...view.b.cards.map(c=>card(c,true)));
       const move=view.pre?(view.path[1]==="BB"?"vs BTN 2.5bb":"2.5bb"):
         view.index?"BB vs "+size[view.index]+"% ("+view.to[1]+"bb)":"BTN CB";
-      $("#handSpot").replaceChildren(spot,el("b","",move));
+      if(view.river) $("#handSpot").replaceChildren(el("b","",view.path[1]),toggle());
+      else $("#handSpot").replaceChildren(spot,el("b","",move));
       inspect(view,$("#handContent"));
-      phone.showModal();
+      if(!phone.open) phone.showModal();
     }
   }
   function update(i) {
@@ -287,8 +325,20 @@ function matrix(view) {
     cells.append(b);
   }
   if(!view.ratePicker) for(const [i,label] of view.labels.entries()) pick.append(button(label,()=>update(i)));
-  heading.append(el("h2","",view.pre?"EV差の反映率":view.caption),pick,handLabel);
+  heading.append(view.mode??el("h2","",view.pre?"EV差の反映率":view.caption),pick,handLabel);
   host.append(heading,actions,cells);
+  if(view.river) {
+    const changes=view.changes.slice(0,5);
+    const label=(view.path[1]==="BB"?"コール":"オープン")+"率の変化";
+    const highlights=grid("riverHands",title(label,"差の大きい順 · pt"));
+    for(const {hand,delta} of changes) {
+      const b=button("",()=>showHand(hand,true));
+      b.append(el("b","",hand),el("span","",diff(100*delta,1)));
+      shortcuts.set(hand,b);
+      highlights.append(b);
+    }
+    view.highlights=highlights;
+  }
   update(view.arm);
   return [host,detail];
 }
@@ -396,26 +446,84 @@ function verification(pre,seat,rates,selected) {
     link("一致率とEV差の分析 ↗","https://github.com/KawaraTei/np-solver/blob/master/docs/feedback-preflop.md")));
   return box;
 }
+function riverSummary(view,study,seat) {
+  const bb=seat==="BB";
+  const rows=view.freq.map(([fold,call,raise,jam])=>bb?[fold,call,raise+jam]:[fold,call]);
+  const labels=[...riverLabels];
+  if(bb) {
+    const {Fold,Call,ThreeBet}=reference.shares;
+    labels.push("公開値");
+    rows.push([Fold,Call,ThreeBet]);
+  }
+  const frequency=(v,i)=>i<2?(100*v).toFixed(2)+"%":pct(v);
+  const box=grid("panel aggregate riverSummary",title("全レンジ","1,326コンボ"),
+    comparison(view.names.slice(0,rows[0].length),view.colors,labels,rows,null,frequency));
+  if(bb) box.append(link("GTO Wizardの公開値",reference.url,"external"));
+  const scores=study.observations?.[seat];
+  if(scores) {
+    const table=el("table","rates");
+    const head=table.createTHead().insertRow();
+    for(const name of ["",...riverLabels,"差 (pt)"]) {
+      const th=el("th","",name);
+      th.scope="col";
+      head.append(th);
+    }
+    const body=table.createTBody();
+    const actions=bb?[["コール",2],["3ベット",3]]:[["オープン",3]];
+    for(const [name,k] of [["全体",0],...actions]) {
+      const row=body.insertRow();
+      const th=el("th","",name);
+      th.scope="row";
+      row.append(th);
+      for(const s of scores) row.insertCell().textContent=(100*s[k]).toFixed(2)+"%";
+      row.insertCell().append(gain(100*(scores[1][k]-scores[0][k])));
+    }
+    box.append(title("公開図との一致度","推定"),table,link("比較した公開図",study.observations.source.url,"external"));
+  }
+  box.append(link("リバー再解析の結果と手順",riverReport,"more"));
+  return box;
+}
+
 function preflop(seat,amount,arm,hand) {
   const pre=study.preflop;
   const bb=seat!=="BTN";
   seat=bb?"BB":"BTN";
+  const river=!!pre.river && (amount==="river" || !amount);
   const rates=Object.entries(pre.fractions).map(([name,v])=>[name,v*100]);
   const [model,rate]=rates.find(([,v])=>v===+amount)??rates.at(-1);
-  const p=[pre.profiles.base[seat],pre.profiles[model][seat]];
-  const sourceNames=["反映前",rate+"%反映"];
+  const option=river?"river":rate;
+  const p=river?pre.river.profiles[seat]:[pre.profiles.base[seat],pre.profiles[model][seat]];
+  const sourceNames=river?riverLabels:["反映前",rate+"%反映"];
   const strategies=p.map(a=>new Map(classes.map((h,i)=>{
     const mix=a.mix.map(c=>c[i]),ev=a.ev.map(c=>c[i]);
     return [h,{mix,ev,weight:1,value:ev.reduce((s,x,k)=>s+x*mix[k],0)}];
   })));
   const colors=p[0].moves.map(move=>color({move}));
   const names=bb?["Fold","Call","3bet","All-in"]:["Fold","Open"];
-  current={pre:true,path:["pre",seat,rate],model,strategies,common:strategies,arm,
-    hand:classes.includes(hand)?hand:"A5s",names,colors,to:p[0].to,labels:sourceNames,
+  const changes=river?classes.map((h,i)=>({hand:h,delta:p[1].mix[1][i]-p[0].mix[1][i]}))
+    .sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta)):null;
+  const fixed=pre.boundary?.[bb?"bbCall":"btnOpen"];
+  current={pre:true,path:["pre",seat,option],river,strategies,common:strategies,arm,changes,
+    boundary:river?pre.river.boundary[seat]:fixed&&[fixed.base,fixed[model]],
+    hand:classes.includes(hand)?hand:river?changes[0].hand:"A5s",names,colors,to:p[0].to,labels:sourceNames,
     caption:bb?"BBの対応":"BTNの初手",freq:p.map(a=>a.freq),popup:serial===1 && classes.includes(hand)};
   const choices=lineup(["BTN オープン","BB vs 2.5bb"],+bb,
-    i=>"#"+url(["pre",i?"BB":"BTN",rate],arm,current.hand),"decision");
+    i=>"#"+url(["pre",i?"BB":"BTN",option],arm,current.hand),"decision");
   const h1=grid("preLine",choices,el("span","path",bb?"BTN 2.5bb → SB Fold":"UTG・HJ・CO Fold"));
+  if(pre.river) {
+    const mode=el("select");
+    mode.setAttribute("aria-label","比較する条件");
+    mode.add(new Option("リバー再解析","river",false,river));
+    mode.add(new Option("EV差の反映率",rates.at(-1)[1],false,!river));
+    mode.onchange=()=>{location.hash=url(["pre",seat,mode.value],current.arm,current.hand);};
+    current.mode=grid("preMode",mode);
+  }
+  if(river) {
+    const [center,detail]=matrix(current);
+    content.replaceChildren(grid("review pf riverReview",riverSummary(current,pre.river,seat),
+      grid("boardCenter",h1,center),grid("detail",detail,current.highlights)));
+    return;
+  }
   const slider=grid("segments ratePicker");
   slider.setAttribute("role","group");
   slider.setAttribute("aria-label","ポストフロップのEV差を反映する割合");
@@ -473,12 +581,18 @@ function conditions() {
     ["2手目からの最適化","初手を固定し、その後は相手の戦略に対して最もEVの高いアクションを選んで比較します。"],
     ["EV差の反映率","BBがコールした後のEVを、元の値からリバーまでの計算結果にどれだけ近づけるかを選びます。25%なら差の4分の1を加えて、BTN・SB・BBの戦略を解き直します。"],
     ["プリフロップの検証","リバーまで解いたボードを4組に分け、3組で更新した戦略を残りの1組で評価します。EV差はBTNまで全員がフォールドした100回あたりです。EV誤差はBBコール後の各ハンドの予測誤差を、コンボ数で重み付けして二乗平均平方根で表したものです。"],
-    ["公開レンジとの一致率","公開図から読み取ったアクション頻度と重なる割合の推定値です。全192例を反映した戦略をハンド別に比較し、コンボ数で加重平均します。オールインはレイズに含めます。"]
+    ["公開図との一致度","各ハンドでアクションごとに低い方の頻度を足し、全1,326コンボで平均した値が全体の一致率です。コール欄は両レンジに共通するコール数を、両者の平均コール数で割った値です。3ベットも同じ計算で、オールインを含めます。図から推定した頻度とGTO Wizardの公開値にはわずかな差があります。"]
   ];
+  if(study?.preflop.river) {
+    const {count}=study.preflop.river;
+    paragraphs.splice(1,0,["リバー再解析","EV差を100%反映した後の両レンジで、"+study.boards.length+"ボードをターンまで解き直しました。再解析前は元のリバーの評価を使い、再解析後はそのうち"+count+"ボードでリバーの評価も更新しています。どちらも3席のプリフロップを解き直した結果です。"]);
+  }
   $("#conditions").replaceChildren(...paragraphs.map(([head,text])=>grid("",el("h3","",head),el("p","",text))));
 }
-$("#method").onclick=()=>$("#terms").showModal();
-conditions();
+$("#method").onclick=()=>{
+  conditions();
+  $("#terms").showModal();
+};
 try {
   const book=await readJson("./data/boards.json");
   if(!book.feedback) throw Error("先読みの集計が見つかりません。");
