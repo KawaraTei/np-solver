@@ -5,7 +5,7 @@ import numpy as np
 from feedback_data import HANDS, expansion, legal_mass, load, read, save
 from feedback_report import rounded
 from feedback_three import collect
-from three_stability import SHARE, base, compare, display_compare
+from three_stability import SHARE, WATCH, base, choice, compare, display_compare, optimized_compare
 
 
 def trials(previous,root):
@@ -36,13 +36,20 @@ def check(previous,root):
     trials=read(root/'pilot-river.json')['threeBets']
     run=read(root/'pf/pilot-river.scores.json')
     trees=run['profiles']
+    replies=read(root/'pf/pilot-river.responses.json')['replies']
     for s in 'AB':
         assert trees['direct'+s]==prior['three'+s]
     results={}
     for mode in ('direct','broad','separate','shared'):
         left,right=[mode+k for k in 'AB']
         d=compare(trees[left],trees[right],base(root)[0][0]>0)
+        d['bestContinuation']=optimized_compare(trees,replies,left,right)
         d['priceDistance']=np.abs(np.array(trials[left])-trials[right]) @ SHARE
+        (x,u),(y,v)=[choice(trees[t]) for t in (left,right)]
+        d['flippedHands']=[h for h,a,b in zip(HANDS,u,v) if a*b<0 and min(abs(a),abs(b))>.05]
+        assert d['flips']==len(d['flippedHands'])
+        d['byHand']={h:dict(raiseRate=[x[2,i],y[2,i]],margin=[u[i],v[i]])
+                     for i,h in enumerate(HANDS) if h in WATCH or h in d['flippedHands']}
         display_compare(mode,d)
         print('price difference', d['priceDistance'].round(4))
         results[mode]=d

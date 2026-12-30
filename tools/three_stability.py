@@ -112,6 +112,22 @@ def choice(tree):
     return mix, ev[2]-ev[[0,1,3]].max(axis=0)
 
 
+def best_margin(tree,reply):
+    # After a very rare 3-bet the average BB continuation may be poor.
+    # Freeze BTN and let BB optimize again after a 4-bet. Fold, call and
+    # jam are terminal for BB in this preflop tree.
+    ev=np.asarray(profile(tree['nodes'][2])['ev'])
+    best=np.asarray(reply['bestRaise'])
+    assert (best>=ev[2]-1e-5).all()  # displayed payoffs use five decimals
+    return best-ev[[0,1,3]].max(axis=0)
+
+
+def optimized_compare(trees,replies,left,right):
+    a,b=[best_margin(trees[k],replies[k]) for k in (left,right)]
+    flips=(a*b<0)&(np.minimum(abs(a),abs(b))>.05)
+    return dict(flips=int(flips.sum()),distance=abs(a-b)@SHARE)
+
+
 def compare(a, b, initial):
     x,dx = choice(a)
     y,dy = choice(b)
@@ -135,6 +151,7 @@ def display_compare(name, data):
 
 def analyze(root, batch):
     solved = read(root/'pf'/(batch+'.scores.json'))
+    replies = read(root/'pf'/(batch+'.responses.json'))['replies']
     r,_ = base(root)
     t = read(root/(batch+'.json'))
     assert solved['source'] == t['source']
@@ -145,6 +162,7 @@ def analyze(root, batch):
         if right not in profiles:
             continue
         diff = compare(profiles[left],profiles[right],r[0]>0)
+        diff['bestContinuation'] = optimized_compare(profiles,replies,left,right)
         ab = [np.array(t['threeBets'][k]) for k in (left,right)]
         diff['priceDistance'] = np.abs(ab[0]-ab[1]) @ SHARE
         if 'all' in t['threeBets']:
