@@ -4,8 +4,8 @@ using static Cards;
 using static Maths;
 
 // All vectors in this experiment are [BB, BTN], indexed by preflop class.
-// Only the BTN open / SB fold / BB call leaf changes. Other calls retain
-// the actual, blended prices of the final outer iteration.
+// Direct calls after BTN open / SB fold and after the BB 3-bet can be
+// priced independently. Other calls retain the final blended prices.
 public sealed partial class Squeeze
 {
     public sealed record FrozenCalls(double[]?[][] Values);
@@ -29,30 +29,108 @@ public sealed partial class Squeeze
         private static int Index(int h, int v) => h * Classes + v;
 
         public SrpStudy(Squeeze fresh, FrozenCalls snapshot, double[][] ranges)
+            : this(Restore(fresh, snapshot), ranges, false) { }
+
+        private static Squeeze Restore(Squeeze fresh, FrozenCalls snapshot)
         {
             if (fresh.iterations != 0 || !fresh.SolveOpen || !fresh.seats.SequenceEqual([Seat.BTN, Seat.SB, Seat.BB])
-                || snapshot.Values.Length != fresh.calls.Count || ranges.Length != 2
-                || ranges.Any(r => r.Length != Classes || !r.All(x => x is >= 0 and <= 1) || r.Sum() == 0))
-                throw new ArgumentException("Expected the fresh joint BTN tree and two hand ranges.");
-            game = fresh;
-            for (int i = 0; i < game.calls.Count; i++)
+                || snapshot.Values.Length != fresh.calls.Count)
+                throw new ArgumentException("Expected the fresh joint BTN tree.");
+            for (int i = 0; i < fresh.calls.Count; i++)
             {
-                var e = game.calls[i];
+                var e = fresh.calls[i];
                 var source = snapshot.Values[i];
                 if (source.Length != 3 || source.Any(p => p != null && p.Length != (e.Live == 7 ? Classes : Size)))
                     throw new InvalidDataException("Unexpected call prices.");
                 // Do not mutate a shared snapshot when grading another profile.
                 source.CopyTo(e.Adjustment, 0);
             }
+            return fresh;
+        }
+
+        // A view onto a second leaf of the same game. Each view owns its
+        // copied pair matrices, so changing one cannot reset the other.
+        public SrpStudy ThreeBet(double[][] ranges) => new(game, ranges, true);
+
+        private SrpStudy(Squeeze tree, double[][] ranges, bool threeBet)
+        {
+            if (tree.iterations != 0 || ranges.Length != 2 ||
+                ranges.Any(r => r.Length != Classes || !r.All(x => x is >= 0 and <= 1) || r.Sum() == 0))
+                throw new ArgumentException("Expected two hand ranges before training.");
+            game = tree;
             var bb = game.nodes.Single(n => n.Id == game.ResponseId + "-f");
-            leaf = bb.Edges.Single(e => e.Action.Move == Move.Call).Leaf!;
-            if (leaf.Live != 5 || bb.Actor != 2 || leaf.Adjustment[2] == null || leaf.Adjustment[0] == null)
+            var caller = threeBet ? bb.Edges.Single(e => e.Action.Move == Move.ThreeBet).Child! : bb;
+            leaf = caller.Edges.Single(e => e.Action.Move == Move.Call).Leaf!;
+            if (caller.Actor != (threeBet ? 0 : 2) || leaf.Live != 5 || bb.Actor != 2 || leaf.Adjustment[2] == null || leaf.Adjustment[0] == null)
                 throw new InvalidDataException("Expected a priced BTN vs BB call.");
             pay = [leaf.Adjustment[2]!.ToArray(), leaf.Adjustment[0]!.ToArray()];
             leaf.Adjustment[2] = pay[0];
             leaf.Adjustment[0] = pay[1];
             deals = game.projection.Eq.Deals;
             reach = ranges;
+        }
+
+        // The BB may deviate with any hand, including those never raised in
+        // training. Condition on BTN opening AND SB folding, not on BB raising.
+        public (double[][] Conditional, double[][] Payoffs) ButtonResponse(Result profile)
+        {
+            var spots = profile.Spots.ToDictionary(s => s.Id);
+            var first = spots[game.Id];
+            var sb = spots[game.ResponseId];
+            var bb = spots[game.ResponseId + "-f"];
+            int raise = Array.FindIndex(bb.Choices, a => a.Move == Move.ThreeBet);
+            var reply = spots[bb.Choices[raise].Next!];
+            var open = new Range3();
+            var fold = new Range3();
+            open.Set(first.Mix[Array.FindIndex(first.Choices, a => a.Move == Move.Open)]);
+            fold.Set(sb.Mix[Array.FindIndex(sb.Choices, a => a.Move == Move.Fold)]);
+            var total = new double[Classes];
+            game.projection.Probability(open, fold, total);
+            var branch = game.nodes.Single(n => n.Id == reply.Id);
+            var payoffs = new double[reply.Choices.Length][];
+            var conditional = reply.Mix.Select((mix, a) =>
+            {
+                var playing = new Range3();
+                playing.Set(mix, open);
+                var p = new double[Classes];
+                game.projection.Probability(playing, fold, p);
+                var payoff = payoffs[a] = new double[Classes];
+                var edge = branch.Edges[a];
+                if (edge.Action.Move == Move.Call)
+                {
+                    var end = edge.Leaf!;
+                    game.projection.Showdown(playing, fold, payoff, false,
+                        end.Pot - game.rules.Fee(end.Pot), end.Paid[2] - bb.Paid, end.Adjustment[2]);
+                    for (int h = 0; h < Classes; h++) payoff[h] = p[h] > 0 ? payoff[h] / p[h] : 0;
+                }
+                else if (edge.Action.Move == Move.Fold) Array.Fill(payoff, bb.Pot);
+                else
+                {
+                    // The following BB decision measures EV from 13bb already
+                    // committed. Restore the cost relative to the posted blind.
+                    var next = spots[edge.Child!.Id];
+                    for (int h = 0; h < Classes; h++)
+                        payoff[h] = next.Mix.Select((row,k) => row[h] * next.Ev[k][h]).Sum() - next.Paid + bb.Paid;
+                }
+                for (int h = 0; h < Classes; h++) p[h] /= total[h];
+                return p;
+            }).ToArray();
+            if (Enumerable.Range(0,Classes).Any(h => !(Math.Abs(conditional.Sum(p => p[h]) - 1) < 1e-9)))
+                throw new InvalidDataException("Response mass mismatch.");
+            for (int h = 0; h < Classes; ++h)
+            {
+                double price = conditional.Select((p,a) => p[h]*payoffs[a][h]).Sum();
+                if (!(Math.Abs(price - bb.Ev[raise][h]) < 1e-7))
+                    throw new InvalidDataException($"3-bet EV mismatch for {Names[h]}: {price} vs {bb.Ev[raise][h]}");
+            }
+            for (int a = 0; a < conditional.Length; ++a)
+            {
+                double frequency = Mean(conditional[a].Select((x,h) => x*bb.Reach[h]*bb.Mix[raise][h]).ToArray())
+                    / Mean(reply.Reach);
+                if (!(Math.Abs(frequency - Engine.Frequency(reply,a)) < 1e-8))
+                    throw new InvalidDataException("Unconditional response frequency mismatch.");
+            }
+            return (conditional, payoffs);
         }
 
         // The board solver's two marginal ranges contain no SB cards.

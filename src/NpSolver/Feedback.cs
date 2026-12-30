@@ -8,7 +8,8 @@ internal static partial class Batch
     private sealed record Comparison(string Prices, string[] Profiles);
     private sealed record Experiment(string Source, string[] Hands,
         Dictionary<string,double[][]> Models, Comparison[] Tests,
-        Dictionary<string,double[][]>? Centers = null);
+        Dictionary<string,double[][]>? Centers = null,
+        Dictionary<string,double[][]>? ThreeBets = null);
 
     // A local experiment. Never replace the library's opening range or use
     // an experimental price as an input to the ordinary postflop collection.
@@ -26,14 +27,21 @@ internal static partial class Batch
         var published = JsonSerializer.Deserialize<Solution>(File.ReadAllBytes(Path.Combine(data, actual.File)), Json)!;
         if (cfg.Rake != index.Rake || cfg.Cap != index.Cap || stack != 100)
             throw new ArgumentException("Use the same NL50 100bb game as the published ranges.");
-        var ranges = start.Ranges.Select(range => Cards.All.GroupBy(h => h.Id).OrderBy(g => g.Key)
+        double[][] HandRanges(BoardPass pass) => pass.Ranges.Select(range => Cards.All.GroupBy(h => h.Id).OrderBy(g => g.Key)
             .Select(g => range[BoardCards.ComboId(g.First())])
             .Select(p => p >= book.Cutoff * range.Max() ? p : 0).ToArray()).ToArray();
+        var ranges = HandRanges(start);
         string openId = book.Opening, response = openId + "-o", bbId = response + "-f";
         var experiment = plan == null ? new Experiment(source, Cards.Names, [], []) :
             JsonSerializer.Deserialize<Experiment>(File.ReadAllBytes(plan), Json)!;
         if (experiment.Source != source || !experiment.Hands.SequenceEqual(Cards.Names)
             || experiment.Models.ContainsKey("base")) throw new InvalidDataException("Check model source and hand order.");
+        double[][]? raised = null;
+        if (experiment.ThreeBets != null)
+        {
+            if (experiment.ThreeBets.ContainsKey("base")) throw new InvalidDataException("Reserved base model.");
+            raised = HandRanges(StartBoard(book with { PotKind = FlopPot.ThreeBet }, index, data, experiment: true).Item1);
+        }
         Directory.CreateDirectory(folder);
         var eq = new Equity();
         var projection = LoadProjection(cfg, cache, eq, log, cancel);
@@ -82,7 +90,14 @@ internal static partial class Batch
             // still use the unchanged, verified snapshot.
             var center = experiment.Centers?.GetValueOrDefault(name) ?? ranges;
             var game = new Squeeze.SrpStudy(NewGame(), frozen, center);
-            if (name != "base") game.Calibrate(experiment.Models[name]);
+            if (name != "base")
+            {
+                bool srp = experiment.Models.TryGetValue(name, out var target);
+                if (srp) game.Calibrate(target!);
+                if (experiment.ThreeBets != null && experiment.ThreeBets.TryGetValue(name, out var three))
+                    game.ThreeBet(raised!).Calibrate(three);
+                else if (!srp) throw new InvalidDataException("Unknown price model " + name);
+            }
             return game;
         }
         var baseline = Tree("base");
@@ -106,6 +121,13 @@ internal static partial class Batch
         Write(Path.Combine(folder,"reference.json"), JsonSerializer.SerializeToUtf8Bytes(new {
             source, hands = Cards.Names, reference, sanity, iterations = tri.Accuracy.Preflop
         }, Json));
+        if (raised != null)
+        {
+            var view = Tree("base").ThreeBet(raised);
+            Write(Path.Combine(folder,"three-reference.json"), JsonSerializer.SerializeToUtf8Bytes(new {
+                source, hands = Cards.Names, reference = view.Reference()
+            }, Json));
+        }
         var trained = new Dictionary<string,Result> { ["base"] = control };
         foreach (var name in experiment.Tests.SelectMany(t => t.Profiles).Distinct())
         {
@@ -141,6 +163,20 @@ internal static partial class Batch
             return new { t.Prices, scores };
         }).ToArray();
         string output = plan == null ? "base" : Path.GetFileNameWithoutExtension(plan);
+        if (raised != null)
+        {
+            var responseId = published.Nodes.Single(n => n.Id == bbId).Actions.Single(a => a.Move == Move.ThreeBet).Next;
+            var replies = trained.ToDictionary(t => t.Key, t => {
+                var (conditional, payoffs) = Tree(t.Key).ButtonResponse(t.Value);
+                var node = Solution.Pack("",stack,t.Value,[]).Nodes.Single(n => n.Id == responseId);
+                var bb = t.Value.Spots.Single(s => s.Id == bbId);
+                int raise = Array.FindIndex(bb.Choices, a => a.Move == Move.ThreeBet);
+                return new { node, conditional, payoffs, bestRaise = bb.BestContinuation[raise] };
+            });
+            Write(Path.Combine(folder,output + ".responses.json"), JsonSerializer.SerializeToUtf8Bytes(new {
+                source, hands = Cards.Names, replies
+            }, Json));
+        }
         var profiles = trained.ToDictionary(t => t.Key, t => new {
             t.Value.Gain, nodes = Solution.Pack("",stack,t.Value,[]).Nodes
                 .Where(n => n.Id == openId || n.Id == response || n.Id == bbId)

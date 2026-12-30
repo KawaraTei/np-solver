@@ -13,7 +13,10 @@ internal static partial class Batch
         if (custom != null && (!allSizes || custom.Lead.Length != 0 || custom.Jam || custom.Cbet.Length == 0))
             throw new ArgumentException("For a custom CB menu use --sizes, no leads and no jam.");
         var bets = allSizes ? custom?.Cbet ?? book.Menu.Bets : [book.Menu.Bets[0]];
-        return (new([], book.Menu.RaisePot, false, new([], bets, false)),
+        bool raised = book.PotKind != FlopPot.SingleRaised;
+        if (raised && (!allSizes || custom != null))
+            throw new ArgumentException("Use the full flop sizing menu with --sizes in raised pots.");
+        return (new([], book.Menu.RaisePot, false, new(raised ? bets : [], bets, false)),
             new([book.Menu.Bets[1]], [], false), bets);
     }
 
@@ -42,7 +45,8 @@ internal static partial class Batch
             throw new ArgumentException("Use increasing positive measurement steps.");
         var data = Path.Combine(library, "data");
         var index = JsonSerializer.Deserialize<IndexFile>(File.ReadAllBytes(Path.Combine(data, "index.json")), Json)!;
-        var (initial, source) = StartBoard(book, index, data);
+        if (book.PotKind != FlopPot.SingleRaised && paired != null) throw new ArgumentException("Locks and paired audits require a checked flop.");
+        var (initial, source) = StartBoard(book, index, data, experiment: true);
         var board = example.Cards[..3];
         double cutoff = BoardCards.EffectiveCutoff(board, initial.Ranges, book.Cutoff, book.MaxPairLoss);
         // An experiment may vary the flop alone. Never let an extra flop
@@ -159,12 +163,12 @@ internal static partial class Batch
             var locked = lockSeat != null && end == points[^1] ? new FlopLock(lockSeat, lockedSource!, game.ReleasedGain(r)) : null;
             double seconds = priorTime + clock.Elapsed.TotalSeconds;
             SaveGzip(Sample(end), new HorizonSample(2, street, horizon, seconds, pricesAtEnd, measured, locked));
-            var btn = r.Nodes[r.Nodes[0].Actions[0].Next!.Value];
-            var cbs = btn.Actions.Where(a => a.Move == "Bet").ToArray();
+            var aggressor = book.PotKind == FlopPot.ThreeBet ? r.Nodes[0] : r.Nodes[r.Nodes[0].Actions[0].Next!.Value];
+            var cbs = aggressor.Actions.Where(a => a.Move == "Bet").ToArray();
             if (cbs.Length != bets.Length) throw new InvalidOperationException("CB amounts did not remain distinct.");
             var lines = cbs.Select(cb => {
-                var bb = r.Nodes[cb.Next!.Value];
-                var replies = string.Join(" ", bb.Actions.Select(a => $"{a.Move}{a.To:F2}={100*a.Frequency:F2}%"));
+                var defender = r.Nodes[cb.Next!.Value];
+                var replies = string.Join(" ", defender.Actions.Select(a => $"{a.Move}{a.To:F2}={100*a.Frequency:F2}%"));
                 return $"{cb.To:F2}bb={100*cb.Frequency:F2}% {replies}";
             });
             double cpu = CpuTime();

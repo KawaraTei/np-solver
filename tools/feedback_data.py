@@ -66,7 +66,7 @@ def decision(node, n):
     return np.array(node['mass'][:n]), *arrays
 
 
-def compress(record, board, reach):
+def hand_values(record, board, reach, *, bb_bets=False):
     result = record['street']['result']
     nodes = result['nodes']
     # [class mass, contribution above checkdown, checkdown, best response gain]
@@ -83,9 +83,24 @@ def compress(record, board, reach):
         rows = result['combos'][s]
         loc = np.flatnonzero(reach[s, CLASS[ids]])
         assert np.array_equal(ids[loc], rows)
-        m, mix, ev = decision(nodes[s], len(rows))
-        assert np.isclose(m.sum(), 1)
-        played[loc] = (mix * ev).sum(axis=1)
+        if bb_bets and s == 1:
+            # BTN acts after every possible BB open action. The distribution
+            # of those actions varies with BTN's cards, even before BTN acts.
+            value = np.zeros(len(rows))
+            prob = np.zeros(len(rows))
+            for a in nodes[0]['actions']:
+                n = nodes[a['next']]
+                assert n['actor'] == 1 and n['paid'] == 0
+                m, mix, ev = decision(n, len(rows))
+                prob += m
+                value += m * (mix * ev).sum(axis=1)
+            expected = mass[loc] * reach[s, CLASS[ids[loc]]]
+            np.testing.assert_allclose(prob, expected / expected.sum(), atol=1e-10)
+            played[loc] = value / prob
+        else:
+            m, mix, ev = decision(nodes[s], len(rows))
+            assert np.isclose(m.sum(), 1)
+            played[loc] = (mix * ev).sum(axis=1)
         # Active hands use the averaged policy. Only deviations with zero
         # prior reach use a unilateral best response against that opponent.
         assert np.min(best - played) > -1e-7
@@ -96,10 +111,17 @@ def compress(record, board, reach):
                                    [result['ev'][s], result['gain'][s]], atol=1e-8, rtol=0)
     joint = np.sum(hand[:, 0] * reach, axis=1)
     np.testing.assert_allclose(joint[0], joint[1], rtol=1e-10)
+    return hand, joint[0]
+
+
+def compress(record, board, reach):
+    result = record['street']['result']
+    nodes = result['nodes']
+    hand, mass = hand_values(record, board, reach)
     btn = distribution(nodes[1])
     replies = np.array([distribution(nodes[a['next']]) for a in nodes[1]['actions'][1:]])
     assert btn.shape == (4,) and replies.shape == (3, 4)
-    row = dict(hands=hand, mass=joint[0], btn=btn, replies=replies, ev=result['ev'],
+    row = dict(hands=hand, mass=mass, btn=btn, replies=replies, ev=result['ev'],
                gain=result['gain'], seconds=record['seconds'], steps=result['iterations'])
     if 'audit' in record:
         audit = record['audit']

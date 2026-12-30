@@ -6,10 +6,13 @@ using NpSolver;
 
 internal static partial class Batch
 {
+    private enum FlopPot { SingleRaised, ThreeBet, FourBet }
     private sealed record Example(string Id, string Type, string[] Cards);
     private sealed record Book(int Stack, string Opening, BoardMenu Menu, double Cutoff,
         [property: System.Text.Json.Serialization.JsonRequired] double MaxPairLoss,
-        int[] Iterations, int[] Interval, double[] TargetPercent, Example[] Boards);
+        int[] Iterations, int[] Interval, double[] TargetPercent, Example[] Boards,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        FlopPot PotKind = FlopPot.SingleRaised);
     private sealed record Limits(BoardMenu Menu, double Cutoff, double Rake, double Cap,
         int Iterations, int Interval, double TargetPercent);
     private sealed record Street(string Key, string Source, string? Parent, string[] Board, double Pot,
@@ -47,8 +50,9 @@ internal static partial class Batch
         Write(path, buffer.ToArray());
     }
 
-    private static (BoardPass, string) StartBoard(Book book, IndexFile index, string data)
+    private static (BoardPass, string) StartBoard(Book book, IndexFile index, string data, bool experiment = false)
     {
+        if (book.PotKind != FlopPot.SingleRaised && !experiment) throw new ArgumentException("Use horizon for raised-pot experiments.");
         if (!index.Hands.SequenceEqual(Cards.Names)) throw new InvalidDataException("Unexpected hand order.");
         var entry = index.Entries.Single(e => e.Stack == book.Stack && e.Opener == Seat.BTN &&
             e.Caller == Seat.SB && e.SolveOpen && !e.Field);
@@ -65,6 +69,25 @@ internal static partial class Batch
         var call = bb.Actions.Single(a => a.Move == Move.Call);
         if (sb.Actor != Seat.SB || bb.Actor != Seat.BB || open.To != call.To)
             throw new InvalidDataException("Expected BTN open, SB fold, BB call.");
+        if (book.PotKind != FlopPot.SingleRaised)
+        {
+            var raise = bb.Actions.Single(a => a.Move == Move.ThreeBet);
+            var btn = nodes[raise.Next!];
+            bool four = book.PotKind == FlopPot.FourBet;
+            var reply = btn.Actions.Single(a => a.Move == (four ? Move.FourBet : Move.Call));
+            var caller = four ? nodes[reply.Next!] : btn;
+            var flat = caller.Actions.Single(a => a.Move == Move.Call);
+            if (btn.Actor != Seat.BTN || btn.Paid != open.To || flat.Next != null ||
+                caller.Actor != (four ? Seat.BB : Seat.BTN) || flat.To != (four ? reply.To : raise.To))
+                throw new InvalidDataException("Expected a direct call closing the action.");
+            // Multiply only a player's own actions along the path. The deal
+            // traversal accounts for the opposing range and card removal.
+            var ip = open.Mix.Zip(reply.Mix, (p,q) => p*q).ToArray();
+            var oop = four ? raise.Mix.Zip(flat.Mix, (p,q) => p*q).ToArray() : raise.Mix;
+            double raisedPot = Math.Round(caller.Pot + flat.To - caller.Paid, 2);
+            return (new(raisedPot, book.Stack - flat.To, 1,
+                [BoardCards.Expand(oop), BoardCards.Expand(ip)]), entry.Digest);
+        }
         double pot = Math.Round(bb.Pot + call.To - bb.Paid, 2);
         return (new(pot, book.Stack - call.To, 1, [BoardCards.Expand(call.Mix), BoardCards.Expand(open.Mix)]),
             entry.Digest);
