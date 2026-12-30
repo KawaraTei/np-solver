@@ -10,7 +10,8 @@ public sealed partial class Squeeze
 {
     public sealed record FrozenCalls(double[]?[][] Values);
     public sealed record SrpReference(double[][] Reach, double[][] Adjustment, double[][] Checkdown);
-    public sealed record ProfileScore(double[] Value, double[] Gain, double[] BbCall, double[] BtnOpen);
+    public sealed record ProfileScore(double[] Value, double[] Gain, double[] BbCall, double[] BtnOpen,
+        double[] BbThreeBet);
 
     public FrozenCalls FreezeCalls()
     {
@@ -294,7 +295,9 @@ public sealed partial class Squeeze
             }
             var response = game.nodes.Single(n => n.Id == game.ResponseId + "-f");
             int call = Array.FindIndex(response.Edges, e => e.Action.Move == Move.Call);
-            return new(values, gains, response.Policy.Value[call].ToArray(), game.root.Policy.Value[1].ToArray());
+            int raise = Array.FindIndex(response.Edges, e => e.Action.Move == Move.ThreeBet);
+            return new(values, gains, response.Policy.Value[call].ToArray(), game.root.Policy.Value[1].ToArray(),
+                response.Policy.Value[raise].ToArray());
         }
     }
 }

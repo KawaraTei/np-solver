@@ -9,7 +9,8 @@ internal static partial class Batch
     private sealed record Experiment(string Source, string[] Hands,
         Dictionary<string,double[][]> Models, Comparison[] Tests,
         Dictionary<string,double[][]>? Centers = null,
-        Dictionary<string,double[][]>? ThreeBets = null);
+        Dictionary<string,double[][]>? ThreeBets = null,
+        Dictionary<string,double[][]>? ThreeCenters = null);
 
     // A local experiment. Never replace the library's opening range or use
     // an experimental price as an input to the ordinary postflop collection.
@@ -42,6 +43,10 @@ internal static partial class Batch
             if (experiment.ThreeBets.ContainsKey("base")) throw new InvalidDataException("Reserved base model.");
             raised = HandRanges(StartBoard(book with { PotKind = FlopPot.ThreeBet }, index, data, experiment: true).Item1);
         }
+        if (experiment.ThreeCenters != null && (experiment.ThreeBets == null ||
+            experiment.ThreeCenters.Keys.Any(k => !experiment.ThreeBets.ContainsKey(k))))
+            throw new InvalidDataException("A changed 3-bet range needs a matching continuation value.");
+        double[][] RaiseCenter(string name) => experiment.ThreeCenters?.GetValueOrDefault(name) ?? raised!;
         Directory.CreateDirectory(folder);
         var eq = new Equity();
         var projection = LoadProjection(cfg, cache, eq, log, cancel);
@@ -95,7 +100,7 @@ internal static partial class Batch
                 bool srp = experiment.Models.TryGetValue(name, out var target);
                 if (srp) game.Calibrate(target!);
                 if (experiment.ThreeBets != null && experiment.ThreeBets.TryGetValue(name, out var three))
-                    game.ThreeBet(raised!).Calibrate(three);
+                    game.ThreeBet(RaiseCenter(name)).Calibrate(three);
                 else if (!srp) throw new InvalidDataException("Unknown price model " + name);
             }
             return game;
@@ -140,6 +145,7 @@ internal static partial class Batch
         var tests = experiment.Tests.Select(t =>
         {
             var test = Tree(t.Prices);
+            var testRaised = experiment.ThreeCenters == null ? null : test.ThreeBet(RaiseCenter(t.Prices));
             var prior = test.Score(control, control, control);
             var scores = t.Profiles.Select(name =>
             {
@@ -149,6 +155,10 @@ internal static partial class Batch
                 var bb = name == "base" ? prior : test.Score(control,control,r);
                 var training = Tree(name);
                 var pricesAtTest = training.PricesAgainst(test);
+                // Compare both policies with exactly the same distribution
+                // of opponent hands, including previously absent hands.
+                var threeAtTest = testRaised == null ? null :
+                    training.ThreeBet(RaiseCenter(name)).PricesAgainst(testRaised);
                 // One move only. Replay the whole profile to retain all
                 // blocker effects and the original strategy after this node.
                 Result Swap(string id) => control with {
@@ -158,7 +168,7 @@ internal static partial class Batch
                     test.Score(control, control, Swap(bbId)).Value[2] - prior.Value[2],
                     test.Score(Swap(openId), control, control).Value[0] - prior.Value[0]
                 ];
-                return new { name, same, btn, bb, first, pricesAtTest };
+                return new { name, same, btn, bb, first, pricesAtTest, threeAtTest };
             }).ToArray();
             return new { t.Prices, scores };
         }).ToArray();

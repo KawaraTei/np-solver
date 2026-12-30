@@ -14,7 +14,7 @@ if(!["turn","river"].includes(mode) || ![first,last,workers].every(positive)
   || +first>+last || +workers>(mode==="turn"?8:4))
   throw Error("node tools/feedback-run.mjs <exe> <library> <plan.json> <output> turn|river <steps|matched> <from> <through> <workers> [paired folder [BTN|BB]]");
 const plan=JSON.parse(readFileSync(planPath));
-if(+last>plan.boards.length || (await startBoard(library,plan)).entry.digest!==plan.source)
+if(+last>plan.boards.length || (await startBoard(library,plan)).entry.digest!==(plan.probeRanges?.parent??plan.source))
   throw Error("Check range source and requested board count.");
 mkdirSync(output,{recursive:true});
 const {source,parent,types,boards,...spec}=plan;

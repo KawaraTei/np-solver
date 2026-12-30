@@ -7,12 +7,16 @@ using NpSolver;
 internal static partial class Batch
 {
     private enum FlopPot { SingleRaised, ThreeBet, FourBet }
+    // Local horizon experiments only. Seat order is BB, BTN.
+    private sealed record ProbeRanges(string Parent, double[][] Weights);
     private sealed record Example(string Id, string Type, string[] Cards);
     private sealed record Book(int Stack, string Opening, BoardMenu Menu, double Cutoff,
         [property: System.Text.Json.Serialization.JsonRequired] double MaxPairLoss,
         int[] Iterations, int[] Interval, double[] TargetPercent, Example[] Boards,
         [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
-        FlopPot PotKind = FlopPot.SingleRaised);
+        FlopPot PotKind = FlopPot.SingleRaised,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        ProbeRanges? ProbeRanges = null);
     private sealed record Limits(BoardMenu Menu, double Cutoff, double Rake, double Cap,
         int Iterations, int Interval, double TargetPercent);
     private sealed record Street(string Key, string Source, string? Parent, string[] Board, double Pot,
@@ -52,6 +56,8 @@ internal static partial class Batch
 
     private static (BoardPass, string) StartBoard(Book book, IndexFile index, string data, bool experiment = false)
     {
+        if (book.ProbeRanges != null && (!experiment || book.PotKind != FlopPot.ThreeBet))
+            throw new ArgumentException("Range probes require a 3-bet horizon experiment.");
         if (book.PotKind != FlopPot.SingleRaised && !experiment) throw new ArgumentException("Use horizon for raised-pot experiments.");
         if (!index.Hands.SequenceEqual(Cards.Names)) throw new InvalidDataException("Unexpected hand order.");
         var entry = index.Entries.Single(e => e.Stack == book.Stack && e.Opener == Seat.BTN &&
@@ -85,8 +91,26 @@ internal static partial class Batch
             var ip = open.Mix.Zip(reply.Mix, (p,q) => p*q).ToArray();
             var oop = four ? raise.Mix.Zip(flat.Mix, (p,q) => p*q).ToArray() : raise.Mix;
             double raisedPot = Math.Round(caller.Pot + flat.To - caller.Paid, 2);
+            string source = entry.Digest;
+            if (book.ProbeRanges is { } probe)
+            {
+                if (probe.Parent != entry.Digest || probe.Weights.Length != 2 ||
+                    probe.Weights.Any(row => row.Length != Cards.Classes || row.Max() != 1 ||
+                        row.Any(x => !(x == 0 || x >= book.Cutoff && x <= 1))))
+                    throw new InvalidDataException("Check parent and normalized per-combo ranges.");
+                oop = probe.Weights[0];
+                ip = probe.Weights[1];
+                // Include the parent and both exact vectors in the sample
+                // identity, independent of the input JSON's formatting.
+                using var buffer = new MemoryStream();
+                using var binary = new BinaryWriter(buffer);
+                binary.Write(Convert.FromHexString(source));
+                foreach (var row in probe.Weights)
+                    foreach (double weight in row) binary.Write(weight);
+                source = Hash(buffer.ToArray());
+            }
             return (new(raisedPot, book.Stack - flat.To, 1,
-                [BoardCards.Expand(oop), BoardCards.Expand(ip)]), entry.Digest);
+                [BoardCards.Expand(oop), BoardCards.Expand(ip)]), source);
         }
         double pot = Math.Round(bb.Pot + call.To - bb.Paid, 2);
         return (new(pot, book.Stack - call.To, 1, [BoardCards.Expand(call.Mix), BoardCards.Expand(open.Mix)]),
