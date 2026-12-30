@@ -9,6 +9,12 @@ Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
 
 try
 {
+    string? checkpointAt = null;
+    if (args is ["horizon", .., "--checkpoint-at", var checkpoints])
+    {
+        checkpointAt = checkpoints;
+        args = args[..^2];
+    }
     if (args is ["prepare", var path, var buckets, var samples, var seed, var workers, .. var tail] && tail.Length <= 1)
     {
         Runouts.Prepare(path, new Equity(), int.Parse(buckets), int.Parse(samples), int.Parse(seed),
@@ -33,7 +39,7 @@ try
         Batch.Horizon(specFile, libPath, studyFolder, mode, flop, stages, cbArgs.Length>0,
             cbArgs.Length == 3 ? cbArgs[2] : null, cbArgs is [_, "--prices", ..],
             cbArgs.Length == 4 ? cbArgs[3] : null, cbArgs is [_, "--lock", _, _] ? cbArgs[2] : null,
-            Log, stop.Token);
+            checkpointAt, Log, stop.Token);
     else if (args is ["cache", var spec, var directory, var stack])
         Batch.Prepare(Batch.ReadSettings(spec), directory, int.Parse(stack), Log, stop.Token);
     else if (args is ["feedback", var pf, var srp, var rootLib, var chance, var destStudy, .. var study] && study.Length <= 1)
@@ -49,7 +55,7 @@ try
         Console.Error.WriteLine("NpSolver solve <config.json> <output folder> <cache folder> [stack or stack-tree] ...");
         Console.Error.WriteLine("NpSolver boards <config.json> <library> <result folder> [board IDs...] [--probe=n|--equity-only|--flop-only]");
         Console.Error.WriteLine("NpSolver runout-study <boards.json> <library> <board results> <plan.json> <output> <workers>");
-        Console.Error.WriteLine("NpSolver horizon <boards.json> <library> <result folder> turn|river <board ID> <steps,steps,...> [--sizes [--probe turn-bets|turn-raises | --prices [--audit <paired>] | --lock BTN|BB <paired>]]");
+        Console.Error.WriteLine("NpSolver horizon <boards.json> <library> <result folder> turn|river <board ID> <steps,steps,...> [--sizes [--probe turn-bets|turn-raises | --prices [--audit <paired>] | --lock BTN|BB <paired>]] [--checkpoint-at <intermediate steps>]");
         Console.Error.WriteLine("NpSolver cache <config.json> <cache folder> <stack>");
         Console.Error.WriteLine("NpSolver feedback <config.json> <boards.json> <library> <cache> <experiment folder> [prices.json]");
         Console.Error.WriteLine("NpSolver sizes <config.json> <library> <cache folder> <scan.json> <results folder>");

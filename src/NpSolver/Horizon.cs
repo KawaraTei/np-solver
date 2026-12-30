@@ -33,7 +33,7 @@ internal static partial class Batch
     // Both arms use identical first two rounds, card removal and rake.
     public static void Horizon(string file, string library, string output, string mode, string id,
         string stages, bool allSizes, string? probe, bool prices, string? paired, string? lockSeat,
-        Action<string> log, CancellationToken cancel)
+        string? checkpointAt, Action<string> log, CancellationToken cancel)
     {
         if (mode is not ("turn" or "river")) throw new ArgumentException("Choose turn or river.");
         var book = JsonSerializer.Deserialize<Book>(File.ReadAllBytes(file), Json)!;
@@ -43,6 +43,9 @@ internal static partial class Batch
         int[] points = stages.Split(',').Select(int.Parse).ToArray();
         if (points.Length == 0 || points[0] < 1 || !points.SequenceEqual(points.Distinct().Order()))
             throw new ArgumentException("Use increasing positive measurement steps.");
+        int[] saves = checkpointAt?.Split(',').Select(int.Parse).ToArray() ?? [];
+        if (saves.Any(n => n == points[^1] || !points.Contains(n)))
+            throw new ArgumentException("--checkpoint-at accepts only intermediate measurement steps.");
         var data = Path.Combine(library, "data");
         var index = JsonSerializer.Deserialize<IndexFile>(File.ReadAllBytes(Path.Combine(data, "index.json")), Json)!;
         if (book.PotKind != FlopPot.SingleRaised && paired != null) throw new ArgumentException("Locks and paired audits require a checked flop.");
@@ -137,6 +140,13 @@ internal static partial class Batch
             log($"{id} {mode} resuming after {game.Iterations}/{points[^1]} in {clock.Elapsed.TotalSeconds:F1}s");
         }
         double CpuTime() => priorCpu + (process.TotalProcessorTime - cpuStart).TotalSeconds;
+        void SaveState()
+        {
+            var timer = Stopwatch.StartNew();
+            log($"{id} {mode} saving training state at {game.Iterations}/{points[^1]}...");
+            game.SaveTraining(state, identity, priorTime + clock.Elapsed.TotalSeconds, CpuTime());
+            log($"Saved {state}, {new FileInfo(state).Length:N0} bytes in {timer.Elapsed.TotalSeconds:F1}s");
+        }
         string variant = probe == null ? "" : $" {probe}";
         log($"{id} {mode}{variant} CB {string.Join("/", bets)} ready, working set {Environment.WorkingSet / 1048576} MiB");
         foreach (int end in points)
@@ -147,11 +157,8 @@ internal static partial class Batch
                 // Stop only between complete pairs of player traversals.
                 if (game.Iterations > 0 && (cancel.IsCancellationRequested || File.Exists(pause)))
                 {
-                    var timer = Stopwatch.StartNew();
-                    log($"{id} {mode} saving training state at {game.Iterations}/{points[^1]}...");
-                    game.SaveTraining(state, identity, priorTime + clock.Elapsed.TotalSeconds, CpuTime());
+                    SaveState();
                     File.Delete(pause);
-                    log($"Saved {state}, {new FileInfo(state).Length:N0} bytes in {timer.Elapsed.TotalSeconds:F1}s");
                     throw new OperationCanceledException();
                 }
                 game.Train(1);
@@ -165,6 +172,9 @@ internal static partial class Batch
             var locked = lockSeat != null && end == points[^1] ? new FlopLock(lockSeat, lockedSource!, game.ReleasedGain(r)) : null;
             double seconds = priorTime + clock.Elapsed.TotalSeconds;
             SaveGzip(Sample(end), new HorizonSample(2, street, horizon, seconds, pricesAtEnd, measured, locked));
+            // Only checkpoint after publishing the matching sample. The save
+            // schedule does not affect the training identity or the policy.
+            if (saves.Contains(end)) SaveState();
             var aggressor = book.PotKind == FlopPot.ThreeBet ? r.Nodes[0] : r.Nodes[r.Nodes[0].Actions[0].Next!.Value];
             var cbs = aggressor.Actions.Where(a => a.Move == "Bet").ToArray();
             if (cbs.Length != bets.Length) throw new InvalidOperationException("CB amounts did not remain distinct.");
