@@ -93,16 +93,22 @@ def reprice(root, plan, folder, batch, strategy):
           np.round(weighted_error(previous, updated)['mae'], 5))
 
 
+def grading(run, tag):
+    test, = [t for t in run['tests'] if t['prices'] == tag]
+    assert test['scores'][0]['name'] == 'base'
+    return test['scores']
+
+
 def scores(root, strategy):
     tag = strategy + '-repeat'
     run = read(root / 'pf' / (tag + '.scores.json'))
-    test, = run['tests']
-    assert test['prices'] == tag
+    rows = grading(run, tag)
     proposed = read(root / (tag + '.json'))
+    assert proposed['source'] == run['source'] and proposed['hands'] == HANDS
     prices = np.array(proposed['models'][tag])
-    baseline = test['scores'][0]['same']['value']
+    baseline = rows[0]['same']['value']
     results = {}
-    for s in test['scores']:
+    for s in rows:
         k = s['name']
         ev = [s['bb']['value'][2] - baseline[2], s['btn']['value'][0] - baseline[0]]
         f = {n['actor']: profile(n)['freq'] for n in run['profiles'][k]['nodes']}
@@ -143,9 +149,8 @@ def entrants(root, plan, river=False):
         ix = [rows.index(b) for b in selected]
         br += gain(selected, data['hands'] - turn['hands'][ix])
     result = read(root / 'pf' / (tag + '.scores.json'))
-    test, = result['tests']
-    assert test['prices'] == tag and result['source'] == plan['source']
-    scored = {r['name']: r for r in test['scores']}
+    assert result['source'] == plan['source']
+    scored = {r['name']: r for r in grading(result, tag)}
     change = (np.array(scored[tag]['pricesAtTest'][0])
               - np.array(scored[strategy]['pricesAtTest'][0]))
     previous = read(root / 'pf' / 'models.scores.json')

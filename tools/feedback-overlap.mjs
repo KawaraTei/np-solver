@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {readFile,writeFile} from "node:fs/promises";
 import {join} from "node:path";
 import {classes} from "../viewer/river-cards.js";
-import {firstMix} from "../viewer/strategy.js";
+import {comboCount,firstMix} from "../viewer/strategy.js";
 import {actionTotals,rangeOverlap} from "./hand-groups.mjs";
 import baseline from "../benchmarks/nl50-100.json" with {type:"json"};
 
@@ -42,6 +42,22 @@ for(const spot of ["BTN","BTN-SB","BTN-BB"]) {
       for(const [j,x] of excess.entries())
         assert(Math.abs(x-shortfall[j]-(model[j]-observed[j]))<1e-8);
       Object.assign(comparison[spot][key],{excess,shortfall});
+      if(batch==="river-repeat") {
+        // Contributions in units of the entire deck, so that differences
+        // add up across all three parts of the hand matrix.
+        const byShape={};
+        for(const [shape,n] of [["pair",6],["suited",4],["offsuit",12]]) {
+          const group=rows.filter(row=>comboCount(row.h)===n);
+          byShape[shape]={
+            error:group.reduce((total,row)=>total+row.diff,0),
+            extraCalls:actionTotals(group,1,1).combos/1326,
+            missedCalls:actionTotals(group,1,-1).combos/1326
+          };
+        }
+        for(const [name,total] of [["error",1-scores[0]],["extraCalls",excess[1]],["missedCalls",shortfall[1]]])
+          assert(Math.abs(Object.values(byShape).reduce((a,g)=>a+g[name],0)-total)<1e-6);
+        comparison[spot][key].byShape=byShape;
+      }
     }
     if(!key.startsWith("fit"))
       console.log(spot,key,scores.map(v=>v==null?"-":(100*v).toFixed(2)).join(" "));

@@ -4,14 +4,18 @@ Two disjoint panels, each with one matched 480-iteration river solve per
 texture. Estimate the change of the correction, not the original level.
 """
 import argparse
+import csv
 from pathlib import Path
 
 import numpy as np
 
-from feedback_data import (COUNT, expansion, legal_mass, load, package, read,
+from feedback_data import (COUNT, HANDS, expansion, legal_mass, load, package, read,
                            read_census, reference, save)
-from feedback_report import rounded
-from feedback_reprice import entrants, scores
+from feedback_report import bb_transitions, profile, rounded
+from feedback_reprice import entrants, grading, scores
+
+BEFORE, AFTER = 'integrated-repeat', 'river-repeat'
+PANELS = ('river-a', 'river-b')
 
 
 def select(plan):
@@ -31,10 +35,10 @@ def estimate(root, plan, folder):
     assert shifted['boards'] == plan['boards']
     boards = select(plan)
     assert selected == dict(shifted, boards=boards)
-    prior = read(root / 'integrated-repeat.json')
-    assert prior['source'] == plan['source']
+    prior = read(root / (BEFORE + '.json'))
+    assert prior['source'] == plan['source'] and prior['hands'] == HANDS
     base_reach = reference(root, plan)['reach']
-    new_reach = np.array(prior['centers']['integrated-repeat'])
+    new_reach = np.array(prior['centers'][BEFORE])
     old_short = read_census(root, original_plan)
     old_river = load(root, plan, plan['boards'], 'river')
     new_short = load(folder, shifted, shifted['boards'], 'turn')
@@ -62,12 +66,18 @@ def estimate(root, plan, folder):
     corrections = np.stack([correction(np.arange(2*n)//n == k) for k in (0, 1)])
     pooled = correction(np.ones(2*n, bool))
     np.testing.assert_allclose(corrections.mean(axis=0), pooled, rtol=1e-10, atol=1e-12)
-    tag = 'river-repeat'
     models = dict(prior['models'])
-    models[tag] = (np.array(models['integrated-repeat']) + pooled).tolist()
-    centers = dict(prior['centers'], **{tag: new_reach.tolist()})
-    save(root / (tag + '.json'), dict(source=plan['source'], hands=prior['hands'], models=models,
-                                     centers=centers, tests=[dict(prices=tag, profiles=['base', *models])]))
+    centers = dict(prior['centers'])
+    for name, delta in zip([AFTER, *PANELS], [pooled, *corrections], strict=True):
+        models[name] = (np.asarray(models[BEFORE]) + delta).tolist()
+        centers[name] = new_reach.tolist()
+    tests = [dict(prices=AFTER, profiles=['base', *models])]
+    # Only the *change* in the river adjustment is split. The two panels
+    # share the same turn study, old river study and starting ranges.
+    for train, test in zip(PANELS, reversed(PANELS)):
+        tests.append(dict(prices=test, profiles=['base', BEFORE, train]))
+    save(root / (AFTER + '.json'), dict(source=plan['source'], hands=prior['hands'], models=models,
+                                        centers=centers, tests=tests))
     absolute = lambda a: np.abs(a) @ (COUNT / COUNT.sum())
     details = dict(source=plan['source'], shifted=shifted['source'], boards=[b['id'] for b in boards],
                    seconds=float(new_river['seconds'].sum()), panels=corrections, correction=pooled,
@@ -76,6 +86,60 @@ def estimate(root, plan, folder):
     save(folder / 'interaction.json', rounded(details))
     print('Absolute correction and panel difference in bb (BB, BTN)', details['meanAbsolute'],
           details['panelDifference'])
+
+
+def compare(root, measurements):
+    run = read(root / 'pf' / (AFTER + '.scores.json'))
+    old = read(root / 'pf' / (BEFORE + '.scores.json'))
+    assert run['source'] == old['source'] == measurements['source']
+    # Replay the old strategies in the new batch, including every action
+    # on every hand. This checks more than just the aggregate percentages.
+    for name, prior in old['profiles'].items():
+        assert run['profiles'][name] == prior, name
+    rows = grading(run, AFTER)
+    measurements['first'] = {s['name']: s['first'] for s in rows}
+    pair = (BEFORE, AFTER)
+    labels = {'base': 'base', 'quarter': 'quarter', 'half': 'half', 'integrated': 'full',
+              BEFORE: 'before', AFTER: 'after', PANELS[0]: 'panel_a', PANELS[1]: 'panel_b'}
+    policies = {k: {n['actor']: profile(n) for n in run['profiles'][k]['nodes'] if n['actor'] != 'SB'}
+                for k in labels}
+    measurements['profiles'] = {k: policies[k] for k in pair}
+    measurements['bbTransitions'] = {k: bb_transitions((policies[k], policies[AFTER]))
+                                     for k in ('base', 'integrated', BEFORE)}
+    checks = {}
+    for train, test in zip(PANELS, reversed(PANELS)):
+        base, before, trial = grading(run, test)
+        assert (before['name'], trial['name']) == (BEFORE, train)
+
+        def gain(row):
+            prior = base['same']['value']
+            return [row['bb']['value'][2] - prior[2], row['btn']['value'][0] - prior[0]]
+
+        checks[train] = dict(against=test, before=gain(before), after=gain(trial),
+                             firstChange=np.subtract(trial['first'], before['first']))
+    measurements['cross'] = checks
+    # A common opponent makes the direct effect on call EV comparable.
+    # The viewer also shows action EVs after all three seats adapt.
+    measurements['boundary'] = {}
+    for key in ('bbCall', 'btnOpen'):
+        measurements['boundary'][key] = {BEFORE: grading(old, BEFORE)[0]['same'][key],
+                                          AFTER: rows[0]['same'][key]}
+    bb = {k: policies[k]['BB'] for k in labels}
+    assert all(p['moves'] == ['Fold', 'Call', 'ThreeBet', 'Jam'] for p in bb.values())
+    assert all(p['to'] == [1, 2.5, 13, 100] and np.allclose(p['ev'][0], 0) for p in bb.values())
+    with (root / 'bb-river.csv').open('w', newline='', encoding='utf-8') as out:
+        writer = csv.writer(out, lineterminator='\n')
+        writer.writerow(['hand', 'combos', *(k + '_call_pct' for k in labels.values()), 'call_change_pt',
+                         *(labels[k] + '_' + col for k in pair for col in
+                           ('fold_pct', 'raise_pct', 'call_ev_bb', 'threebet_ev_bb', 'fixed_call_ev_bb'))])
+        for i, hand in enumerate(HANDS):
+            calls = [100 * bb[k]['mix'][1, i] for k in labels]
+            values = [*calls, 100 * (bb[AFTER]['mix'][1, i] - bb[BEFORE]['mix'][1, i])]
+            for k in pair:
+                p = bb[k]
+                values.extend([100 * p['mix'][0, i], 100 * p['mix'][2:, i].sum(),
+                               p['ev'][1][i], p['ev'][2][i], measurements['boundary']['bbCall'][k][i]])
+            writer.writerow([hand, COUNT[i], *[round(x, 6) for x in values]])
 
 
 def main():
@@ -100,10 +164,17 @@ def main():
         assert measurements['source'] == plan['source']
         measurements['results'] = scores(root, 'river')
         measurements['entrants'] = entrants(root, plan, river=True)
+        compare(root, measurements)
+        np.testing.assert_allclose(measurements['boundary']['bbCall'][AFTER],
+                                   measurements['entrants']['fixedCall'], atol=1e-10)
         print('BB repricing', measurements['entrants']['groups'])
         if args.measured:
             charts = read(root / 'river-repeat.overlap.json')
             assert charts['digest'] == plan['source']
+            for k, result in measurements['results'].items():
+                fold, call, raise_to, jam = result['freq']['BB']
+                np.testing.assert_allclose(charts['comparison']['BTN-BB'][k]['model'],
+                                           [fold, call, raise_to + jam], atol=1e-9)
             measurements['observations'] = charts
         save(root / 'interaction.json', rounded(measurements))
         for name, row in measurements['results'].items():
