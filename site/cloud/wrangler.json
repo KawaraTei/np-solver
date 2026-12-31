@@ -1,0 +1,10 @@
+{
+  "name": "np-solver-data",
+  "main": "worker.js",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "r2_buckets": [
+    { "binding": "DATA", "bucket_name": "np-solver-public-data" }
+  ]
+}
