@@ -156,6 +156,38 @@ def on_reached(root,batch,plan,scores,profile,fit_key,hold_key):
                                                    observed[0,i]]) for i,h in enumerate(HANDS) if h in WATCH})
 
 
+def first_change(scores,table,profile):
+    """Attribute the change in BB's first-move advantage over the SRP update.
+
+    The opponents and all later actions in this score use the base profile.
+    Only the 13bb branch is repriced between the two held-out tests.
+    """
+    profiles=scores['profiles']
+    btn,sb,bb=profiles['base']['nodes']
+    opening,fold=btn['actions'][1],sb['actions'][0]
+    assert opening['move']=='Open' and fold['move']=='Fold'
+    mass=np.einsum('hvs,v,s->h',table[0],opening['mix'],fold['mix'])/(1326*1225*1128)
+    np.testing.assert_allclose(mass.sum(),bb['probability'],rtol=0,atol=1e-6)
+    def freq(k):
+        a=profiles[k]['nodes'][2]['actions'][2]
+        assert a['move']=='ThreeBet' and a['to']==13
+        return np.asarray(a['mix'])
+    def score(key):
+        rows=test_rows(scores,key)
+        gain=100*(rows[profile]['first'][0]-rows['anchor']['first'][0])
+        return gain,np.asarray(rows['base']['same']['bbThreeBet'])
+    before,start=score('originalTest')
+    after,end=score(profile+'Test')
+    ref,play=freq('anchor'),freq(profile)
+    impact=100*mass*(play-ref)*(end-start)
+    # Differences in the saved frequencies at the fifth decimal place.
+    np.testing.assert_allclose(impact.sum(),after-before,rtol=0,atol=5e-5)
+    return dict(before=before,after=after,more=impact[play>ref].sum(),less=impact[play<ref].sum(),
+                byHand={h:dict(mass=mass[i],anchor=ref[i],candidate=play[i],
+                               evBefore=start[i],evAfter=end[i],impact=impact[i])
+                        for i,h in enumerate(HANDS)})
+
+
 def audit(root,batch,table,prior,r0):
     plan=read(root/(batch+'.json'))
     answers=read(root/'pf'/(batch+'.responses.json'))
@@ -219,12 +251,21 @@ def audit(root,batch,table,prior,r0):
                            sbEffect=pred[0,i]-after[3,0,i],actual=exact[0,i],margin=margin[i],
                            floorChange=up[i],btnCall=cond[i],bbRaise=raise_[i])
                     for i,h in enumerate(HANDS) if h in hands})
+        if result[k]['flips']:
+            result[k]['flipOpponents']={h:opponents(h,c,r,prior,pair) for h in result[k]['flips']}
+            for h in result[k]['flips']:
+                i=HANDS.index(h)
+                result[k]['byHand'][h].update(bestRaise=b['bestRaise'][i],callEV=bb['actions'][1]['ev'][i])
         if k=='joint':
             result[k]['opponents87o']=opponents('87o',c,r,prior,pair)
         if batch=='cross-river' and k=='old':
             result[k]['ownTest']=on_reached(root,batch,plan,scores,k,'joint','joint_v')
+        if batch=='policy' and k=='raw':
+            result[k]['ownTest']=on_reached(root,batch,plan,scores,k,'updated','jointTest')
         if batch=='centers' and k+'Test' in plan['threeCenters']:
             result[k]['ownTest']=on_reached(root,batch,plan,scores,k,k+'Fit',k+'Test')
+            if k!='anchor':
+                result[k]['firstChange']=first_change(scores,table,k)
         print(batch,k,'negative BB/BTN',bad.sum(1),'max error %.6f'%error.max(),
               'floor flips',result[k]['flips'])
     return result

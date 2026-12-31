@@ -44,7 +44,7 @@ function Invoke-ThreeBetComparison([string]$batch) {
 
 python -X utf8 tools/three_panels.py .local/feed129 $old $run
 python -X utf8 tools/three_stability.py $old $run influence
-node tools/feedback-run.mjs $exe library "$run/plan.json" "$run/main" turn 240 33 1755 5
+node tools/feedback-run.mjs $exe library "$run/plan.json" "$run/main" turn 240 33 1755 4
 node tools/feedback-run.mjs $exe library "$run/deep.json" "$run/deep" turn 160 1 32 4
 node tools/feedback-run.mjs $exe library "$run/deep.json" "$run/deep" river 80,160 1 32 2
 
@@ -95,3 +95,68 @@ foreach ($stage in "turn","river") {
     python -X utf8 tools/three_response.py $old $run benchmarks $stage
 }
 ```
+
+### 途中経過の確認と中断後の再開
+
+たとえばBTNだけを変えた条件のリバーは、次のコマンドで確認できる。保存数は160反復まで終わったボードの目安。計算中はログ末尾の `step` と、同じプロセスIDのCPU秒数が増える。ボードが替わるとプロセスIDも替わる。
+
+```powershell
+$folder = "$run/cross/btn/main"
+$finished = Get-ChildItem -LiteralPath $folder -Recurse -Filter 'river-160.json.gz' -File
+"リバー160反復の保存数 $(@($finished).Count) / 64"
+Get-Content -LiteralPath "$folder/river.log" -Encoding utf8 -Tail 3
+Get-Process -Name NpSolver -ErrorAction SilentlyContinue | Select-Object Id, CPU, StartTime
+```
+
+PCの再起動などで止まった場合は、同じ処理が残っていないことを確かめ、同じ入力、出力先、反復数で再実行する。全測定点のファイルが揃い、ソルバーが設定と反復数を検証できたボードは飛ばす。`.training` があれば整合性を検査して保存した反復から再開する。結果だけが80反復まで残っている場合は、そのボードを最初から計算する。
+
+## プリフロップへの反映量と再更新
+
+算出用はA・Bの計1,167フロップ、検証用はVの588フロップ。それぞれに32例のリバーの増減を加える。違うランク構成での評価を保つため、ターンも分けたままにする。今回分けるのは3ベットポットの標本で、SRPの評価は前回と共通。
+
+- `base` は通常表、`anchor` はSRPだけ更新した表、`raw` は前回の32フロップだけで3ベットポットも全量更新した表。
+- `quarter`、`half`、`full` は3ベットポットの通常表との差を、それぞれ25・50・100%反映する。末尾に `Only` が付く場合はSRPを通常表のままにする。`inside` と `limited` は元のレンジ内で全量、レンジ外でそれぞれ0%と25%反映する。
+- `weighted` はハンド別の変化を d、AとBで計算した値の差の半分を s とし、反映率を d² ÷ (d² + s²) とする。両方ゼロなら反映しない。`robust` は、相手が元のレンジの場合と新しいレンジの場合で、自分のレンジだけを変えた差の二乗を平均して分母に加える。いずれも算出用の値だけで重みを決める。
+- `updated` は前回の `raw` が生んだ両レンジで解き直す。`explore` は初期レンジに1,326コンボ一様分布を2%ずつ混ぜ、元のレンジ外の手も平均戦略を使って評価する。こちらはターンまでの変化を測り、リバーの増減は初期レンジのまま。
+- レンジ変更時は、同じボードで初期レンジと比較したターンの増減だけを広い標本のターン評価に足し、更新後レンジでのリバーの増減を加える。各組で前節の3条件には256フロップ、その他の変更には128フロップを使う。リバーと対応するターンは各32例、160反復。相手レンジの変化によるエクイティ差は、プリフロップの相手ハンド別の受取額に含まれている。
+- `originalTest` と末尾が `Test` の条件はすべてVで採点する。AとBで作った戦略の比較では、`weighted` と `robust` が差の大きさ s を共用し、`robust` では算出用で測ったレンジ変更の影響も共用する。2組で共通の不確かさを与えたときの感度を測る。
+
+```powershell
+foreach ($seat in "bb","btn","joint") {
+    $folder = "$run/cross/$seat"
+    node tools/feedback-run.mjs $exe library "$folder/plan.json" "$folder/matched" turn 160 1 64 2
+}
+python -X utf8 tools/three_policy.py $old $run explore
+node tools/feedback-run.mjs $exe library "$run/explore/plan.json" "$run/explore/main" turn 240 1 256 2
+python -X utf8 tools/three_policy.py $old $run policy
+Invoke-ThreeBetComparison policy
+python -X utf8 tools/three_policy_report.py $old $run benchmarks
+```
+
+再解析する5条件の選択に公開図は使わない。最初のプリフロップ戦略で到達する両レンジを取り出し、同じ手順で3ベットポットを解く。基準の `anchor` 以外の4案を再更新する。旧戦略と新戦略それぞれでハンドごとのEVを求める際には、評価する相手の手の分布を揃える。
+
+`Next` は通常表を新しい相手レンジで再評価した値から、新しい算出用の値に向かって初回と同じ割合だけ更新する。`Damped` はその値と、初回更新の評価を同じ相手レンジで計算し直した値の中間を使う。いずれも初回更新後のレンジで採点する。2回目の更新で到達するレンジは構成の変化を測るために使い、そこでポストフロップをもう一度解く工程は含めない。
+
+```powershell
+python -X utf8 tools/three_reprice.py $old $run plan
+foreach ($model in "anchor","quarter","full","weighted","robust") {
+    $folder = "$run/reprice/$model"
+    node tools/feedback-run.mjs $exe library "$folder/plan.json" "$folder/main" turn 240 1 256 3
+    node tools/feedback-run.mjs $exe library "$folder/plan.json" "$folder/matched" turn 160 1 64 2
+    node tools/feedback-run.mjs $exe library "$folder/plan.json" "$folder/main" river 80,160 1 64 4
+}
+python -X utf8 tools/three_reprice.py $old $run centers
+& $exe feedback config/nl50.json $book library .local/cache "$run/pf" "$run/centers.json"
+python -X utf8 tools/three_reprice.py $old $run second
+Invoke-ThreeBetComparison second
+python -X utf8 tools/three_policy_report.py $old $run benchmarks second
+python -X utf8 tools/three_reprice.py $old $run assess
+python -X utf8 tools/three_projection.py $run .local/cache benchmarks/three-projection-policy-nl50-100.json policy centers second
+```
+
+### 検証用のEVの読み方
+
+- [5条件の比較](three-policy.md)で使う `vsAnchor` は、同じ評価の下で測った各案の `first` からSRPだけを更新した基準の `first` を引いたもの。`three-projection-policy-nl50-100.json` の `centers` 内の `firstChange` では、この差が採点用のレンジを替えるとどの手で動いたかを分解した。通常表でBTNオープン・SBフォールド・BBの各ハンドが同時に起きる確率に、各案と基準の13bbの頻度差、その手の13bbのEVの変化、100を掛けた。手別の合計が3席の計算と0.00005bb以内で一致することを確認する。
+- `decision13` は、各案の相手の戦略を固定して検証用のEVに替えたとき、13bbが他の選択肢より0.05bbを超えて有利なのに使わなかった量と、逆に0.05bbを超えて不利でも使った量。各ハンドの3ベット率から1,326コンボあたりの数に換算する。13bbをコールされた分だけ評価が替わるので、4ベット後のBBの判断を選び直したときの改善幅はそのまま加えられる。算出時のEVに戻すとソルバーの最適応答の値が再現することを照合する。
+- `iterations` 内の `components` は同じ両レンジに対する算出用と検証用の平均絶対差。配札可能な組み合わせと両席の到達頻度で加重し、BB・BTNの順で記す。`turn` はリバーのベットなし、`riverIncrement` はベットありとなしの増減分、`total` は両者の符号を保って足してから絶対値を取ったもの。個別の手の `bb` は「従来の評価を新しい相手に当てた値、解き直した算出用、検証用、ターンまでの算出用と検証用の差、リバーの増減分の差」の順。いずれもチェックダウンからの増減をbbで示す。
+- `entrants` は以前の3ベットポットに入らず、現在の戦略で新しく入る手。`change` は前の評価を今回の相手に当てた値から、解き直してどれだけ変わったかを示す。`rangeEffect` は初期と現在の両レンジそれぞれで、チェックダウンに対してベットで増減する額を比べた差。どちらも現在の到達頻度で加重する。`ownTest` の各項目は[受取額の推定方法](three-projection.md)を参照。
