@@ -180,6 +180,10 @@ root.addEventListener("keydown", event => {
   }
 });
 async function request(body) {
+  if (body) {
+    const {pageRelease} = await import("./data-source.js");
+    body = {...body, release:await pageRelease()};
+  }
   const response = await fetch("/api/chat",body ? {
     method:"POST",headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)
   } : {cache:"no-store"});

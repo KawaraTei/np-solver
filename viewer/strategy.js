@@ -1,3 +1,5 @@
+import {fetchData} from "./data-source.js";
+
 export const seats = ["UTG", "HJ", "CO", "BTN", "SB", "BB"];
 // Read the effective settings recorded by the batch for this depth.
 export function profileFor(index, depth) {
@@ -228,7 +230,7 @@ export async function unpackResponse(response) {
 }
 
 export async function readJson(path) {
-  const response = await fetch(path);
+  const response = await fetchData(path);
   if (!response.ok) throw new Error(response.statusText);
   if (path.endsWith(".bin")) return JSON.parse(new TextDecoder().decode(await unpackResponse(response)));
   return response.json();

@@ -1,6 +1,7 @@
 import { combos, formatRange } from "./river-cards.js";
 import { bb, unpackResponse } from "./strategy.js";
 import { unpackBoard } from "./board-transfer.js";
+import { fetchData } from "./data-source.js";
 
 export const streets = ["フロップ", "ターン", "リバー"];
 export const players = ["BB", "BTN"];
@@ -22,7 +23,7 @@ export function comparedBet(flop,vsCbet,pct) {
 
 export async function loadGroup(name) {
   if (!/^b-[0-9a-f]{24}\.bin$/.test(name)) throw Error("計算ファイル名を確認してください");
-  const res = await fetch("./data/" + name);
+  const res = await fetchData("./data/" + name);
   if (!res.ok) throw Error("アクション表を読み込めませんでした");
   return unpackBoard(await unpackResponse(res));
 }

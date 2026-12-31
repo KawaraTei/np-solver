@@ -19,7 +19,7 @@ const ui = fileURLToPath(new URL("../viewer/", import.meta.url));
 const shared = ["mark.svg", "theme.css", "river.css", "river-cards.js", "board-ui.js"];
 const draw = ["27td.html", "27td.css", "27td.js", "td-hand.js", "td-text.js", "td-worker.js",
   "td-cards.js", "td-model.js", "td-solver.js", "td-study.js"];
-const holdem = ["index.html", "app.js", "strategy.js", "defense.js", "sizes.js", "raise-hands.js",
+const holdem = ["index.html", "app.js", "strategy.js", "data-source.js", "defense.js", "sizes.js", "raise-hands.js",
   "river.html", "river-ui.js", "river-report.js", "river-worker.js",
   "river-solver.js", "river-source.js", "boards-btn-bb.json",
   "boards.html", "boards.css", "boards.js", "board-data.js", "board-transfer.js", "board-study.js", "board-inspector.js",

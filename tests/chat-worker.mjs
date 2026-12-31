@@ -2,9 +2,14 @@ import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {readFile} from "node:fs/promises";
 import {join} from "node:path";
-import worker from "../site/worker.js";
+import {pathToFileURL} from "node:url";
+import localWorker from "../site/worker.js";
 
 const dist=process.argv[2]||".local/sites/np-release/.sites-checkout/dist";
+const hosted=process.argv.includes("--hosted");
+const worker=hosted ? (await import(pathToFileURL(join(dist,"server/index.js")))).default : localWorker;
+const release=hosted ? await (await import(pathToFileURL(join(dist,"client/data-source.js")))).pageRelease() : null;
+let reads=0;
 const db=new DatabaseSync(":memory:");
 db.exec(await readFile(new URL("../site/drizzle/0000_chat.sql",import.meta.url),"utf8"));
 const env={
@@ -14,6 +19,7 @@ const env={
     return {bind:(...args)=>({first:async()=>statement.get(...args)??null})};
   }},
   ASSETS:{async fetch(req) {
+    assert(!hosted);
     const path=new URL(req.url).pathname;
     assert.match(path,/^\/data\/[a-zA-Z0-9.-]+\.(bin|json)$/);
     return new Response(await readFile(join(dist,path)));
@@ -42,6 +48,12 @@ const message=text=>completed({type:"message",content:[{type:"output_text",text}
 try {
   Date.now=()=>Date.parse("2026-12-29T14:59:59Z");
   globalThis.fetch=async(url,options)=>{
+    if (hosted && url!=="https://api.openai.com/v1/responses") {
+      assert(new URL(url).pathname.startsWith("/v1/"+release+"/"));
+      assert.equal(options.headers,undefined);
+      reads++;
+      return originalFetch(url,options);
+    }
     calls++;
     assert.equal(url,"https://api.openai.com/v1/responses");
     assert.equal(options.headers.Authorization,"Bearer test-key");
@@ -69,8 +81,10 @@ try {
   assert.equal(calls,0);
   const limit=(await send("user")).remaining;
   assert.equal(limit,10);
-  const found=await send("user","lookup");
+  assert.equal((await send("user","lookup",{release:"../other"})).status,400);
+  const found=await send("user","lookup",{release});
   assert.equal(found.status,200);
+  if (hosted) assert(reads>0);
   assert.match(found.answer,/^A7oのコール率は[\d.]+%です。$/);
   assert.equal(found.sources[0].url,"/"+context.hash);
   assert.equal(calls,2);

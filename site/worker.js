@@ -1,4 +1,5 @@
 import { lookup, tools } from "./lookup.js";
+import { currentRelease, remoteFile, validRelease } from "../viewer/data-source.js";
 
 const dailyLimit = 10;
 const model = "gpt-6.2-sol";
@@ -28,7 +29,8 @@ async function parse(req) {
       !isText(context.hash,241) || !isText(context.label,100) || JSON.stringify(context).length > 6000 ||
       !Array.isArray(history) || history.length > 3 ||
       history.some(h => !isText(h.question,1000) || !isText(h.answer,1200) || !isText(h.label,100))) return;
-  return {id:body.id,question,context,history};
+  if (body.release != null && !validRelease(body.release)) return;
+  return {id:body.id,question,context,history,release:body.release};
 }
 
 async function answer({question,context,history}, key, read) {
@@ -95,8 +97,12 @@ async function chat(req, env, url) {
     status.remaining = dailyLimit - row.used;
   }
   try {
-    const data = await answer(body,env.OPENAI_API_KEY, path => {
+    let release;
+    const data = await answer(body,env.OPENAI_API_KEY, async path => {
       if (!/^data\/[a-zA-Z0-9.-]+\.(bin|json)$/.test(path)) throw Error("Invalid asset");
+      release ??= body.release || currentRelease();
+      const version = await release;
+      if (version) return remoteFile(version, path.slice(5));
       const asset = new Request(new URL("/" + path,url));
       return env.ASSETS ? env.ASSETS.fetch(asset) : fetch(asset);
     });

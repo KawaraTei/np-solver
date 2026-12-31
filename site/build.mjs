@@ -1,6 +1,6 @@
 // Site-only overlay. Keep the offline viewer export usable without sign-in or a server.
 import { build } from "esbuild";
-import { readFile, writeFile, readdir, copyFile, mkdir, realpath, stat } from "node:fs/promises";
+import { readFile, writeFile, readdir, copyFile, mkdir, realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
@@ -13,18 +13,26 @@ const manifest = join(root,".openai","hosting.json");
 const config = JSON.parse(await readFile(manifest,"utf8"));
 assert(config.project_id && (!config.d1 || config.d1 === "DB"));
 assert.equal(await realpath(client),client);
-assert((await stat(join(client,"data","index.json"))).isFile());
 const assets = await readdir(client);
+assert(!assets.includes("data"), "Keep exported data outside dist/client");
+const origin = (await readFile(join(root,"data-origin.txt"),"utf8")).trim();
+assert(/^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/.test(origin) ||
+  /^http:\/\/127\.0\.0\.1:\d+$/.test(origin), "Expected a workers.dev origin or local preview");
 const pages = assets.filter(file => file.endsWith(".html"));
 assert(pages.includes("index.html"));
 assert(!assets.some(file => /^(27td\.|td-|game-switch\.js$)/.test(file)),
   "Export the Hold'em viewer with --holdem-only. Triple Draw has its own Site.");
-const compile = (entry, outfile) => build({
-  entryPoints:[join(here,entry)],outfile,bundle:true,format:entry === "worker.js" ? "esm" : "iife",
+const compile = (entry, outfile, chat = false) => build({
+  entryPoints:[join(here,entry)],outfile,bundle:true,format:chat ? "iife" : "esm",
+  define:{NP_DATA_ORIGIN:JSON.stringify(origin)},external:chat ? ["./data-source.js"] : [],
   target:"es2022", loader:{".html":"text",".css":"text"},legalComments:"inline",charset:"utf8"
 });
 await compile("worker.js", join(dist,"server","index.js"));
-await compile("../viewer/chat.js",join(client,"np-chat.js"));
+await compile("../viewer/chat.js",join(client,"np-chat.js"),true);
+await compile("../viewer/data-source.js",join(client,"data-source.js"));
+for (const name of ["strategy.js","board-data.js"]) {
+  await copyFile(join(here,"../viewer",name),join(client,name));
+}
 for (const file of pages) {
   const path = join(client,file);
   const html = await readFile(path,"utf8");
