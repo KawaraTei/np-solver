@@ -23,6 +23,10 @@ def initial(root, plan):
 def prepare(root, plan, folder, library, batch, strategy):
     results = read(root / 'pf' / (batch + '.scores.json'))
     assert results['source'] == plan['source']
+    prepare_ranges(plan, folder, library, strategy, results['profiles'][strategy]['nodes'])
+
+
+def prepare_ranges(plan, folder, library, strategy, nodes):
     index = read(library / 'data' / 'index.json')
     assert index['hands'] == HANDS
     entry = next(e for e in index['entries'] if e['digest'] == plan['source'])
@@ -30,7 +34,6 @@ def prepare(root, plan, folder, library, batch, strategy):
     # BTN open -> SB fold -> BB call. Keep a distinct digest and catalog.
     data = folder / 'data'
     data.mkdir(exist_ok=True, parents=True)
-    nodes = results['profiles'][strategy]['nodes']
     assert [n['actor'] for n in nodes] == ['BTN', 'SB', 'BB']
     name = 'ranges-' + strategy
     save(data / (name + '.json'), dict(id=name, stack=plan['stack'], opener='BTN', history=[], nodes=nodes))
