@@ -15,10 +15,16 @@ Node.js 24 でリポジトリ直下から `npm ci --prefix site --ignore-scripts
 1. `node tools/viewer.mjs export library <空の出力先> --holdem-only` で書き出す。初回移行時は公開内容を維持するため、現行の Sites チェックアウトの `dist/client` を出力先として読み取る。再エクスポートは不要。
 2. `node tests/chat-lookup.mjs <出力先>` と `node tests/chat-worker.mjs <出力先>` で検索を確認する。
 3. `node site/cloud/pack.mjs <出力先>/data .local/cloud-store` で配布ファイルをまとめる。表示された `release` が新版の ID。ファイル名で分けた各パックには内容のハッシュを使い、索引に位置と長さを記録する。
-4. `node site/cloud/upload.mjs .local/cloud-store <新版ID> [旧版ID]` を実行する。旧版 ID は稼働中の配信 URL の `/v1/current` で確認し、初回は省略する。旧版と共通のパックは再利用する。変更分を R2 から読み戻して照合し、最後に索引を保存する。この時点では現行版を切り替えない。
+4. `node site/cloud/upload.mjs .local/cloud-store <新版ID>` で契約、公開設定、利用統計、旧版込みの予定容量と書き込み件数を確認する。問題がなければ同じコマンドの末尾に `--apply` を付ける。再検査後、R2 にないパックだけを保存し、新版に必要な全パックを読み戻して照合する。最後に索引を保存する。現行版はまだ切り替わらない。
 5. `node site/node_modules/wrangler/bin/wrangler.js deploy --config site/cloud/wrangler.json --var RELEASE:<新版ID>` で切り替える。出力された HTTPS の workers.dev URL で `node tests/cloud-data.mjs <配信URL> <出力先>/data <新版ID>` を実行する。問題時は旧版 ID で再デプロイする。開いている画面とチャットが同じ版を引き続き使えるように旧版を残す。
 
 同じ形式で計算結果だけを更新する場合は Sites を再公開する必要はない。新しい形式に変更する場合はビュアーとチャットの対応を先に確認する。
+
+### 無料枠を守るための確認
+
+- [Workers Free](https://developers.cloudflare.com/workers/platform/limits/) はアカウント合計で UTC の1日10万リクエストまで。上限到達時は配信が止まる。配信 Worker は版の確認で R2 を使わず、各ファイルにつき索引と本文の最大2回だけ読み取る。32日分でも最大640万回。直接配信の r2.dev とカスタムドメインは無効に保つ。
+- [R2 Standard](https://developers.cloudflare.com/r2/pricing/) の無料枠はアカウント合計で月10 GB-month、クラスA 100万回、クラスB 1,000万回。[事前検査](cloud/budget.mjs) は旧版・中断分込みの保存量、オブジェクト数、1回の追加件数、直近31.5日の操作数に余裕を持たせて停止する。Cloudflareの統計には遅延や推計がある。停止時は書き込みを中断して原因を確認し、上限の引き上げ、手動アップロード、有料プランへの変更を自動で行わない。
+- [Cloudflare の支出上限](https://developers.cloudflare.com/billing/manage/spend-management/) は R2 を対象に含まない。この手順は単一アカウントで、このバケットだけを使用する前提。別のアプリ、手動操作、別PCからの同時更新、プラン変更はこの制限の外にある。併用時は先に無料枠の配分を見直す。配信経路を変えた場合は `node tests/cloud-budget.mjs` で読み取り回数と停止条件を確認する。
 
 ### Sites の更新
 
