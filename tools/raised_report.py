@@ -292,13 +292,16 @@ def pilot(root, out, steps):
 
 def census(root, out, steps, state, menu):
     plan, sample, sources, weights = settings(root)
+    return census_range(out, steps, state, menu, plan, sample, sources[state], weights[state])
+
+
+def census_range(out, steps, state, menu, plan, sample, source, w):
     boards = plan["boards"]
-    w = weights[state]
     universe = legal_mass(w)
     passive = checkdown(w)
     history, previous = [], None
     for point in steps:
-        data = collect(out, boards, state, menu, point, sources[state], w)
+        data = collect(out, boards, state, menu, point, source, w)
         totals = data["hands"].sum(axis=0)
         np.testing.assert_allclose(totals[:, 0], universe, rtol=1e-10)
         np.testing.assert_allclose(totals[:, 2] / universe, passive, rtol=0, atol=1e-9)
@@ -312,7 +315,7 @@ def census(root, out, steps, state, menu):
     subset = {k: v[[index[b["id"]] for b in sample]] for k, v in data.items()}
     panel = amounts(subset, w, panels(plan, sample))
     result = {
-        "source": sources[state],
+        "source": source,
         "state": state,
         "menu": menu,
         "count": len(boards),
