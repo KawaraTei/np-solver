@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BBのプリフロップ比較｜NP Solver</title>
+<style>
+/*viewer*/
+body{padding:0 0 20px}
+.frame{width:min(1140px,95%);margin:auto}
+header{border-bottom:1px solid var(--edge)}
+nav,.brand,.spread,.path,.tag,.rates,.tabs,.top,.quick,.action,.label{display:flex;align-items:center}
+nav{height:64px;gap:23px}
+.brand{gap:9px;font-size:21px;letter-spacing:-.5px;font-weight:700}
+.brand svg{width:32px;height:32px}
+.path{font-size:17px;font-weight:650;gap:14px;line-height:1.35}
+.path span{color:var(--muted);font-weight:400;font-family:"Segoe UI Symbol",sans-serif}
+.path b{color:var(--mint)}
+.tag{margin-left:auto;color:var(--soft);gap:24px;white-space:nowrap;font-weight:500}
+#info,.close{color:var(--mint);font-weight:600;font-size:14px;min-height:40px}
+main{display:grid;grid-template-columns:1.46fr 1fr;gap:28px;align-items:start;padding:22px 0 0}
+.chart,aside{min-width:0}
+.top{gap:12px}
+.tabs{flex:1;padding:4px;background:#171f2d;border-radius:9px;border:1px solid var(--edge);gap:4px}
+.tabs button,select{font-weight:650;color:var(--soft);font-size:15px;min-height:36px;border-radius:6px}
+.tabs button{flex:1;white-space:nowrap}
+.tabs button:hover,.examples button:hover,.compare button:hover{background:#25394e}
+.tabs button[aria-pressed="true"],select.selected{background:var(--mint);color:#102d2a}
+select{background:var(--panel);border:1px solid var(--edge);padding:0 9px;height:46px;font-family:inherit;max-width:37%}
+option{color:var(--white);background:var(--panel)}
+select:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+.rates{justify-content:space-between;margin:17px 0 7px;font-size:15px;color:var(--soft)}
+.label{gap:7px}
+.rates strong{font-size:18px;line-height:1.22;color:var(--white)}
+.dot{height:11px;width:11px;border-radius:3px;display:inline-block;background:var(--c);box-shadow:inset 0 0 0 1px #fff2}
+.stripe{display:flex;overflow:hidden;border-radius:4px;height:15px;background:var(--edge)}
+.stripe i{background:var(--c)}
+.cell .stripe{position:absolute;inset:0;height:auto;z-index:-1;border-radius:inherit}
+#grid .cell{isolation:isolate}
+#grid .cell[aria-pressed=true] .stripe{inset:2px}
+#grid{margin-top:16px;aspect-ratio:auto;height:clamp(437px,calc(100svh - 244px),605px);gap:3px}
+.cell{font-weight:650;font-size:clamp(12px,2.42cqw,16px);letter-spacing:-.02em}
+.cell:hover{filter:brightness(1.2)}
+.cell:focus-visible{outline-offset:0;outline-width:2px;z-index:3}
+aside{display:grid;gap:15px}
+.panel{background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:14px 18px}
+.spread{justify-content:space-between;gap:8px}
+h2{font-size:17px;font-weight:650}
+h2 strong{font-size:30px;line-height:1.1}
+.handPicker{position:relative;display:inline-flex;align-items:center;gap:7px}
+.handPicker select{position:absolute;inset:0;width:100%;max-width:none;height:100%;opacity:0;cursor:pointer}
+.handPicker:focus-within{outline:2px solid var(--mint);outline-offset:2px;border-radius:5px}
+.handPicker::after{content:"";border:5px solid transparent;border-top-color:var(--soft);margin-top:6px}
+h2 small,#condition,.minor{color:var(--muted);font-size:14px;font-weight:500}
+h2 small{margin-left:11px}
+#condition{color:var(--mint);font-weight:600}
+.action{margin:10px 0 6px;align-items:stretch;gap:6px}
+.action span{flex:1;border-radius:6px;display:grid;justify-items:center;gap:1px;padding:6px 3px;color:#c7d4e6;background:#0e1622;font-size:14px}
+.action span.primary{background:var(--c);color:white}
+.action b{font-size:18px;color:var(--white)}
+.line{margin-top:10px;display:grid;grid-template-columns:1.22fr .87fr 1fr 1fr;align-items:center;gap:7px}
+.line>span{text-align:right;font-size:13px;color:var(--muted)}
+.line>span:first-child,.line>span:nth-child(2){text-align:left}
+.compare button{display:grid;grid-template-columns:1.22fr .87fr 1fr 1fr;align-items:center;width:100%;gap:7px;text-align:right;border-top:1px solid var(--edge);padding:8px 0;font-size:15px}
+.compare button[aria-pressed="true"]{color:var(--mint);font-weight:650}
+.compare button>span:first-child{text-align:left}
+.compare button>span:first-child.long{font-size:.89em;line-height:1.25;text-wrap:balance}
+.long span,#lastCol span{display:inline-block}
+.compare button>span:nth-child(n+3),.line span:nth-child(n+3){white-space:nowrap}
+.compare button:last-child{padding-bottom:4px}
+.compare .stripe{height:13px}
+.compare .pos{color:#7de4c7}
+.compare .neg{color:#ff9398}
+.metrics .line,.metrics .compare button{grid-template-columns:1.32fr .91fr .91fr 1.2fr}
+.metrics .line{margin-top:8px}
+.metrics .line>span:nth-child(2){text-align:right}
+.line{padding-bottom:6px}
+.examples .spread{margin-bottom:9px}
+.quick{gap:5px}
+.quick+.quick{margin-top:6px}
+.quick>span{flex:1;white-space:nowrap;color:var(--soft);font-weight:600;font-size:14px}
+.quick button{width:15%;border-radius:6px;min-height:35px;color:var(--white);background:#202e40;border:1px solid #334459;font-size:15px;font-weight:600}
+.quick button[aria-pressed=true]{border-color:var(--mint);background:var(--tint);color:var(--mint)}
+dialog{background:var(--panel);color:var(--white);border:1px solid #344761;max-width:min(530px,94vw);padding:14px 22px 22px;border-radius:12px}
+dialog::backdrop{background:#030810bc}
+dialog p,dialog dd,dialog dt{font-size:15px}
+dialog dd,dialog p{margin:4px 0 12px;color:var(--soft)}
+dialog dt{font-weight:650}
+dialog dl{margin-bottom:0}
+dialog p:last-child{margin-bottom:0}
+@media(max-width:1000px){
+ main{gap:16px;grid-template-columns:1.25fr 1fr}
+ .panel{padding:14px 13px}
+ .rates,.compare button,.quick>span{font-size:14px}
+ .rates strong{font-size:16px}
+ .tabs button,select{font-size:13px}
+ .metrics .line,.metrics .compare button{grid-template-columns:1.4fr .87fr .87fr 1.24fr}
+ .line>span{font-size:12px}
+ #grid{height:clamp(437px,59vw,570px);gap:2px}
+ .label{gap:4px}
+}
+@media(max-width:810px){
+ .frame{width:min(96%,600px)}
+ main{display:block;padding-top:10px}
+ .brand{font-size:17px;gap:5px}.brand svg{width:25px;height:25px}
+ nav{height:auto;min-height:50px;gap:5px;flex-wrap:wrap;padding:4px 3px 9px}
+ .path{font-size:16px;order:3;width:100%;gap:10px}
+ .tag{font-size:13px;gap:15px}
+ .top{gap:6px}.tabs{gap:1px;padding:3px}
+ .tabs button,select{font-size:13px;min-height:33px}
+ select{width:26%;height:41px;padding:0 3px}
+ .top:has(select.selected){flex-wrap:wrap}
+ select.selected{width:100%;max-width:100%}
+ .rates{margin:12px 0 6px;font-size:13px}
+ .rates strong{font-size:14px}
+ .dot{height:9px;width:9px}
+ .stripe{height:12px}
+ #grid{height:auto;aspect-ratio:1/1;gap:2px;margin-top:10px}
+ #grid .cell{font-size:clamp(9px,2.86cqw,15px);border-radius:2px}
+ #grid .cell[aria-pressed=true]{box-shadow:inset 0 0 0 2px white}
+ #grid .cell[aria-pressed=true]:after{border-width:3px}
+ aside{margin-top:11px;gap:10px}
+ .panel{padding:13px}
+ h2{font-size:16px}h2 strong{font-size:24px}.handPicker{min-width:72px;min-height:40px;justify-content:space-between}
+ aside .panel:first-child{padding-top:7px}
+ .action{margin:11px 0 5px}.action span,.minor,#condition,h2 small{font-size:13px}.action b{font-size:16px}
+ .line{margin-top:9px}
+ .compare button>span:first-child{font-size:13px}
+ .metrics .line,.metrics .compare button{grid-template-columns:1.29fr .9fr .9fr 1.28fr}
+ .compare button,.line{gap:4px}
+}
+@media(max-width:370px){
+ .dot{display:none}.rates strong,.rates{font-size:12px}
+ .panel{padding:10px}
+ .tabs button,select,.line>span,.quick>span{font-size:12px}
+ .compare button{font-size:13px}
+ .compare button,.line{gap:3px}
+ .compare button>span:first-child{font-size:12px}
+ .metrics .line span:last-child{white-space:normal;line-height:1.15}
+ .line>span{font-size:11px}
+ .tag{gap:9px;font-size:12px}
+ main.frame{width:calc(100% - 4px)}
+ .chart>:not(#grid),aside{margin-inline:4px}
+ #grid{gap:0;width:100%;min-height:348px}
+ #grid .cell .stripe{inset:1px}
+ #grid .cell[aria-pressed=true] .stripe{inset:2px}
+ #grid .cell{font-size:10px}
+}
+</style>
+</head>
+<body>
+<header>
+  <nav class="frame">
+    <div class="brand"><!--mark-->NP Solver</div>
+    <h1 class="path">BTN <b id="open"></b><span>→</span> SB Fold <span>→</span> BB</h1>
+    <div class="tag"><span id="stakes"></span><button id="info" aria-haspopup="dialog">計算条件</button></div>
+  </nav>
+</header>
+<main class="frame">
+  <section class="chart" aria-label="BBのアクション表">
+    <div class="top">
+      <div class="tabs" role="group" aria-label="プリフロップに使うEV"></div>
+      <select aria-label="その他の計算条件" id="more"><option value="" disabled>他の条件</option></select>
+    </div>
+    <div id="rates" class="rates"></div>
+    <div id="total"></div>
+    <div id="grid" role="group" aria-label="BBのハンド"></div>
+  </section>
+  <aside>
+    <section class="panel" aria-live="polite">
+      <div class="spread"><h2><label class="handPicker"><strong id="hand"></strong><select aria-label="ハンドを選択" id="pick"></select></label><small id="count"></small></h2><span id="condition"></span></div>
+      <div id="action" class="action"></div>
+      <div id="single"></div>
+      <div class="line"><span>条件</span><span>配分</span><span>Call EV <small>bb</small></span><span>3bet EV <small>bb</small></span></div>
+      <div class="compare" id="values"></div>
+    </section>
+    <section class="panel examples">
+      <div class="spread"><h2>主なアクションが変わる例</h2><span class="minor">旧 → 新</span></div>
+      <div id="quick"></div>
+    </section>
+    <section class="panel metrics">
+      <div class="spread"><h2>BBの再計算結果</h2><span class="minor">1,326コンボ</span></div>
+      <div class="line"><span>条件</span><span>コール</span><span>3ベット</span><span id="lastCol"><span>公開図との</span><span>一致率</span></span></div>
+      <div class="compare" id="totals"></div>
+    </section>
+  </aside>
+</main>
+<dialog aria-labelledby="settings">
+  <div class="spread"><h2 id="settings">計算条件</h2><button class="close">閉じる</button></div>
+  <p id="game"></p>
+  <dl>
+    <dt>フロップ計算に使ったレンジ</dt><dd id="input"></dd>
+    <dt>プリフロップの再計算</dt>
+    <dd>BBがコールした後のEVを通常表に反映し、BTN・SB・BBの戦略を再計算しました。3ベット後の評価はどの条件でも共通です。</dd>
+    <dt>EV差の反映率</dt>
+    <dd>新レンジで得たEVと通常表の評価との差を、指定した割合だけ反映して解き直します。</dd>
+    <dt>3サイズ補正</dt>
+    <dd>全1,755フロップではBTNのCBをポットの33%に固定。補正には、32フロップで75%と125%も選べるようにしたときのEV差を使いました。</dd>
+    <dt>BBのどの手に反映するか</dt>
+    <dd>「新旧レンジ内に反映」では、新旧どちらかでBBがコールする手のEVを更新します。「新レンジ内に反映」では、新レンジのコールだけが対象です。対象外の手には通常表のEVを使います。</dd>
+  </dl>
+  <p id="meaning"></p>
+</dialog>
+<script>
+"use strict";
+const {classes, counts, profiles, actions, settings, inputs, fractions} = /*study*/;
+const $ = id => document.getElementById(id);
+const percent = x => (100*x).toFixed(2)+"%";
+const keys = ["base","original","updated"];
+const variants = {
+  base:"通常表",original:"旧レンジのEV",updated:"新レンジのEV",
+  ...Object.fromEntries(Object.entries(fractions).map(([k,x])=>[k,"EV差を"+Math.round(100*x)+"%反映"])),
+  originalPlus:"旧＋3サイズ補正",updatedPlus:"新＋3サイズ補正",
+  seen:"新旧レンジ内に反映",active:"新レンジ内に反映"
+};
+const extra=[["EV差の反映率",Object.keys(fractions)],["3サイズ補正",["originalPlus","updatedPlus"]],
+  ["BBのEVを反映する範囲",["seen","active"]]];
+
+const hasChart=profiles.base.score!=null;
+let model="updated", index=classes.indexOf("98o");
+const color=i=>"var(--"+actions[i].color+")";
+const stripes=mix=>{
+  const bar=document.createElement("div");bar.className="stripe";bar.setAttribute("aria-hidden","true");
+  for(const [i,p] of mix.entries()) if (p>0) {
+    const segment=document.createElement("i");
+    segment.style.flex=p;segment.style.setProperty("--c",color(i));bar.append(segment);
+  }
+  return bar;
+};
+function button(name,fn){
+  const item=document.createElement("button");
+  item.textContent=name;item.addEventListener("click",fn);return item;
+}
+function modelButton(k,name){
+  const item=button(name,()=>{
+    const parent=item.parentElement;
+    activate(k);
+    if(!item.isConnected&&parent)parent.querySelector('[data-key="'+k+'"]')?.focus({preventScroll:true});
+  });item.dataset.key=k;
+  item.setAttribute("aria-pressed",k===model);
+  return item;
+}
+function access(hand,h){
+  return hand+"　"+actions.map((a,i)=>a.name+" "+h.percent[i]).join("　");
+}
+function choose(i){
+  index=i;
+  for(const el of document.querySelectorAll("[data-hand]")){
+    const on=el.dataset.hand===classes[i];
+    el.setAttribute("aria-pressed",on);
+    if(el.classList.contains("cell")) el.tabIndex=on?0:-1;
+  }
+  const h=profiles[model].hands[i];
+  $("hand").textContent=classes[i];$("count").textContent=counts[i]+"コンボ";
+  $("pick").selectedIndex=i;
+  $("condition").textContent=variants[model];
+  $("action").replaceChildren(...actions.map((a,j)=>{
+    const item=document.createElement("span"), v=document.createElement("b");
+    v.textContent=h.percent[j];
+    item.append(a.name,v);
+    if(h.mix[j]===Math.max(...h.mix)){item.className="primary";item.style.setProperty("--c",color(j));}
+    return item;
+  }));
+  $("single").replaceChildren(stripes(h.mix));
+  const visible=keys.includes(model)?keys:[...keys,model];
+  for(const [id,detail] of [["values",true],["totals",false]]){
+    const list=$(id);list.replaceChildren();
+    for(const k of visible){
+      const p=profiles[k], t=p.hands[i], el=modelButton(k,"");
+      const name=document.createElement("span");
+      if(!keys.includes(k))name.className="long";
+      const parts=variants[k].split(/(?=内に反映|3サイズ)|(?<=EV差を)/);
+      for(const part of parts) {
+        const word=document.createElement("span");word.textContent=part;name.append(word);
+      }
+      el.append(name);
+      if(detail){
+        el.append(stripes(t.mix));el.title=access(classes[i],t);
+        el.setAttribute("aria-label",variants[k]+" "+el.title+" コールEV "+t.values[1]+" 3ベットEV "+t.values[2]+" bb");
+        for (const value of t.values.slice(1)){
+          const v=document.createElement("span");v.textContent=value;
+          v.className=value.startsWith("+")?"pos":value.startsWith("−")?"neg":"";
+          el.append(v);
+        }
+      }else for(const number of [p.rates[1],p.rates[2],hasChart?p.score:p.rates[0]]) {
+        const label=document.createElement("span");label.textContent=percent(number);el.append(label);
+      }
+      list.append(el);
+    }
+  }
+}
+function activate(k){
+  model=k;
+  const custom=!keys.includes(k);
+  $("more").value=custom?k:"";
+  $("more").classList.toggle("selected",custom);
+  for(const b of document.querySelectorAll(".tabs button"))b.setAttribute("aria-pressed",b.dataset.key===k);
+  const p=profiles[k];
+  $("rates").replaceChildren(...actions.map((a,j)=>{
+    const label=document.createElement("span"),icon=document.createElement("i"),num=document.createElement("strong");
+    label.className="label";icon.className="dot";icon.style.setProperty("--c",color(j));
+    num.textContent=percent(p.rates[j]);label.append(icon,a.name,num);return label;
+  }));
+  $("total").replaceChildren(stripes(p.rates));
+  for(const [i,cell] of Array.from($("grid").children).entries()){
+    const h=p.hands[i];
+    cell.replaceChildren(stripes(h.mix),document.createTextNode(classes[i]));
+    cell.title=access(classes[i],h);cell.setAttribute("aria-label",cell.title);
+  }
+  choose(index);
+}
+$("open").textContent=settings.open+"bb";
+$("stakes").textContent="NL50 · "+settings.stack+"bb";
+$("game").textContent="BTN "+settings.open+"bb → SB Fold → BB。3ベットは"+settings.threeBet+"bb。レーキ"+(100*settings.rake)+"%、上限"+settings.cap+"bb。";
+$("input").textContent="旧レンジは通常表、新レンジは前回のEV反映後の戦略です。BTNのオープン率は"+percent(inputs.base[1])+" → "+percent(inputs.new[1])+"、BBのコール率は"+percent(inputs.base[0])+" → "+percent(inputs.new[0])+"です。";
+$("meaning").textContent="EVはフォールドを0としたbb単位。"+(hasChart?"一致率は公開図から推定した各ハンドのアクション頻度との重なりです。":"");
+$("info").onclick=()=>document.querySelector("dialog").showModal();
+document.querySelector(".close").onclick=()=>document.querySelector("dialog").close();
+if (!hasChart) $("lastCol").textContent="フォールド";
+document.querySelector(".tabs").append(...keys.map(k=>modelButton(k,variants[k])));
+for(const [title,options] of extra) {
+  const section=document.createElement("optgroup");section.label=title;
+  for(const k of options)section.append(new Option(variants[k],k));
+  $("more").append(section);
+}
+$("more").onchange=ev=>activate(ev.target.value);
+$("pick").onchange=ev=>choose(ev.target.selectedIndex);
+for(const [i,h] of classes.entries()){
+  $("pick").append(new Option(h,h));
+  const el=button(h,()=>choose(i));
+  el.className="cell";el.dataset.hand=h;
+  el.onkeydown=e=>{
+    const dx={ArrowRight:1,ArrowLeft:-1,ArrowUp:-13,ArrowDown:13}[e.key];
+    if(!dx)return;
+    e.preventDefault();const next=i+dx;
+    if(next<0||next>=classes.length||Math.abs(dx)===1&&Math.floor(next/13)!==Math.floor(i/13))return;
+    choose(next);$("grid").children[next].focus();
+  };
+  $("grid").append(el);
+}
+for(const hands of [["98o","K8o","87o","95s"],["T9o","KQo","KQs","T9s"],["65o","53o","74s","63s"]]){
+  const row=document.createElement("div"),label=document.createElement("span");row.className="quick";
+  const transition=h=>["original","updated"].map(k=>{
+    const m=profiles[k].hands[classes.indexOf(h)].mix;
+    return ["Fold","Call","3bet"][m.indexOf(Math.max(...m))];
+  }).join(" → ");
+  label.textContent=transition(hands[0]);row.append(label);
+  for(const h of hands){
+    if(transition(h)!==label.textContent)throw Error("Incorrect action transition "+h);
+    const el=button(h,()=>choose(classes.indexOf(h)));el.dataset.hand=h;row.append(el);
+  }
+  $("quick").append(row);
+}
+activate(model);
+</script>
+</body>
+</html>
