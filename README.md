@@ -8,7 +8,7 @@ NLテキサスホールデムの局面をPCで計算し、[ブラウザで閲覧
 
 [検証レポート](docs/feedback.md) ｜ [プリフロップの一致率が下がる理由](docs/feedback-preflop.md) ｜ [リバー再解析後のBB](docs/feedback-river.md) ｜ [再計算手順](docs/feedback-method.md)
 
-[1サイズでBBのEVをどこまで推定できるか](docs/raised-srp.md)では、ターンとリバーで両席にレイズを許し、フロップのCBを33%だけにした場合と3サイズから選ぶ場合を比較しています。
+[全1,755フロップで見るBBのコールEV](docs/raised-srp.md)では、ターンとリバーで両席にレイズを許し、通常と更新後のレンジで[新規コール22ハンドの採算](benchmarks/raised-paired-added-nl50-100.csv)を比較しています。32フロップではCBを33%だけにした場合と3サイズから選ぶ場合の差も測りました。
 
 [ターン・リバー比較](https://np-preflop.hiyoko-typing.chatgpt.site/runouts#k-nine/As/2c/0)では、13フロップでターン49枚と続くリバー48枚を選べます。13×13のアクション表からベットやレイズをたどり、手札・スート別の頻度とEVを確認できます。同じリバーでターンの両者チェックとベット・コールを比べるには、上部で経路を切り替えます。[実例と再計算手順](docs/runouts.md)
 

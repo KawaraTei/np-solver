@@ -6,8 +6,8 @@ from math import comb
 from pathlib import Path
 
 import numpy as np
-from feedback_data import CLASS, COUNT, HANDS, expansion, legal_mass, save
-from raised_batch import file, settings, validate
+from feedback_data import CLASS, COUNT, HANDS, expansion, legal_mass, read, save
+from raised_batch import file, fixture, settings, validate
 
 SEATS = ("BB", "BTN")
 MENUS = ("one", "three")
@@ -366,8 +366,68 @@ def census(root, out, steps, state, menu):
     return result, data, panel
 
 
+def paired_boards(path, boards, data, added):
+    # Keep the two versions of a given quantity side by side. EV here is
+    # conditional on this flop, while "contribution" includes its probability.
+    labels = [
+        "出現率",
+        "BB EV",
+        "BTN EV",
+        "BTN CB",
+        "BB ターンR",
+        "BTN ターンR",
+        "BB リバーR",
+        "BTN リバーR",
+    ]
+    header = ["フロップ", "類型", "同型数", "BB EV差", "新規コール調整差への寄与"]
+    fields = []
+    for d in data:
+        u = d["usage"]
+        rates = (u[:, :, :, 1] / u[:, :, :, 0]).transpose(0, 2, 1).reshape(len(boards), 4)
+        fields.append(np.column_stack((d["joint"] / d["joint"].sum(), d["ev"], d["cb"][:, 1], rates)))
+    both = np.stack(fields, axis=2).reshape(len(boards), -1)
+    header.extend(f"{label} {state}" for label in labels for state in ("通常", "更新後"))
+    rows = (
+        [
+            "".join(b["cards"]),
+            b["type"],
+            b["count"],
+            fields[1][i, 1] - fields[0][i, 1],
+            added[i],
+            *both[i],
+        ]
+        for i, b in enumerate(boards)
+    )
+    csv_file(path, header, rows)
+
+
+def split_change(data, ranges):
+    """Split a change of conditional expectations, holding hero class fixed.
+
+    Average the two possible orders of changing board probabilities and
+    within-board values. A board blocking a hand has zero mass in both runs.
+    """
+    prob, value = [], []
+    for d, w in zip(data, ranges, strict=True):
+        mass, money = d["hands"][:, :, 0], d["hands"][:, :, 1]
+        p = mass / legal_mass(w)
+        np.testing.assert_allclose(p.sum(axis=0), 1, rtol=0, atol=1e-10)
+        prob.append(p)
+        value.append(np.divide(money, mass, out=np.zeros_like(money), where=mass > 0))
+    a, b = prob
+    x, y = value
+    np.testing.assert_array_equal(a > 0, b > 0)
+    distribution = (b - a) * (x + y) * 0.5
+    within = (a + b) * (y - x) * 0.5
+    np.testing.assert_allclose(distribution + within, b * y - a * x, rtol=0, atol=1e-12)
+    return distribution, within
+
+
 def paired_census(root, out, steps):
     plan, sample, sources, reach = settings(root)
+    # Additional price after posting the big blind, for this heads-up
+    # diagnostic only. The preflop fold by SB is not range-conditioned.
+    call_cost = plan["stack"] - read(fixture(root, "new"))["stack"] - 1
     boards = plan["boards"]
     rows = [census(root, out, steps, s, "one") for s in STATES]
     adj = np.stack([r[0]["adjustments"] for r in rows])
@@ -390,10 +450,13 @@ def paired_census(root, out, steps):
     shift32 = (short[1] - short[0]).mean(axis=0)
     wide32 = wide[1] - wide[0]
     passive = check[1] - check[0]
-    contribution = [
-        r[1]["hands"][:, :, 1] / legal_mass(reach[s]) for r, s in zip(rows, STATES, strict=True)
-    ]
-    per_flop = contribution[1] - contribution[0]
+    # A zero-reach hand is evaluated by best response. Put both endpoints
+    # on that same basis to isolate the effect of switching evaluators.
+    best_gain = np.stack([r[0]["bestGain"] for r in rows])
+    best_delta = delta + best_gain[1] - best_gain[0]
+    frequency, within = split_change([r[1] for r in rows], [reach[s] for s in STATES])
+    per_flop = frequency + within
+    frequency_total, within_total = frequency.sum(axis=0), within.sum(axis=0)
     np.testing.assert_allclose(per_flop.sum(axis=0), shift, rtol=0, atol=1e-10)
     # Apply identical hand weights before/after, separating the change in
     # the set of calling hands from the change in those hands' values.
@@ -408,22 +471,86 @@ def paired_census(root, out, steps):
             "hands": np.array(HANDS)[mask],
             "ev": ev[:, 0] @ w,
             "strategic": shift[0] @ w,
+            "frequency": frequency_total[0] @ w,
+            "within": within_total[0] @ w,
             "checkdown": passive[0] @ w,
             "change": delta[0] @ w,
             "negative": (delta[0] < 0) @ w,
-            "belowCall": (ev[:, 0] < 1.5) @ w,
+            "belowCall": (ev[:, 0] < call_cost) @ w,
             "sample": shift32[0] @ w,
             "corrected": predicted[:, 0].mean(axis=0) @ w,
-            "bestGain": rows[1][0]["bestGain"][0] @ w,
+            "bestGains": best_gain[:, 0] @ w,
+            "bestChange": best_delta[0] @ w,
+            "lowerCount": ((delta[0] < 0) & mask).sum(),
+            "lostStrategicCount": ((shift[0] < 0) & mask).sum(),
         }
     entered = W * masks["added"] * reach["new"][0]
     entered /= entered.sum()
+    margin = ev[:, 0] - call_cost
+    best_margin = margin[1] + best_gain[1, 0]
+    adjusted = corrected[1, :, 0] + check[1, 0] - call_cost
+    below = (entered > 0) & (margin[1] < 0)
+    sensitive = (best_margin < 0) & (adjusted.max(axis=0) < 0)
+    # Keep the opponent fixed. This ranks hands for follow-up, not the
+    # gain from a new preflop strategy after the opponent adjusts.
+    shortfall = entered * np.maximum(-margin[1], 0)
+    share = shortfall / shortfall.sum() if shortfall.any() else np.zeros_like(shortfall)
+    groups["added"].update(
+        belowHands=np.array(HANDS)[below],
+        belowAllChecks=np.array(HANDS)[below & sensitive],
+        callCost=call_cost,
+        shortfall=shortfall.sum(),
+    )
+    rank = np.argsort(margin[1])
+    csv_file(
+        out / "paired-added.csv",
+        [
+            "BBハンド",
+            "新規コール内の割合",
+            "通常EV−追加額",
+            "更新後EV−追加額",
+            "EV差",
+            "更新後 最適応答EV−追加額",
+            "前半16例で補正",
+            "後半16例で補正",
+            "32例で補正",
+            "更新後の不足額に占める割合",
+        ],
+        (
+            [
+                HANDS[i],
+                entered[i],
+                *margin[:, i],
+                delta[0, i],
+                best_margin[i],
+                *adjusted[:, i],
+                adjusted[:, i].mean(),
+                share[i],
+            ]
+            for i in rank
+            if entered[i] > 0
+        ),
+    )
+    added = per_flop[:, 0] @ entered
+    paired_boards(out / "paired-boards.csv", boards, [r[1] for r in rows], added)
     kinds = np.array([b["type"] for b in boards])
     by_type = []
     for t in plan["types"]:
         ix = kinds == t["type"]
-        texture = {"type": t["type"], "count": ix.sum(), "added": per_flop[ix, 0].sum(axis=0) @ entered}
-        for (result, data, _), s in zip(rows, STATES, strict=True):
+        # Design variance for a 32-flop sample drawn without
+        # replacement within each texture (two flops total per texture).
+        n = ix.sum()
+        scale = n * n * (0.5 - 1 / n)
+        texture = {
+            "type": t["type"],
+            "count": n,
+            "added": added[ix].sum(),
+            "addedFrequency": frequency[ix, 0].sum(axis=0) @ entered,
+            "addedWithin": within[ix, 0].sum(axis=0) @ entered,
+            "variance32": scale * (per_flop[ix].var(axis=0, ddof=1) @ W),
+            "addedVariance32": scale * added[ix].var(ddof=1),
+        }
+        for (_, data, _), s in zip(rows, STATES, strict=True):
             weights = data["joint"][ix]
             w = weights / weights.sum()
             texture[s] = {
@@ -433,6 +560,35 @@ def paired_census(root, out, steps):
             }
         by_type.append(texture)
     np.testing.assert_allclose(sum(t["added"] for t in by_type), groups["added"]["strategic"], atol=1e-11)
+    csv_file(
+        out / "paired-types.csv",
+        [
+            "類型",
+            "フロップ数",
+            "出現率 通常",
+            "出現率 更新後",
+            "BTN CB 通常",
+            "BTN CB 更新後",
+            "BB EV 通常",
+            "BB EV 更新後",
+            "新規コール調整差への寄与",
+            "うち出現率の変化",
+            "うち同一ボード内の変化",
+        ],
+        (
+            [
+                t["type"],
+                t["count"],
+                *(t[s]["mass"] for s in STATES),
+                *(t[s]["cb"] for s in STATES),
+                *(t[s]["ev"][0] for s in STATES),
+                t["added"],
+                t["addedFrequency"],
+                t["addedWithin"],
+            ]
+            for t in by_type
+        ),
+    )
     important = np.abs(shift) >= 0.05
     report = {
         "sources": sources,
@@ -443,6 +599,9 @@ def paired_census(root, out, steps):
         "delta": mae(shift),
         "priceDelta": mae(delta),
         "sampleError": mae(shift32 - shift),
+        "sampleRMSE": np.sqrt((shift32 - shift) ** 2 @ W),
+        "random32RMSE": np.sqrt(sum(t["variance32"] for t in by_type)),
+        "random32AddedSD": np.sqrt(sum(t["addedVariance32"] for t in by_type)),
         "panelError": mae(short[1] - short[0] - shift),
         "sampleEligible": important.sum(axis=1),
         "sampleCorrect": ((shift32 * shift > 0) & important).sum(axis=1),
@@ -463,10 +622,13 @@ def paired_census(root, out, steps):
         "EV差",
         "チェックダウン差",
         "調整額の差",
+        "うち出現率の変化",
+        "うち同一ボード内の変化",
         "32例での調整額の差",
         "3サイズ推定の調整額の差",
         "通常の最適応答改善幅",
         "更新後の最適応答改善幅",
+        "両時点を最適応答で評価したEV差",
     ]
     items = (
         [
@@ -478,9 +640,12 @@ def paired_census(root, out, steps):
             delta[i, j],
             passive[i, j],
             shift[i, j],
+            frequency_total[i, j],
+            within_total[i, j],
             shift32[i, j],
             report["correctedDelta"][i, j],
             *(r[0]["bestGain"][i, j] for r in rows),
+            best_delta[i, j],
         ]
         for i, seat in enumerate(SEATS)
         for j, h in enumerate(HANDS)
