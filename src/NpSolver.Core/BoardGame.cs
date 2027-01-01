@@ -170,8 +170,6 @@ public sealed partial class BoardGame
         Child LastRound(int total)
         {
             var graph = new BettingRound(Chips(pot) + 2 * total, Chips(stack) - total, horizon!.River!);
-            if (graph.Nodes.Any(n => n.Edges.Length > 2))
-                throw new ArgumentException("The last round must be binary for the horizon comparison.");
             var scratch = new Policy(graph, hands);
             int count = deals.Next.Length * deals.Rivers[0].Length;
             var states = new Policy[count];
@@ -270,7 +268,7 @@ public sealed partial class BoardGame
         var node = graph.Nodes[id];
         var s = state.Nodes[id];
         bool last = turn == AfterSecondDraw;
-        if (last) s.RestoreBinaryPlay(phase != Phase.Train);
+        if (last) s.RestoreRiverPlay(phase != Phase.Train);
         bool readValue = !last && (phase == Phase.Measure || phase == Phase.Snapshot && graph != first);
         var frame = frames[depth];
         bool acting = node.Actor == hero;

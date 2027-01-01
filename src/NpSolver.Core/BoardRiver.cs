@@ -18,7 +18,7 @@ public sealed partial class BoardGame
         double[] own, double[] opp, double[] output, Frame frame)
     {
         var nodes = state.Nodes;
-        foreach (var node in nodes) node.RestoreBinaryPlay(false);
+        foreach (var node in nodes) node.RestoreRiverPlay(false);
         var open = nodes[hero];
         var reply = nodes[2 + hero];
         var other = nodes[1 - hero].Play;

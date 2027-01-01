@@ -32,10 +32,28 @@ internal sealed class Strategy
     // The last round of the small three-street comparison has one decision
     // per player at a time. Only regrets and reach averages persist for each
     // public history. Recreate play in shared buffers before traversing it.
-    public void RestoreBinaryPlay(bool average)
+    public void RestoreRiverPlay(bool average)
     {
         if (Count == 1) { Array.Fill(Play[0], 1); return; }
-        if (Count != 2) throw new InvalidOperationException("Expected two river actions.");
+        if (Count > 2)
+        {
+            // With a raise available the response is at least three-way.
+            // Zero-reach hands must also get this history's own live play.
+            for (int i = 0; i < total.Length; ++i)
+            {
+                if (average && total[i] > 0)
+                {
+                    for (int a = 0; a < Count; ++a) Play[a][i] = sum[a][i] / total[i];
+                    continue;
+                }
+                double positive = 0;
+                for (int a = 0; a < Count; ++a) positive += Math.Max(0, regret[a][i]);
+                double inverse = positive > 0 ? 1 / positive : 0;
+                for (int a = 0; a < Count; ++a)
+                    Play[a][i] = positive > 0 ? Math.Max(0, regret[a][i]) * inverse : 1.0 / Count;
+            }
+            return;
+        }
         var first = Play[0];
         var second = Play[1];
         var x = regret[0];

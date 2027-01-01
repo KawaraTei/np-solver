@@ -287,11 +287,22 @@ internal static class BoardChecks
 
         // When the flop is forced check/check, the three-street result is
         // the weighted sum of independent turn solves with river betting.
-        var deep = new BoardGame(flop, weights, 5.5, rules, checks, 0, new(bet, bet));
+        // The independent turn games keep ordinary policies, whereas the
+        // three-street tree reconstructs fold/call/raise in shared buffers.
+        var late = new BoardMenu([75], [50], false);
+        var round = new BettingRound(550, 9750, late);
+        Near(round.Nodes.Count(n => n.Facing == 413), 2);
+        foreach (var node in round.Nodes.Where(n => n.Facing == 413))
+        {
+            Near(node.Edges.Length, 3);
+            Near(node.Edges[2].To, 1101);
+        }
+        Near(round.Matched.Count, 5);
+        BoardGame NewGame() => new(flop, weights, 5.5, rules, checks, 0, new(late, late));
+        var deep = NewGame();
         deep.Train(2);
         deep.Snapshot();
         string path = Path.Combine(Path.GetTempPath(), $"np-solver-{Guid.NewGuid():N}.training");
-        BoardGame NewGame() => new(flop, weights, 5.5, rules, checks, 0, new(bet, bet));
         var continued = NewGame();
         try
         {
@@ -338,7 +349,7 @@ internal static class BoardChecks
                 if ((x.Mask & y.Mask) == 0 && (mask & (x.Mask | y.Mask)) == 0)
                     mass += weights[0][BoardCards.ComboId(x)] * weights[1][BoardCards.ComboId(y)];
             if (mass == 0) continue;
-            var known = new BoardGame(board, weights, 5.5, rules, bet, stableTies:true);
+            var known = new BoardGame(board, weights, 5.5, rules, late, stableTies:true);
             known.Train(4);
             var turn = known.Finish();
             total += mass;
