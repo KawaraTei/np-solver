@@ -86,6 +86,7 @@ dialog::backdrop{background:#030810bc}
 dialog p,dialog dd,dialog dt{font-size:15px}
 dialog dd,dialog p{margin:4px 0 12px;color:var(--soft)}
 dialog dt{font-weight:650}
+dialog a{color:var(--mint);text-underline-offset:3px}
 dialog dl{margin-bottom:0}
 dialog p:last-child{margin-bottom:0}
 @media(max-width:1000px){
@@ -146,6 +147,38 @@ dialog p:last-child{margin-bottom:0}
  #grid .cell[aria-pressed=true] .stripe{inset:2px}
  #grid .cell{font-size:10px}
 }
+body.cycle .quick{gap:7px;margin:9px 0}
+.cycle .quick button{flex:1}
+.cycle .quick button:not([aria-pressed=true]):hover{background:#304158}
+.cycle .top select{width:25%;max-width:none}
+.cycle .line,.cycle .compare button{grid-template-columns:.72fr 1.25fr 1fr 1fr}
+.cycle .metrics .line,.cycle .metrics .compare button{grid-template-columns:.74fr .95fr .95fr 1fr 1.24fr}
+.cycle .compare button[aria-pressed=true]{background:var(--tint);box-shadow:6px 0 var(--tint),-6px 0 var(--tint)}
+.cycle .compare button{padding:5px 0}
+.cycle .metrics .line #lastCol{white-space:normal;line-height:1.15}
+.cycle .metrics .line span:first-child{text-align:left}
+.cycle .panel{padding-block:11px}
+.cycle .action span{padding:3px}
+.cycle .line{margin-top:6px}
+.cycle .compare button:focus-visible{position:relative}
+.cycle dialog{padding-top:0}
+.cycle dialog>.spread{position:sticky;top:0;padding-top:10px;background:var(--panel)}
+@media(min-width:811px) and (min-height:700px) {
+ .cycle .chart{position:sticky;top:7px}
+}
+@media(max-width:1000px) {
+ .cycle .metrics .line,.cycle .metrics .compare button{grid-template-columns:.8fr 1fr 1fr 1fr 1fr}
+}
+@media(max-width:810px) {
+ .cycle .compare button{padding-block:9px}
+ .cycle .metrics .line,.cycle .metrics .compare button{grid-template-columns:.76fr 1fr 1fr 1fr 1fr}
+ .cycle .metrics .line span{font-size:12px}
+}
+@media(max-width:370px) {
+ .cycle .compare button{font-size:12px}
+ .cycle .metrics .line span{font-size:11px}
+ .cycle .quick{gap:4px}
+}
 </style>
 </head>
 <body>
@@ -203,10 +236,10 @@ dialog p:last-child{margin-bottom:0}
 </dialog>
 <script>
 "use strict";
-const {classes, counts, profiles, actions, settings, inputs, fractions} = /*study*/;
+const {classes, counts, profiles, actions, settings, inputs, fractions, cycle} = /*study*/;
 const $ = id => document.getElementById(id);
 const percent = x => (100*x).toFixed(2)+"%";
-const keys = ["base","original","updated"];
+let keys = ["base","original","updated"];
 const variants = {
   base:"通常表",original:"旧レンジのEV",updated:"新レンジのEV",
   ...Object.fromEntries(Object.entries(fractions).map(([k,x])=>[k,"EV差を"+Math.round(100*x)+"%反映"])),
@@ -216,8 +249,8 @@ const variants = {
 const extra=[["EV差の反映率",Object.keys(fractions)],["3サイズ補正",["originalPlus","updatedPlus"]],
   ["BBのEVを反映する範囲",["seen","active"]]];
 
-const hasChart=profiles.base.score!=null;
-let model="updated", index=classes.indexOf("98o");
+const hasChart=(profiles.base??profiles.start).score!=null;
+let model=cycle?"next"+cycle.count:"updated", index=classes.indexOf(cycle?"65o":"98o");
 const color=i=>"var(--"+actions[i].color+")";
 const stripes=mix=>{
   const bar=document.createElement("div");bar.className="stripe";bar.setAttribute("aria-hidden","true");
@@ -253,7 +286,8 @@ function choose(i){
   const h=profiles[model].hands[i];
   $("hand").textContent=classes[i];$("count").textContent=counts[i]+"コンボ";
   $("pick").selectedIndex=i;
-  $("condition").textContent=variants[model];
+  $("condition").textContent=variants[model]+(cycle&&model!=="start"?
+    " · "+(model.startsWith("full")?100:Math.round(100*cycle.fraction))+"%反映":"");
   $("action").replaceChildren(...actions.map((a,j)=>{
     const item=document.createElement("span"), v=document.createElement("b");
     v.textContent=h.percent[j];
@@ -282,8 +316,12 @@ function choose(i){
           v.className=value.startsWith("+")?"pos":value.startsWith("−")?"neg":"";
           el.append(v);
         }
-      }else for(const number of [p.rates[1],p.rates[2],hasChart?p.score:p.rates[0]]) {
-        const label=document.createElement("span");label.textContent=percent(number);el.append(label);
+      }else{
+        const metrics=[p.rates[1],p.rates[2],hasChart?p.score:p.rates[0]];
+        if(cycle)metrics.splice(2,0,p.change);
+        for(const number of metrics){
+          const label=document.createElement("span");label.textContent=number==null?"—":percent(number);el.append(label);
+        }
       }
       list.append(el);
     }
@@ -292,9 +330,9 @@ function choose(i){
 function activate(k){
   model=k;
   const custom=!keys.includes(k);
-  $("more").value=custom?k:"";
+  $("more").value=cycle||custom?k:"";
   $("more").classList.toggle("selected",custom);
-  for(const b of document.querySelectorAll(".tabs button"))b.setAttribute("aria-pressed",b.dataset.key===k);
+  if(!cycle)for(const b of document.querySelectorAll(".tabs button"))b.setAttribute("aria-pressed",b.dataset.key===k);
   const p=profiles[k];
   $("rates").replaceChildren(...actions.map((a,j)=>{
     const label=document.createElement("span"),icon=document.createElement("i"),num=document.createElement("strong");
@@ -312,16 +350,63 @@ function activate(k){
 $("open").textContent=settings.open+"bb";
 $("stakes").textContent="NL50 · "+settings.stack+"bb";
 $("game").textContent="BTN "+settings.open+"bb → SB Fold → BB。3ベットは"+settings.threeBet+"bb。レーキ"+(100*settings.rake)+"%、上限"+settings.cap+"bb。";
-$("input").textContent="旧レンジは通常表、新レンジは前回のEV反映後の戦略です。BTNのオープン率は"+percent(inputs.base[1])+" → "+percent(inputs.new[1])+"、BBのコール率は"+percent(inputs.base[0])+" → "+percent(inputs.new[0])+"です。";
 $("meaning").textContent="EVはフォールドを0としたbb単位。"+(hasChart?"一致率は公開図から推定した各ハンドのアクション頻度との重なりです。":"");
 $("info").onclick=()=>document.querySelector("dialog").showModal();
 document.querySelector(".close").onclick=()=>document.querySelector("dialog").close();
 if (!hasChart) $("lastCol").textContent="フォールド";
-document.querySelector(".tabs").append(...keys.map(k=>modelButton(k,variants[k])));
-for(const [title,options] of extra) {
-  const section=document.createElement("optgroup");section.label=title;
-  for(const k of options)section.append(new Option(variants[k],k));
-  $("more").append(section);
+function setupCycle(){
+  document.body.classList.add("cycle");
+  document.title="BBのレンジ推移｜NP Solver";
+  const tabs=document.querySelector(".tabs");
+  const fraction=Math.round(cycle.fraction*100)+"%";
+  const labels={next:"EV差を"+fraction+"ずつ",full:"その回だけ100%"};
+  $("more").setAttribute("aria-label","計算回を選択");
+  variants.start="開始時";
+  function display(mode,step){
+    keys=["start"];
+    for(let n=1;n<=cycle.count;n++){
+      const key=mode+n;
+      keys.push(key);
+      variants[key]=n+"回目";
+    }
+    for(const b of tabs.children)b.setAttribute("aria-pressed",b.dataset.mode===mode);
+    $("more").replaceChildren(...keys.map(k=>new Option(variants[k],k)));
+    activate(keys[step]);
+  }
+  for(const [mode,label] of Object.entries(labels)){
+    const b=button(label,()=>display(mode,keys.indexOf(model)));
+    b.dataset.mode=mode;tabs.append(b);
+  }
+  const quick=$("quick");
+  quick.className="quick";
+  for(const h of ["65o","53o","98o","K8o","87o"]){
+    const b=button(h,()=>choose(classes.indexOf(h)));b.dataset.hand=h;quick.append(b);
+  }
+  $("action").before(quick);
+  document.querySelector(".examples").remove();
+  for(const line of document.querySelectorAll(".line"))line.firstElementChild.textContent="回";
+  const change=document.createElement("span");change.innerHTML="アクション<br>変更率";
+  $("lastCol").before(change);
+  document.querySelector(".metrics h2").textContent="BB全体の推移";
+  const details=document.querySelector("dialog dl");
+  details.replaceChildren();
+  for(const [name,text] of [
+    ["開始時","全"+cycle.flops.toLocaleString("ja-JP")+"フロップのEVを反映した戦略から始めます。BTNのオープン率は"+percent(cycle.open)+"、BBのコール率は"+percent(profiles.start.rates[1])+"です。"],
+    [labels.next,"毎回、BTNのオープンレンジとBBのコールレンジで全フロップを解き直します。BBコール後のEV差を"+fraction+"反映し、BTN・SB・BBの戦略を再計算します。"],
+    [labels.full,"その回のEV差をすべて反映した場合です。次の回には"+fraction+"反映した結果を使います。"],
+    ["アクション変更率","各ハンドで更新前から別のアクションに移った割合を求め、全1,326コンボで平均します。コールする手が入れ替われば、全体のコール率が同じでも変更率は上がります。"],
+    ["ベットとレイズ","BBチェック後のCBは33%、レイズは50%・100%。ターンとリバーは両者とも75%ベット・50%レイズです。50%レイズなら、コール後のポットの半分を上乗せします。"]
+  ]){
+    const dt=document.createElement("dt"),dd=document.createElement("dd");
+    dt.textContent=name;dd.textContent=text;details.append(dt,dd);
+  }
+  if(hasChart){
+    const source=document.createElement("a");
+    source.href=cycle.chart.url;source.textContent=cycle.chart.name;
+    source.target="_blank";source.rel="noopener noreferrer";
+    $("meaning").replaceChildren("EVはフォールドを0としたbb単位。一致率は",source,"から読み取った各ハンドの配分と重なる割合です。");
+  }
+  display("next",cycle.count);
 }
 $("more").onchange=ev=>activate(ev.target.value);
 $("pick").onchange=ev=>choose(ev.target.selectedIndex);
@@ -338,20 +423,31 @@ for(const [i,h] of classes.entries()){
   };
   $("grid").append(el);
 }
-for(const hands of [["98o","K8o","87o","95s"],["T9o","KQo","KQs","T9s"],["65o","53o","74s","63s"]]){
-  const row=document.createElement("div"),label=document.createElement("span");row.className="quick";
-  const transition=h=>["original","updated"].map(k=>{
-    const m=profiles[k].hands[classes.indexOf(h)].mix;
-    return ["Fold","Call","3bet"][m.indexOf(Math.max(...m))];
-  }).join(" → ");
-  label.textContent=transition(hands[0]);row.append(label);
-  for(const h of hands){
-    if(transition(h)!==label.textContent)throw Error("Incorrect action transition "+h);
-    const el=button(h,()=>choose(classes.indexOf(h)));el.dataset.hand=h;row.append(el);
+function setupComparison(){
+  $("input").textContent="旧レンジは通常表、新レンジは前回のEV反映後の戦略です。BTNのオープン率は"+percent(inputs.base[1])+" → "+percent(inputs.new[1])+"、BBのコール率は"+percent(inputs.base[0])+" → "+percent(inputs.new[0])+"です。";
+  document.querySelector(".tabs").append(...keys.map(k=>modelButton(k,variants[k])));
+  for(const [title,options] of extra) {
+    const section=document.createElement("optgroup");section.label=title;
+    for(const k of options)section.append(new Option(variants[k],k));
+    $("more").append(section);
   }
-  $("quick").append(row);
+  for(const hands of [["98o","K8o","87o","95s"],["T9o","KQo","KQs","T9s"],["65o","53o","74s","63s"]]){
+    const row=document.createElement("div"),label=document.createElement("span");row.className="quick";
+    const transition=h=>["original","updated"].map(k=>{
+      const m=profiles[k].hands[classes.indexOf(h)].mix;
+      return ["Fold","Call","3bet"][m.indexOf(Math.max(...m))];
+    }).join(" → ");
+    label.textContent=transition(hands[0]);row.append(label);
+    for(const h of hands){
+      if(transition(h)!==label.textContent)throw Error("Incorrect action transition "+h);
+      const el=button(h,()=>choose(classes.indexOf(h)));el.dataset.hand=h;row.append(el);
+    }
+    $("quick").append(row);
+  }
+  activate(model);
 }
-activate(model);
+if(cycle)setupCycle();
+else setupComparison();
 </script>
 </body>
 </html>
