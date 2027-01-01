@@ -4,6 +4,7 @@ import argparse
 import csv
 import subprocess
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from time import perf_counter
 
@@ -68,9 +69,7 @@ def validate(row, source, board, menu, point, weights):
     assert 1.5 <= row["ev"].sum() <= 5.5 and np.all(row["gain"] >= -1e-5)
 
 
-def run(args):
-    root, out = args.root, args.output
-    plan, pilot, sources, weights = settings(root)
+def game_book(plan):
     book = {
         k: plan[k]
         for k in (
@@ -85,6 +84,12 @@ def run(args):
         )
     }
     book["boards"] = [{k: b[k] for k in ("id", "type", "cards")} for b in plan["boards"]]
+    return book
+
+
+def run(args):
+    root, out = args.root, args.output
+    plan, pilot, sources, weights = settings(root)
     if args.census:
         if not (out / "pilot.json").is_file():
             raise ValueError("Run the 32-flop comparison and raised_report.py first")
@@ -100,33 +105,59 @@ def run(args):
         boards, menus, ranges = plan["boards"], ("one",), ("base", "new")
     else:
         boards, menus, ranges = pilot, ("one", "three"), ("base", "new")
-    from raised_srp import Deal, Solver, cp
+    snapshots = {s: (fixture(root, s), sources[s], weights[s]) for s in ranges}
+    solve_games(args.exe, out, plan, boards, snapshots, menus, args.steps)
 
-    out.mkdir(exist_ok=True, parents=True)
-    save(out / "book.json", book)
-    started = perf_counter()
+
+def unfinished(out, boards, snapshots, menus, steps):
     for j, b in enumerate(boards):
-        for s in ranges:
+        for s, (_, source, reach) in snapshots.items():
             need = []
             for menu in menus:
-                for point in args.steps:
+                for point in steps:
                     path = file(out, s, b, menu, point)
                     if not path.is_file():
                         need.append(menu)
                         break
                     with np.load(path) as row:
-                        validate(row, sources[s], b, menu, point, weights[s])
-            if not need:
-                continue
-            with tempfile.TemporaryDirectory(dir=out) as tmp:
-                subprocess.run(
-                    [args.exe, "raised-input", out / "book.json", fixture(root, s), b["id"], tmp],
-                    check=True,
-                    stdout=subprocess.DEVNULL,
-                )
-                deal = Deal(Path(tmp))
+                        validate(row, source, b, menu, point, reach)
+            if need:
+                yield j, b, s, need
+
+
+def solve_games(exe, out, plan, boards, snapshots, menus, steps):
+    from raised_srp import Deal, Solver, cp
+
+    out.mkdir(exist_ok=True, parents=True)
+    save(out / "book.json", game_book(plan))
+    started = perf_counter()
+
+    def prepare(job):
+        _, board, state, _ = job
+        with tempfile.TemporaryDirectory(dir=out) as tmp:
+            subprocess.run(
+                [exe, "raised-input", out / "book.json", snapshots[state][0], board["id"], tmp],
+                check=True,
+                stdout=subprocess.DEVNULL,
+            )
+            return Deal(Path(tmp))
+
+    jobs = unfinished(out, boards, snapshots, menus, steps)
+    # Keep only one additional rank table in host memory. Never queue a
+    # second GPU solve. A pause discards only the speculative CPU input.
+    with ThreadPoolExecutor(max_workers=1) as cpu:
+        job = next(jobs, None)
+        pending = cpu.submit(prepare, job) if job and not (out / "pause").exists() else None
+        while job:
+            j, b, s, need = job
+            if pending is None or (out / "pause").exists():
+                raise SystemExit("Paused before " + b["id"])
+            deal = pending.result()
+            job = next(jobs, None)
+            pending = cpu.submit(prepare, job) if job else None
+            _, source, reach = snapshots[s]
             info = deal.info
-            assert info["source"] == sources[s] and info["board"] == b["cards"]
+            assert info["source"] == source and info["board"] == b["cards"]
             assert (info["pot"], info["stack"], info["rake"], info["cap"], info["cutoff"]) == (
                 5.5,
                 97.5,
@@ -134,14 +165,15 @@ def run(args):
                 4,
                 0.0005,
             )
+            deal.upload()
             for menu in need:
                 start = perf_counter()
                 game = Solver(deal, menu)
-                for point in args.steps:
+                for point in steps:
                     game.train(point)
                     row = game.measure()
                     row.update(seconds=perf_counter() - start)
-                    validate(row, sources[s], b, menu, point, weights[s])
+                    validate(row, source, b, menu, point, reach)
                     path = file(out, s, b, menu, point)
                     path.parent.mkdir(parents=True, exist_ok=True)
                     temp = path.with_suffix(".part")

@@ -14,7 +14,9 @@ def compare(folder, gpu_path=None):
     if gpu_path is None:
         from raised_srp import Deal, Solver
 
-        game = Solver(Deal(folder), menu)
+        deal = Deal(folder)
+        deal.upload()
+        game = Solver(deal, menu)
         game.train(ref["iterations"])
         gpu = game.measure()
     else:

@@ -73,16 +73,13 @@ class Deal:
         self.block = (max(224, (max(self.width) + 31) // 32 * 32),)
         if self.block[0] > 640:
             raise ValueError("Unsupported SRP range width")
-        self.full = cp.asarray(np.arange(N, dtype=np.int16))
-        self.index = [cp.asarray(x.astype("i2")) for x in self.loc]
-        ranks = rank_table(folder)
-        self.rank = cp.asarray(ranks)
+        # Prepare the next flop on the CPU while the GPU solves this one.
+        self.ranks = ranks = rank_table(folder)
         masks = (np.uint64(1) << PAIRS[self.combos].astype("u8")).sum(axis=1)
-        self.tables, self.allowed, self.passive, self.mass = [], [], [], []
+        self.pending = []
         for s in (0, 1):
             o = 1 - s
             ix = self.loc[o]
-            m = len(ix)
             values = ranks[:, ix].copy()
             order = np.argsort(values, axis=1, kind="stable").astype("i2")
             sorted_ranks = np.take_along_axis(values, order, axis=1)
@@ -95,6 +92,17 @@ class Deal:
             for i, row in enumerate(overlap):
                 js = np.flatnonzero(row)
                 conflicts[: len(js), i] = js
+            self.pending.append((overlap, order, bounds, conflicts))
+
+    def upload(self):
+        """Only the main thread touches the CUDA context."""
+        self.full = cp.asarray(np.arange(N, dtype=np.int16))
+        self.index = [cp.asarray(x.astype("i2")) for x in self.loc]
+        self.rank = cp.asarray(self.ranks)
+        self.tables, self.allowed, self.passive, self.mass = [], [], [], []
+        for s, (overlap, order, bounds, conflicts) in enumerate(self.pending):
+            o = 1 - s
+            m = self.width[o]
             scores = cp.empty((49, m, N), dtype="i1")
             legal = cp.asarray(np.ascontiguousarray(~overlap.T, dtype="u1"))
             SCORES(
@@ -109,10 +117,11 @@ class Deal:
             mass = self.allowed[s] @ w
             self.mass.append(mass)
             adv = raw.sum(axis=0, dtype="i4").T @ w / (45 * 44)
-            self.passive.append(0.5 * prize(info, 0) * (1 + adv / mass))
+            self.passive.append(0.5 * prize(self.info, 0) * (1 + adv / mass))
         joint = [self.mass[s][self.loc[s]] @ self.weights[s] for s in (0, 1)]
         np.testing.assert_allclose(*joint, rtol=1e-12)
         self.joint = joint[0]
+        del self.ranks, self.pending
 
 
 class Node:
