@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <InternalsVisibleTo Include="Checks" />
+    <InternalsVisibleTo Include="NpSolver" />
     <EmbeddedResource Include="Data/hu.win" Condition="Exists('Data/hu.win')" LogicalName="hu.win" />
   </ItemGroup>
 </Project>
