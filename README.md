@@ -12,6 +12,8 @@ NLテキサスホールデムの局面をPCで計算し、[ブラウザで閲覧
 
 [プリフロップへの反映結果](docs/raised-preflop.md) ｜ [BB全169ハンドのCSV](benchmarks/raised-preflop-nl50-100.csv) ｜ [13×13の比較表を開く](docs/raised-preflop.md#アクション表を開く)
 
+[プリフロップと全1,755フロップを交互に解いた結果](docs/raised-cycle.md)では、65o・53oがフォールドに変わった後もBBのレンジが動く理由を調べました。[6回分のアクション表](docs/raised-cycle.md#アクション表を開く) ｜ [ハンドごとの頻度とEV](benchmarks/raised-cycle-hands-nl50-100.csv)
+
 [ターン・リバー比較](https://np-preflop.hiyoko-typing.chatgpt.site/runouts#k-nine/As/2c/0)では、13フロップでターン49枚と続くリバー48枚を選べます。13×13のアクション表からベットやレイズをたどり、手札・スート別の頻度とEVを確認できます。同じリバーでターンの両者チェックとベット・コールを比べるには、上部で経路を切り替えます。[実例と再計算手順](docs/runouts.md)
 
 [ハンド履歴](https://np-preflop.hiyoko-typing.chatgpt.site/boards#import)にPokerStarsの英語テキストを貼り付けるか、ファイルを選ぶと近いフロップが開けます。ボードの3〜5枚だけでも検索できます。[履歴と収録表の違い](docs/postflop.md#ハンド履歴から表を開く)を確認し、見返したいアクションを押してください。
