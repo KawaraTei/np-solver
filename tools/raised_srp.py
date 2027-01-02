@@ -1,4 +1,4 @@
-"""BTN vs BB SRP and 3-bet games. One GPU, exact ordered public draws.
+"""Heads-up SRP and 3-bet games. One GPU, exact ordered public draws.
 
 The CPU exports the game, ranks and ranges. Python traverses the small flop,
 and CUDA visits all turn and river histories on each player traversal.
@@ -12,7 +12,12 @@ import numpy as np
 from feedback_data import CARDS, PAIRS, read
 
 N, D = 1176, 49 * 48
-PROGRAM = cp.RawModule(code=Path(__file__).with_suffix(".cu").read_text(encoding="utf-8"))
+# The wider LJ range leaves up to 653 live BB combos on the pilot and 688
+# on the full flop inventory. Round capacity up to a whole warp. Actual
+# launches still use the smallest legal block for the current board.
+MAX_WIDTH = 22 * 32
+PROGRAM = cp.RawModule(code=Path(__file__).with_suffix(".cu").read_text(encoding="utf-8"),
+                       options=(f"-DNP_RANGE_WIDTH={MAX_WIDTH}",))
 SCORES, REACH, TURN, RIVER = [PROGRAM.get_function(k) for k in ("scores", "reach", "turn", "river")]
 
 
@@ -71,8 +76,8 @@ class Deal:
         self.weights = [np.array(s["weights"]) for s in info["seats"]]
         self.width = [len(w) for w in self.weights]
         self.block = (max(224, (max(self.width) + 31) // 32 * 32),)
-        if self.block[0] > 640:
-            raise ValueError("Unsupported postflop range width")
+        if self.block[0] > MAX_WIDTH:
+            raise ValueError(f"{info['id']} needs {max(self.width)} combos, limit {MAX_WIDTH}")
         # Prepare the next flop on the CPU while the GPU solves this one.
         self.ranks = ranks = rank_table(folder)
         masks = (np.uint64(1) << PAIRS[self.combos].astype("u8")).sum(axis=1)

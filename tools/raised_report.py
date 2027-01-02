@@ -137,8 +137,8 @@ def csv_file(path, header, rows):
             writer.writerow([f"{v:.8f}" if isinstance(v, float) else v for v in row])
 
 
-def board_csv(path, boards, data, pot=SRP_POT):
-    aggressor = "BB" if pot == THREE_BET_POT else "BTN"
+def board_csv(path, boards, data, pot=SRP_POT, *, ip="BTN"):
+    aggressor = "BB" if pot == THREE_BET_POT else ip
 
     def rows():
         for i, b in enumerate(boards):
@@ -166,13 +166,13 @@ def board_csv(path, boards, data, pot=SRP_POT):
             "レンジ",
             "CB候補",
             "BB EV (bb)",
-            "BTN EV (bb)",
+            f"{ip} EV (bb)",
             "両席の改善幅 / ポット",
             *(f"{aggressor} {act}" for act in ("X", "B33", "B75", "B125")),
             "BB ターンR",
             "BB リバーR",
-            "BTN ターンR",
-            "BTN リバーR",
+            f"{ip} ターンR",
+            f"{ip} リバーR",
         ],
         rows(),
     )

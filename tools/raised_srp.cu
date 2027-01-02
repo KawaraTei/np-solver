@@ -1,7 +1,8 @@
 // One block is a single public history. A player's seven rows are
 // check/bet, fold/call/raise, fold/call vs raise. A stack-capped opening
 // bet removes the third action and the last decision, never a legal raise.
-constexpr int W = 640;
+constexpr int W = NP_RANGE_WIDTH;
+static_assert(W % 32 == 0 && W <= 1024, "One complete block of warps per public history");
 constexpr int N = 1176;
 constexpr int D = 49 * 48;
 constexpr int K = 5;

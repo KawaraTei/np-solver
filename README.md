@@ -120,6 +120,8 @@ node tools/viewer.mjs serve .local/experiment 7362
 
 [LJ・HJ・COへの応答と公開図との一致度](docs/response-accuracy.md)では、BBコールとBTNの3ベットを中心に、全15通りの直接応答で不足する手がどのアクションに回ったかを比較できます。
 
+[LJ 2bbに対するBBコールの採算](docs/raised-lj.md)では、同じ32フロップをリバーまで解き、BBのコールを増やした後もプラスが残る手を調べました。
+
 詳しい手順は [既知の解との照合](docs/comparison.md)、[後続席を含めた計算モデル](docs/model.md#ゲーム木)、[3ベット・4ベットのサイズ比較](docs/sizing.md) にあります。
 
 開発の優先度と検証状況は [GitHub Issues](https://github.com/KawaraTei/np-solver/issues) で管理しています。

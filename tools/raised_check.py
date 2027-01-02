@@ -47,7 +47,7 @@ def import_policy(game, path):
             raise ValueError("Policy layout mismatch")
 
 
-def compare(folder, gpu_path=None, *, fixed=False):
+def compare(folder, gpu_path=None, *, fixed=False, ip="BTN"):
     cpu = read(folder / "reference.json")
     ref = cpu["result"]
     menu = "one" if len(ref["nodes"][1]["actions"]) == 2 else "three"
@@ -73,14 +73,14 @@ def compare(folder, gpu_path=None, *, fixed=False):
         assert cpu["horizon"][k] == {"bets": [75], "raisePot": [50], "jam": False}
     np.testing.assert_equal(gpu["late"], [[75, 50], [75, 50]])
     result = {}
-    for s, name in enumerate(("BB", "BTN")):
+    for s, name in enumerate(("BB", ip)):
         prices = cpu["prices"][s]
         active = np.flatnonzero(gpu["weights"][s])
         np.testing.assert_equal(gpu["combos"], prices["combos"])
         np.testing.assert_equal(gpu["combos"][active], ref["combos"][s])
         np.testing.assert_allclose(gpu["mass"][s], prices["mass"], rtol=0, atol=1e-9)
         np.testing.assert_allclose(gpu["passive"][s], prices["checkdown"], rtol=0, atol=1e-10)
-        # BTN may face a check or any of BB's bets. Weight those distinct
+        # IP may face a check or any of BB's bets. Weight those distinct
         # information sets by compatible opponent mass for each hand.
         root = ref["nodes"][0]
         first = [root] if s == 0 else [ref["nodes"][a["next"]] for a in root["actions"]]

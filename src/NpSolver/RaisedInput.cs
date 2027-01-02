@@ -45,9 +45,16 @@ internal static partial class Batch
         var (one, three, late) = RaisedMenus(book);
         var board = book.Boards.Single(b => b.Id == id).Cards[..3];
         var input = JsonSerializer.Deserialize<RaisedRanges>(File.ReadAllBytes(snapshot), Json)!;
+        double expectedPot = (book.Opening, book.PotKind) switch
+        {
+            ("UTG.field", FlopPot.SingleRaised) => 4.5,
+            ("BTN.SB.BB.joint", FlopPot.SingleRaised) => 5.5,
+            ("BTN.SB.BB.joint", FlopPot.ThreeBet) => 26.5,
+            _ => throw new InvalidDataException("Unsupported raised-pot opening.")
+        };
         if (!input.Hands.SequenceEqual(Cards.Names) || input.Opening != book.Opening || input.Raw.Length != 2 ||
-            input.Stack + (input.Pot - .5) / 2 != book.Stack || input.Pot != (book.PotKind == FlopPot.ThreeBet ? 26.5 : 5.5))
-            throw new InvalidDataException("Mismatched BTN vs BB ranges.");
+            input.Stack + (input.Pot - .5) / 2 != book.Stack || input.Pot != expectedPot)
+            throw new InvalidDataException("Mismatched raised-pot ranges.");
         string source = input.Source;
         var start = new BoardPass(input.Pot, input.Stack, 1, Array.ConvertAll(input.Raw, BoardCards.Expand));
         var rules = new Rules(start.Stack, input.Rake, input.Cap);

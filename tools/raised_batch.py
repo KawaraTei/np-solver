@@ -68,8 +68,8 @@ def validate(row, source, board, menu, point, weights, pot=SRP_POT):
     assert np.all(u[:, :, 0] >= u[:, :, 1]) and np.all(u[:, :, 1] > 0)
     for field in ("played", "best", "mass", "passive"):
         assert row[field].shape == (2, 1176) and np.isfinite(row[field]).all()
-    if pot == THREE_BET_POT:
-        assert row["pot"] == pot and row["cbSeat"] == 0
+    if pot != SRP_POT or "pot" in row:
+        assert row["pot"] == pot and row["cbSeat"] == (0 if pot == THREE_BET_POT else 1)
     assert pot - 4 - 1e-4 <= row["ev"].sum() <= pot and np.all(row["gain"] >= -1e-5)
 
 
@@ -148,7 +148,8 @@ def solve_games(exe, out, plan, boards, snapshots, menus, steps, *, keep_flop=Fa
             )
             return Deal(Path(tmp))
 
-    pot = THREE_BET_POT if plan.get("potKind") == "ThreeBet" else SRP_POT
+    pot, = {read(path)["pot"] for path, _, _ in snapshots.values()}
+    ip = "LJ" if plan["opening"] == "UTG.field" else "BTN"
     jobs = unfinished(out, boards, snapshots, menus, steps, pot)
     # Keep only one additional rank table in host memory. Never queue a
     # second GPU solve. A pause discards only the speculative CPU input.
@@ -191,7 +192,7 @@ def solve_games(exe, out, plan, boards, snapshots, menus, steps, *, keep_flop=Fa
                     temp.replace(path)
                 print(
                     f"{j + 1:4}/{len(boards)} {b['id']} {s} {menu} {point} "
-                    f"BB {row['ev'][0]:.6f} BTN {row['ev'][1]:.6f} "
+                    f"BB {row['ev'][0]:.6f} {ip} {row['ev'][1]:.6f} "
                     f"gap {row['gain'].sum() / info['pot']:.4%} "
                     f"{row['seconds']:.2f}s total {perf_counter() - started:.1f}s",
                     flush=True,
