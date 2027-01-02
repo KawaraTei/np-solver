@@ -13,7 +13,7 @@ internal static partial class Batch
         Dictionary<string,double[][]>? ThreeBets = null,
         Dictionary<string,double[][]>? ThreeCenters = null,
         Dictionary<string,Squeeze.SrpStudy.BbLock>? BbLocks = null,
-        BucketControl? ThreeBuckets = null);
+        BucketControl? ThreeBuckets = null, bool DoubleIterations = false);
 
     // A local experiment. Never replace the library's opening range or use
     // an experimental price as an input to the ordinary postflop collection.
@@ -162,11 +162,14 @@ internal static partial class Batch
             }, Json));
         }
         var trained = new Dictionary<string,Result> { ["base"] = control };
+        // The published baseline stays untouched. Only repeat the selected
+        // experimental profiles with more preflop iterations.
+        int studySteps = checked(tri.Accuracy.Preflop * (experiment.DoubleIterations ? 2 : 1));
         foreach (var name in experiment.Tests.SelectMany(t => t.Profiles).Distinct())
         {
             if (trained.ContainsKey(name)) continue;
             var game = Tree(name);
-            var r = game.Solve(tri.Accuracy.Preflop, cancel, experiment.BbLocks?.GetValueOrDefault(name));
+            var r = game.Solve(studySteps, cancel, experiment.BbLocks?.GetValueOrDefault(name));
             trained.Add(name,r);
             log($"{name} BTN {r.OpenRate:P2}, BB call {Engine.Frequency(r.Spots.Single(s => s.Id == bbId),1):P2}, gain {r.Gain:F8}bb");
         }
