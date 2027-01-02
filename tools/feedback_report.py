@@ -146,7 +146,7 @@ def profile(node):
                 mix=mix, ev=[a['ev'] for a in node['actions']])
 
 
-def bb_transitions(pair):
+def bb_flow(pair):
     """Keep overlapping frequencies, then match losses to gains per hand.
 
     With three actions at most one side has multiple entries, so the
@@ -165,6 +165,11 @@ def bb_transitions(pair):
         flow[i, i] = np.minimum(old[i], new[i])
     np.testing.assert_allclose(flow.sum(axis=1), old, atol=1e-10)
     np.testing.assert_allclose(flow.sum(axis=0), new, atol=1e-10)
+    return flow
+
+
+def bb_transitions(pair):
+    flow = bb_flow(pair)
     share = COUNT / COUNT.sum()
     groups = {'pair': COUNT == 6, 'suited': COUNT == 4, 'offsuit': COUNT == 12}
     result = {k: flow @ (share * group) for k, group in groups.items()}
