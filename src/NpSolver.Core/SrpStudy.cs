@@ -174,13 +174,14 @@ public sealed partial class Squeeze
         // Control with the *same* 3-street betting tree and fixed ranges,
         // using only the coarser preflop chance model to play it.
         public sealed record AbstractPrice(double[][] Adjustment, double Gain);
-        public AbstractPrice BucketPrice(Runouts data, int steps, BoardMenu first, BoardMenu later)
+        public AbstractPrice BucketPrice(Runouts data, int steps, BoardMenu? first = null, BoardMenu? later = null)
         {
             var eq = game.projection.Eq;
             double paid = leaf.Paid.Max(), pot = leaf.Pot, left = game.rules.Stack - paid;
             var prices = new CallPayoff(eq, game.rules, Seat.BTN, Seat.BB, pot - 2 * paid, paid);
+            if ((first == null) != (later == null)) throw new ArgumentException("Supply both menus or neither.");
             double gain = Postflop.Reprice(data, eq, game.rules, pot, left, reach[0], reach[1], prices, 1,
-                steps, comparison: [first, later, later]);
+                steps, comparison: first == null ? null : [first, later!, later!]);
             double[][] values = [new double[Size], new double[Size]];
             for (int s = 0; s < 2; ++s)
             {
@@ -260,10 +261,34 @@ public sealed partial class Squeeze
             throw new InvalidDataException("Failed to match continuation values.");
         }
 
-        public Result Solve(int iterations, CancellationToken cancel)
+        public sealed record BbLock(string Hand, Move Action);
+
+        public Result Solve(int iterations, CancellationToken cancel, BbLock? locked = null)
         {
-            game.Train(iterations, cancel);
-            return game.Finish();
+            if (locked == null)
+            {
+                game.Train(iterations, cancel);
+                return game.Finish();
+            }
+            int hand = Array.IndexOf(Names, locked.Hand);
+            var bb = game.nodes.Single(n => n.Id == game.ResponseId + "-f");
+            int choice = Array.FindIndex(bb.Edges, e => e.Action.Move == locked.Action);
+            if (hand < 0 || choice < 0 || bb.Actor != 2 || locked.Action is not (Move.Call or Move.ThreeBet))
+                throw new ArgumentException("Expected a BB hand and Call or ThreeBet against the BTN open.");
+            // BB is traversed last. At its only visit to this node as hero,
+            // the average accumulates the forced policy before regrets update.
+            // Re-apply it before BTN sees the next iteration. Finish still
+            // computes the unrestricted best response, including the lock.
+            for (int i = 0; i < iterations; i++)
+            {
+                for (int a = 0; a < bb.Edges.Length; a++)
+                    bb.Policy.Play[a][hand] = a == choice ? 1 : 0;
+                game.Train(1, cancel);
+            }
+            var result = game.Finish();
+            if (bb.Policy.Play[choice][hand] != 1)
+                throw new InvalidOperationException("BB lock not preserved in the average.");
+            return result;
         }
 
         // Grade fixed preflop policies (possibly from different games) on

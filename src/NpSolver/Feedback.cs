@@ -6,11 +6,14 @@ internal static partial class Batch
 {
     private sealed record Frozen(string Key, Squeeze.FrozenCalls Calls);
     private sealed record Comparison(string Prices, string[] Profiles);
+    private sealed record BucketControl(string Menu, Dictionary<string, double[][]> Ranges);
     private sealed record Experiment(string Source, string[] Hands,
         Dictionary<string,double[][]> Models, Comparison[] Tests,
         Dictionary<string,double[][]>? Centers = null,
         Dictionary<string,double[][]>? ThreeBets = null,
-        Dictionary<string,double[][]>? ThreeCenters = null);
+        Dictionary<string,double[][]>? ThreeCenters = null,
+        Dictionary<string,Squeeze.SrpStudy.BbLock>? BbLocks = null,
+        BucketControl? ThreeBuckets = null);
 
     // A local experiment. Never replace the library's opening range or use
     // an experimental price as an input to the ordinary postflop collection.
@@ -46,6 +49,9 @@ internal static partial class Batch
         if (experiment.ThreeCenters != null && (experiment.ThreeBets == null ||
             experiment.ThreeCenters.Keys.Any(k => !experiment.ThreeBets.ContainsKey(k))))
             throw new InvalidDataException("A changed 3-bet range needs a matching continuation value.");
+        if (experiment.BbLocks?.Keys.Any(k => k == "base" ||
+            !experiment.Tests.Any(t => t.Profiles.Contains(k))) == true)
+            throw new InvalidDataException("A BB lock needs its own experimental profile.");
         double[][] RaiseCenter(string name) => experiment.ThreeCenters?.GetValueOrDefault(name) ?? raised!;
         Directory.CreateDirectory(folder);
         var eq = new Equity();
@@ -123,6 +129,28 @@ internal static partial class Batch
         if (Math.Abs(sanity.Gain.Sum() - control.Gain) > 1e-9)
             throw new InvalidOperationException("Profile replay has different best-response gains.");
         log($"Replayed {published.Nodes.Length} decisions. Base gain {control.Gain:F8}bb");
+        if (experiment.ThreeBuckets is { } request)
+        {
+            // Fix both ranges and the postflop card distribution while
+            // changing the bet menu, then compare to ordered-card results.
+            var (one, three, later) = RaisedMenus(book with { PotKind = FlopPot.ThreeBet });
+            var first = request.Menu switch {
+                "one" => one, "three" => three, _ => throw new InvalidDataException("Check the flop menu.")
+            };
+            using var runouts = LoadRunouts(cfg, cache, eq, log, cancel);
+            int steps = tri.Accuracy.HeadsUp;
+            var observations = request.Ranges.ToDictionary(pair => pair.Key, pair => {
+                var view = Tree("base").ThreeBet(pair.Value);
+                var reference = view.Reference();
+                var standard = view.BucketPrice(runouts, steps);
+                var matched = view.BucketPrice(runouts, steps, first, later);
+                log($"{pair.Key} abstract gains {standard.Gain:F6}/{matched.Gain:F6}bb");
+                return new { reference, standard, matched };
+            });
+            Write(Path.Combine(folder, "three-buckets.json"), JsonSerializer.SerializeToUtf8Bytes(new {
+                source, hands = Cards.Names, request.Menu, steps, first, later, observations
+            }, Json));
+        }
         Write(Path.Combine(folder,"reference.json"), JsonSerializer.SerializeToUtf8Bytes(new {
             source, hands = Cards.Names, reference, sanity, iterations = tri.Accuracy.Preflop
         }, Json));
@@ -138,7 +166,7 @@ internal static partial class Batch
         {
             if (trained.ContainsKey(name)) continue;
             var game = Tree(name);
-            var r = game.Solve(tri.Accuracy.Preflop, cancel);
+            var r = game.Solve(tri.Accuracy.Preflop, cancel, experiment.BbLocks?.GetValueOrDefault(name));
             trained.Add(name,r);
             log($"{name} BTN {r.OpenRate:P2}, BB call {Engine.Frequency(r.Spots.Single(s => s.Id == bbId),1):P2}, gain {r.Gain:F8}bb");
         }
