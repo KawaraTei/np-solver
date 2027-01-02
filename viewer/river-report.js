@@ -1,5 +1,5 @@
 import { classes, combos, cards, parseBoard } from "./river-cards.js";
-import { pct as percent, bb, ev } from "./strategy.js";
+import { pct as percent, bb, ev, seatText } from "./strategy.js";
 
 const handByName = new Map(combos.map(c => [c.name, c.hand]));
 const colors = ["#c86c3f", "#c44155", "#ab3f7f", "#8853a7", "#674ba9"];
@@ -48,8 +48,8 @@ export function renderReport(solution, { card, el, button, press }) {
   const { input, status, hands, nodes } = solution;
   const group = new Map(classes.map(name => [name, []]));
   hands.forEach((hand, i) => group.get(handByName.get(hand)).push(i));
-  const seats = ["OOP", "IP"].map((s, i) => input.source ? s + " · " + input.source.seats[i] : s);
-  const names = input.source?.seats || seats;
+  const names = input.source?.seats.map(seatText) || ["OOP", "IP"];
+  const seats = ["OOP", "IP"].map((s, i) => input.source ? s + " · " + names[i] : s);
   const reached = input.target > 0 && status.percent <= input.target;
   const gapText = "改善幅 " + status.percent.toFixed(4) + "%";
   const state = input.target > 0 && !reached ? "反復上限に到達" : reached ? "目標以下" : "反復完了";

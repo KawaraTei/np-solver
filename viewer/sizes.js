@@ -1,4 +1,4 @@
-import { bb, ev, pct, readJson, responders, seats } from "./strategy.js";
+import { bb, ev, pct, readJson, responders, seats, seatText } from "./strategy.js";
 import { openRaiseHands } from "./raise-hands.js";
 
 const cache = new Map();
@@ -55,7 +55,7 @@ function tabGroup(box, { el, button, selected }) {
 
 function sizeTable(el,title,headings,rows) {
   const grid = el("table");
-  grid.setAttribute("aria-label", title);
+  grid.setAttribute("aria-label", seatText(title));
   const head = grid.createTHead().insertRow();
   for (const h of headings) head.append(el("th","",h));
   const body = grid.createTBody();
@@ -64,7 +64,7 @@ function sizeTable(el,title,headings,rows) {
     if (base) tr.className = "standard";
     for (const value of values) {
       const cell = tr.insertCell();
-      if (value != null) cell.append(value);
+      if (value != null) cell.append(seatText(value));
     }
   }
   return grid;
@@ -148,8 +148,8 @@ export function guidePanel(rows, opener, actor, controls, inspect) {
       b.append(stack(answering ? defender+" "+bb(pick[0]) : opener+" "+open+" → "+defender,label+" · "+samples+"標本"),
         el("strong","",answering ? bb(reply) : pick.join(" → ")),
         el("span","",answering ? bb(standard[1]) : standard.join(" → ")));
-      b.setAttribute("aria-label",opener+" "+bb(open)+"に対する"+defender+"の3ベット "+bb(pick[0])+
-        "、"+opener+"の4ベット "+bb(pick[1])+"。"+label+"・"+samples+"標本。レンジ表 "+standard.join("、")+"bb。EVを比較");
+      b.setAttribute("aria-label",seatText(opener)+" "+bb(open)+"に対する"+defender+"の3ベット "+bb(pick[0])+
+        "、"+seatText(opener)+"の4ベット "+bb(pick[1])+"。"+label+"・"+samples+"標本。レンジ表 "+standard.join("、")+"bb。EVを比較");
       table.append(b);
     }
     const common=(mode==="defender" || answering) && commonAmounts(controls,select,current[mode],answering);
@@ -277,7 +277,7 @@ export function sizePanel(opener, actor, name, hand, controls, startThree = null
     const lines = picks.map(i => fixed[i]);
     const requested = amount ?? (answering ? base.three : paired?.three ?? best.three);
     const active = lines.find(p => p.three === requested);
-    const pair = p => defender + " " + bb(p.three) + " → " + opener + " " + bb(p.four);
+    const pair = p => defender + " " + bb(p.three) + " → " + seatText(opener) + " " + bb(p.four);
     const diff = (a,b) => a === b ? "—" : signedDelta(a-b);
     const reset = () => { amount = null; showRaises(data); };
     const seats = responders(opener);

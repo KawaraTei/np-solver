@@ -1,7 +1,7 @@
 import {
   Library, readJson, seats, steps, moves, pct, ev, bb, label, color, sortActions, active, comboCount,
   expected, responders, gradient, stage, previous, title, describe, jamName, actionLine, rare, actionOrder,
-  groupKey, cutoff, reaches, threshold, minOwn, directId, comparisonSpots, profileFor, firstMix,
+  groupKey, cutoff, reaches, threshold, minOwn, directId, comparisonSpots, profileFor, firstMix, seatText, decisionKey,
 } from "./strategy.js";
 import { defense, benchmark, compareToCall } from "./defense.js";
 import { sizePanel, guidePanel } from "./sizes.js";
@@ -19,7 +19,7 @@ const studyTitle = () => bb(studyStack) + "詳細";
 function el(name, cls, text) {
   const e = document.createElement(name);
   if (cls) e.className = cls;
-  if (text != null) e.textContent = text;
+  if (text != null) e.textContent = seatText(text);
   return e;
 }
 function button(text, onClick, cls) {
@@ -38,7 +38,7 @@ function icon(id) {
 function selected(b, isOn) { b.setAttribute("aria-pressed", isOn); return b; }
 function showModal(name, ...elements) {
   $("#guideBack").hidden = true;
-  $("#dialogTitle").textContent = name;
+  $("#dialogTitle").textContent = seatText(name);
   $("#dialogBody").replaceChildren(...elements);
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
@@ -57,7 +57,8 @@ dialog.onclick = e => {
 };
 
 function urlState() {
-  const [d, id = (studyStack && directId(lib, "BTN")) || "BTN", name = "A5s", mode, tab] = location.hash.slice(1).split("/");
+  const [d, spot = (studyStack && directId(lib, "BTN")) || "BTN", name = "A5s", mode, tab] = location.hash.slice(1).split("/");
+  const id = decisionKey(spot);
   const first = lib.data.entries[0];
   const stack = Number(d) || studyStack || 100;
   const ok = lib.has(stack, id.split("-")[0]);
@@ -256,7 +257,7 @@ function branchControls() {
       ThreeBet: "3bet", FourBet: "4bet", Limp: "リンプ", Iso: "アイソ" };
     const child = tree.nodes.find(n => n.id === a.next);
     const b = button(key[a.move] + "後", () => go(tree.stack, a.next));
-    b.title = node.actor + " " + label(a) + " → " + title(child);
+    b.title = seatText(node.actor) + " " + label(a) + " → " + title(child);
     b.setAttribute("aria-label", b.title);
     next.append(b);
   }
@@ -500,7 +501,7 @@ function studyControls() {
   if (opening === "SB" && tree.nodes.some(n => n.id === "SB-BB-l")) choices.push(["SB-BB-l", "BB vs リンプ"]);
   $("#steps").replaceChildren(...choices.map(([id, name]) => {
     const b = button(name, () => go(studyStack, id, { study: true }));
-    if (seats.includes(name)) b.title = opening + " オープン → " + name + " の判断";
+    if (seats.includes(name)) b.title = seatText(opening) + " オープン → " + name + " の判断";
     b.disabled = !tree.nodes.some(n => n.id === id);
     return selected(b, node.id === id);
   }));
@@ -574,7 +575,7 @@ function controls() {
   const empty = !node.own.some(x => x >= minOwn);
   const message = $("#message");
   message.hidden = !rare(node) && !empty;
-  message.textContent = empty ? node.actor + "の全ハンドで残存率が" + pct(minOwn) + "未満のため、全体の頻度のみ表示します" :
+  message.textContent = empty ? seatText(node.actor) + "の全ハンドで残存率が" + pct(minOwn) + "未満のため、全体の頻度のみ表示します" :
     "到達率" + cutoff(node) + "のため、頻度とEVは参考値です";
 }
 
@@ -986,7 +987,7 @@ $("#defense").onclick = () => {
     const body = split.createTBody();
     const row = (text, rate, value) => {
       const tr = body.insertRow();
-      tr.insertCell().textContent = text;
+      tr.insertCell().textContent = seatText(text);
       tr.insertCell().textContent = rate == null ? "" : pct(rate);
       const cell = tr.insertCell();
       cell.textContent = value == null ? "—" : ev(value) + " bb";

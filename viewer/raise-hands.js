@@ -1,4 +1,4 @@
-import { bb, color, gradient, pct, readJson, sortActions } from "./strategy.js";
+import { bb, color, gradient, pct, readJson, sortActions, seatText } from "./strategy.js";
 
 const cache = new Map();
 function load(file) {
@@ -49,7 +49,7 @@ export function openRaiseHands(box,trigger,ui,spot) {
     const actions = sortActions({actions:moves.map((move,i)=>({move,i})).filter(a=>stage!==2 || a.i!==2)});
     const rate = cells.map(probabilities);
     const pair = opener+" "+bb(open)+" / "+defender+" "+bb(three)+" / "+opener+" "+bb(four);
-    const stageNames = [defender+" 対Open",opener+" 対3B",defender+" 対4B"];
+    const stageNames = [defender+" 対Open",seatText(opener)+" 対3B",defender+" 対4B"];
     const target = el("div","raise-matrix");
     target.setAttribute("role","group");
     target.setAttribute("aria-label",stageNames[stage]+"のハンド別戦略");

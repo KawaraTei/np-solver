@@ -1,4 +1,4 @@
-import { Library, readJson, bb, rare, reaches } from "./strategy.js";
+import { Library, readJson, bb, rare, reaches, seats, seatText } from "./strategy.js";
 import { cards, combos, byClass, parseRange, parseBoard, symbol, formatRange, blocks } from "./river-cards.js";
 import { transfer } from "./river-source.js";
 import { defaultTree, withDefaults, validate } from "./river-solver.js";
@@ -200,7 +200,7 @@ function renderRange() {
   const tabs = ranges.map((r, i) => {
     let count = 0;
     for (const c of combos) if (!blocks(c, board)) count += r[c.id];
-    const b = button(positions[i] + (source ? " · " + source.seats[i] : ""), () => {
+    const b = button(positions[i] + (source ? " · " + seatText(source.seats[i]) : ""), () => {
       player = i;
       brush = null;
       renderRange();
@@ -275,7 +275,7 @@ function fill(s) {
   const from = s.source;
   if (from && (!Array.isArray(from.seats) || from.seats.length !== 2 || !Array.isArray(from.line) ||
       !Number.isFinite(from.stack) || from.line.some(t => typeof t !== "string") ||
-      !from.seats.every(s => ["SB","BB","UTG","HJ","CO","BTN"].includes(s))))
+      !from.seats.every(s => seats.includes(s))))
     throw Error("引き継ぎ元の形式が正しくありません");
   source = from || null;
   hand = byClass.has(s.hand) || combos.some(c=>c.name===s.hand) ? s.hand : null;
@@ -291,7 +291,7 @@ function fill(s) {
   $("#carryNote").hidden = !source;
   if (source) {
     chain.replaceChildren(el("span", "caption", "引き継ぎ元 · " + bb(source.stack)),
-      ...source.line.map(t => el("span", "part", t)));
+      ...source.line.map(t => el("span", "part", seatText(t))));
     if (typeof source.id === "string" && Number.isFinite(source.probability) && rare(source))
       chain.append(el("span", "caution", "プリフロップ到達率 " + reaches(source) + "（参考）"));
     $("#carryNote").textContent = source.boardId ?
@@ -394,7 +394,7 @@ function filePrompt() {
   name.placeholder = "保存名（省略可）";
   const save = button("この端末に保存", checked(() => {
     const s = current();
-    const title = name.value.trim() || (s.source ? s.source.seats.join(" 対 ") + " · " + s.board : s.board);
+    const title = name.value.trim() || (s.source ? s.source.seats.map(seatText).join(" 対 ") + " · " + s.board : s.board);
     saved.unshift({ title, input:s });
     store();
     filePrompt();

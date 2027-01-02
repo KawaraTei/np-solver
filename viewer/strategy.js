@@ -1,6 +1,12 @@
 import {fetchData} from "./data-source.js";
 
 export const seats = ["UTG", "HJ", "CO", "BTN", "SB", "BB"];
+// Six-max display names are separate from the keys in the solver archive,
+// route, handoff and saved favourites.
+const firstSeat = "LJ";
+const firstToken = new RegExp("\\b" + seats[0] + "\\b", "g");
+export const seatText = value => typeof value === "string" ? value.replace(firstToken, firstSeat) : value;
+export const decisionKey = value => value.replace(new RegExp("^" + firstSeat + "\\b"), seats[0]);
 // Read the effective settings recorded by the batch for this depth.
 export function profileFor(index, depth) {
   const f = index.focus;
@@ -92,8 +98,7 @@ export function title(n) {
   if (n.actions.some(a => a.move === "Limp")) return "SB の初手";
   if (n.id === "SB-BB-l") return "BB vs リンプ";
   if (n.id === "SB-BB-l-r") return "SB vs アイソ";
-  if (!n.defender) return n.actor + " のオープン";
-  return n.actor + " の判断";
+  return seatText(n.actor) + (n.defender ? " の判断" : " のオープン");
 }
 export function describe(tree, n) {
   const history = actionLine(tree, n);
@@ -119,7 +124,7 @@ export function actionLine(tree, n, comparison = false) {
       line.push(node.actor + " " + amount);
     }
     flush();
-    return line;
+    return line.map(seatText);
   }
   if (tree.caller) {
     const line = tree.solveOpen ? [] : [tree.opener + " " + bb(tree.nodes[0].facing)];
@@ -128,13 +133,13 @@ export function actionLine(tree, n, comparison = false) {
         "SQ " + bb(action.to) : ["Call", "Fold", "Jam"].includes(action.move) ? label(action) : bb(action.to);
       line.push(node.actor + " " + move);
     }
-    return line;
+    return line.map(seatText);
   }
   return previous(tree, n.id).filter(e => e.action.move !== "Fold" || e.node.actor === "SB").map(e => {
     const a = e.action;
     const move = a.move === "Fold" ? label(a) : a.move === "Limp" ? "リンプ" : a.move === "Jam" && comparison ? jamName(n) :
       a.move === "Jam" || a.move === "Iso" ? label(a) : bb(a.to);
-    return e.node.actor + " " + move;
+    return seatText(e.node.actor) + " " + move;
   });
 }
 

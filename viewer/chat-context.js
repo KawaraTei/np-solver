@@ -18,7 +18,7 @@ function preflop(hash) {
   const hand = text("#hand"), table = document.title.split(" · ")[0];
   const depthLabel = depth && !table.includes("bb") ? depth + "bb" : "";
   const heading = text("#heading");
-  const opener = node?.split(/[.-]/)[0];
+  const opener = selected("#seats");
   const spot = opener && !heading.startsWith(opener) ? opener + " → " + heading : heading;
   return {
     label: label(table, depthLabel, spot, hand),

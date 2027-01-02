@@ -1,7 +1,7 @@
 import {actionColors, button, card, el, pair, press} from "./board-ui.js";
 import {classes, symbol} from "./river-cards.js";
 import {loadGroup} from "./board-data.js";
-import {color, pct, readJson} from "./strategy.js";
+import {color, pct, readJson, seats, seatText} from "./strategy.js";
 import {reference} from "./defense.js";
 import {feedbackRows} from "./feedback-data.js";
 
@@ -509,7 +509,7 @@ function preflop(seat,amount,arm,hand) {
     caption:bb?"BBの対応":"BTNの初手",freq:p.map(a=>a.freq),popup:serial===1 && classes.includes(hand)};
   const choices=lineup(["BTN オープン","BB vs 2.5bb"],+bb,
     i=>"#"+url(["pre",i?"BB":"BTN",option],arm,current.hand),"decision");
-  const h1=grid("preLine",choices,el("span","path",bb?"BTN 2.5bb → SB Fold":"UTG・HJ・CO Fold"));
+  const h1=grid("preLine",choices,el("span","path",bb?"BTN 2.5bb → SB Fold":seats.slice(0,seats.indexOf("BTN")).map(seatText).join("・")+" Fold"));
   if(pre.river) {
     const mode=el("select");
     mode.setAttribute("aria-label","比較する条件");

@@ -1,4 +1,4 @@
-import { actionLine, label, previous } from "./strategy.js";
+import { actionLine, label, previous, seatText } from "./strategy.js";
 import { combos, byClass, clashes, formatRange } from "./river-cards.js";
 import { defaultTree } from "./river-solver.js";
 
@@ -25,7 +25,7 @@ export function endings(tree) {
       if (seats.some(s => paid.get(s) !== node.facing)) continue;
       list.push({
         id: node.id, move: action.move, path, seats,
-        line: [...actionLine(tree, node), node.actor + " " + label(action)],
+        line: [...actionLine(tree, node), seatText(node.actor) + " " + label(action)],
         pot: clean(node.pot + action.to - node.paid), stack: clean(tree.stack - node.facing),
         probability: node.probability * action.frequency,
       });

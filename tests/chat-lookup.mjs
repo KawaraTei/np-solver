@@ -33,6 +33,13 @@ for (const result of [base,detail]) {
 assert.equal(detail.sources[0].url,"/#100/BTN.SB.BB.joint-o-f/A7o");
 const current={table:"current",decision:"current",stacks:[],hand:"current"};
 assert.deepEqual(await call("preflop",current,{page:"preflop",hash:detail.sources[0].url.slice(1)}),detail);
+const early=await call("preflop",{table:"detail",decision:"LJ",stacks:[100],hand:"55"});
+assert.equal(early.results[0].actor,"LJ");
+assert.equal(early.results[0].spot,"LJ のオープン");
+assert.equal(early.sources[0].url,"/#100/UTG.field/55");
+assert.deepEqual(await call("preflop",current,{page:"preflop",hash:early.sources[0].url.slice(1)}),early);
+const respond=await call("preflop",{...pre,decision:"LJ-BB"});
+assert(respond.results.every(row=>row.spot.startsWith("LJ ") && row.actor==="BB"));
 assert((await call("preflop",{...pre,decision:"BTN-BB-no-such-decision"})).error);
 assert((await call("preflop",{...pre,decision:"../../file"})).error);
 

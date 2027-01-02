@@ -1,4 +1,4 @@
-import {Library, active, describe, directId, expected, label, rare, unpackResponse} from "../viewer/strategy.js";
+import {Library, active, decisionKey, describe, directId, expected, label, rare, seatText, unpackResponse} from "../viewer/strategy.js";
 import {decodeRows, follow, handRows, label as boardLabel, players, rareReach} from "../viewer/board-data.js";
 import {unpackBoard} from "../viewer/board-transfer.js";
 import {cards, classes, combos, normalizeCards} from "../viewer/river-cards.js";
@@ -52,7 +52,8 @@ function pickHand(input, current) {
 
 async function preflop(args, read, current) {
   const [depth,selected,shown,,tab]=current;
-  const {table,decision}=args;
+  const {table}=args;
+  const decision=decisionKey(args.decision);
   const pick=pickHand(args.hand,shown);
   const stacks=args.stacks.length?[...new Set(args.stacks)]:[Number(depth)];
   requireData(stacks.length<=4 && stacks.every(Number.isInteger),"1〜4個のスタックをbbで指定してください。");
@@ -93,12 +94,12 @@ async function preflop(args, read, current) {
     const title=stack+"bb "+kind+" "+spot+(pick?" "+pick.hand:"");
     const suffix=pick?"/"+pick.hand:shared?"/":"";
     sources.push({title,url:"/#"+stack+"/"+id+suffix+(shared?"//study":"")});
-    return {stackBB:stack,table:kind,spot,actor:node.actor,rare:rare(node),
+    return {stackBB:stack,table:kind,spot,actor:seatText(node.actor),rare:rare(node),
       hand:pick?.hand, inRange:pick?chosen:undefined, meanEvBB:chosen?round(expected(detail,h)):undefined,
       actions:node.actions.map((a,i)=>({action:label(a),rangePct:percent(a.frequency),
         handPct:chosen?percent(detail.actions[i].mix[h]):undefined,evBB:chosen?round(detail.actions[i].ev[h]):undefined}))};
   });
-  return {decision:id,results,sources};
+  return {decision:seatText(id),results,sources};
 }
 
 const conditions = book => ({stackBB:book.stack,preflop:"BTN "+book.open+"bb → SB フォールド → BB コール"});
