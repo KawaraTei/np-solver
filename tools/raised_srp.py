@@ -1,4 +1,4 @@
-"""The checked BTN vs BB SRP experiment. One GPU, exact ordered public draws.
+"""BTN vs BB SRP and 3-bet games. One GPU, exact ordered public draws.
 
 The CPU exports the game, ranks and ranges. Python traverses the small flop,
 and CUDA visits all turn and river histories on each player traversal.
@@ -72,7 +72,7 @@ class Deal:
         self.width = [len(w) for w in self.weights]
         self.block = (max(224, (max(self.width) + 31) // 32 * 32),)
         if self.block[0] > 640:
-            raise ValueError("Unsupported SRP range width")
+            raise ValueError("Unsupported postflop range width")
         # Prepare the next flop on the CPU while the GPU solves this one.
         self.ranks = ranks = rank_table(folder)
         masks = (np.uint64(1) << PAIRS[self.combos].astype("u8")).sum(axis=1)
@@ -100,6 +100,7 @@ class Deal:
         self.index = [cp.asarray(x.astype("i2")) for x in self.loc]
         self.rank = cp.asarray(self.ranks)
         self.tables, self.allowed, self.passive, self.mass = [], [], [], []
+        self.all_in = []
         for s, (overlap, order, bounds, conflicts) in enumerate(self.pending):
             o = 1 - s
             m = self.width[o]
@@ -116,7 +117,14 @@ class Deal:
             w = self.weights[o]
             mass = self.allowed[s] @ w
             self.mass.append(mass)
-            adv = raw.sum(axis=0, dtype="i4").T @ w / (45 * 44)
+            # Called flop jams have no turn strategy. Retain each matchup's
+            # net showdown payout, since the caller's range evolves in CFR.
+            signed = raw.sum(axis=0, dtype="i4").T / (45 * 44)
+            adv = signed @ w
+            if len(self.info["one"]["nodes"][0]["edges"]) > 1:
+                paid = self.info["stack"]
+                net = 0.5 * prize(self.info, paid) * (self.allowed[s] + signed) - paid * self.allowed[s]
+                self.all_in.append((net[self.loc[s]], net))
             self.passive.append(0.5 * prize(self.info, 0) * (1 + adv / mass))
         joint = [self.mass[s][self.loc[s]] @ self.weights[s] for s in (0, 1)]
         np.testing.assert_allclose(*joint, rtol=1e-12)
@@ -159,7 +167,7 @@ class Solver:
         self.flop = [Node(x, deal) for x in tree["nodes"]]
         turns = tree["next"]
         rivers = [r for t in turns for r in t["next"]]
-        assert all(len(t["matched"]) in (3, 5) for t in turns)
+        assert all(len(t["matched"]) in (1, 3, 5) for t in turns)
         self.F, self.R = len(turns), len(rivers)
         self.turns, self.rivers = late(deal.info, turns), late(deal.info, rivers)
         self.turn, self.river, self.enter, self.draw = [], [], [], []
@@ -200,6 +208,9 @@ class Solver:
                 elif e["advance"] is not None:
                     for i in (0, 1):
                         paths[i][e["advance"]] = new[i]
+                elif e["move"] == "Call":
+                    assert e["to"] == round(d.info["stack"] * 100)
+                    node.terminal[j] = d.all_in[hero][step < 0] @ new[o]
                 else:
                     assert e["move"] == "Fold"
                     paid = e["to"] / 100
@@ -292,6 +303,22 @@ class Solver:
             self.visit(1, step)
             self.iterations = step
 
+    def flop_strategy(self):
+        """Compact on-range flop policies after measure(), in CPU graph order."""
+        import json
+
+        graph = self.deal.info[self.menu]["nodes"]
+        result = {"flopTree": json.dumps(graph, separators=(",", ":"))}
+        for s, name in enumerate(("bbMix", "btnMix")):
+            rows = []
+            for node in self.flop:
+                if node.actor != s:
+                    continue
+                np.testing.assert_allclose(node.mix.sum(axis=0), 1, rtol=0, atol=1e-10)
+                rows.append(node.mix)
+            result[name] = np.vstack(rows).astype("f4")
+        return result
+
     def measure(self):
         d = self.deal
         best = np.array([self.visit(s, -1) / d.mass[s] for s in (0, 1)])
@@ -307,15 +334,16 @@ class Solver:
             not np.isfinite(played).all()
             or not np.isfinite(best).all()
             or (best - played).min() < -1e-4
-            or not 1.5 <= sum(ev) <= 5.5
+            or not d.info["pot"] - d.info["cap"] - 1e-4 <= sum(ev) <= d.info["pot"]
         ):
             raise ValueError(f"Invalid EVs {ev} {gain} {(best - played).min()}")
         mass = np.array(d.mass)
         weight = np.zeros_like(mass)
         for s in (0, 1):
             weight[s, d.loc[s]] = d.weights[s]
-        ip = self.flop[1]
-        cb = ip.mix @ (weight[1] * mass[1])[d.loc[1]] / d.joint
+        aggressor = self.flop[0] if len(self.flop[0].edges) > 1 else self.flop[1]
+        s = aggressor.actor
+        cb = aggressor.mix @ (weight[s] * mass[s])[d.loc[s]] / d.joint
         late = np.array(
             [d.info["horizon"][k]["bets"] + d.info["horizon"][k]["raisePot"] for k in ("turn", "river")]
         )
@@ -324,6 +352,8 @@ class Solver:
             "ev": np.array(ev),
             "gain": np.array(gain),
             "cb": cb,
+            "cbSeat": s,
+            "pot": d.info["pot"],
             "usage": self.sums.copy(),
             "late": late,
             "combos": d.combos,

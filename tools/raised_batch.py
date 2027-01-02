@@ -11,6 +11,8 @@ from time import perf_counter
 import numpy as np
 from feedback_data import CLASS, HANDS, read, save
 
+SRP_POT, THREE_BET_POT = 5.5, 26.5
+
 
 def fixture(root, state):
     return root / f"raised-{state}-nl50-100.json"
@@ -55,7 +57,7 @@ def file(output, state, board, menu, point):
     return output / state / board["id"] / f"{menu}-{point}.npz"
 
 
-def validate(row, source, board, menu, point, weights):
+def validate(row, source, board, menu, point, weights, pot=SRP_POT):
     assert row["source"] == source and row["id"] == board["id"] and row["steps"] == point
     assert row["menu"] == menu and row["late"].tolist() == [[75, 50], [75, 50]]
     assert row["cb"].shape == (2 if menu == "one" else 4,)
@@ -66,7 +68,9 @@ def validate(row, source, board, menu, point, weights):
     assert np.all(u[:, :, 0] >= u[:, :, 1]) and np.all(u[:, :, 1] > 0)
     for field in ("played", "best", "mass", "passive"):
         assert row[field].shape == (2, 1176) and np.isfinite(row[field]).all()
-    assert 1.5 <= row["ev"].sum() <= 5.5 and np.all(row["gain"] >= -1e-5)
+    if pot == THREE_BET_POT:
+        assert row["pot"] == pot and row["cbSeat"] == 0
+    assert pot - 4 - 1e-4 <= row["ev"].sum() <= pot and np.all(row["gain"] >= -1e-5)
 
 
 def game_book(plan):
@@ -84,6 +88,8 @@ def game_book(plan):
         )
     }
     book["boards"] = [{k: b[k] for k in ("id", "type", "cards")} for b in plan["boards"]]
+    if "potKind" in plan:
+        book["potKind"] = plan["potKind"]
     return book
 
 
@@ -109,7 +115,7 @@ def run(args):
     solve_games(args.exe, out, plan, boards, snapshots, menus, args.steps)
 
 
-def unfinished(out, boards, snapshots, menus, steps):
+def unfinished(out, boards, snapshots, menus, steps, pot):
     for j, b in enumerate(boards):
         for s, (_, source, reach) in snapshots.items():
             need = []
@@ -120,12 +126,12 @@ def unfinished(out, boards, snapshots, menus, steps):
                         need.append(menu)
                         break
                     with np.load(path) as row:
-                        validate(row, source, b, menu, point, reach)
+                        validate(row, source, b, menu, point, reach, pot)
             if need:
                 yield j, b, s, need
 
 
-def solve_games(exe, out, plan, boards, snapshots, menus, steps):
+def solve_games(exe, out, plan, boards, snapshots, menus, steps, *, keep_flop=False):
     from raised_srp import Deal, Solver, cp
 
     out.mkdir(exist_ok=True, parents=True)
@@ -142,7 +148,8 @@ def solve_games(exe, out, plan, boards, snapshots, menus, steps):
             )
             return Deal(Path(tmp))
 
-    jobs = unfinished(out, boards, snapshots, menus, steps)
+    pot = THREE_BET_POT if plan.get("potKind") == "ThreeBet" else SRP_POT
+    jobs = unfinished(out, boards, snapshots, menus, steps, pot)
     # Keep only one additional rank table in host memory. Never queue a
     # second GPU solve. A pause discards only the speculative CPU input.
     with ThreadPoolExecutor(max_workers=1) as cpu:
@@ -159,8 +166,8 @@ def solve_games(exe, out, plan, boards, snapshots, menus, steps):
             info = deal.info
             assert info["source"] == source and info["board"] == b["cards"]
             assert (info["pot"], info["stack"], info["rake"], info["cap"], info["cutoff"]) == (
-                5.5,
-                97.5,
+                pot,
+                plan["stack"] - (pot - 0.5) / 2,
                 0.05,
                 4,
                 0.0005,
@@ -172,8 +179,10 @@ def solve_games(exe, out, plan, boards, snapshots, menus, steps):
                 for point in steps:
                     game.train(point)
                     row = game.measure()
+                    if keep_flop and point == steps[-1]:
+                        row.update(game.flop_strategy())
                     row.update(seconds=perf_counter() - start)
-                    validate(row, source, b, menu, point, reach)
+                    validate(row, source, b, menu, point, reach, pot)
                     path = file(out, s, b, menu, point)
                     path.parent.mkdir(parents=True, exist_ok=True)
                     temp = path.with_suffix(".part")

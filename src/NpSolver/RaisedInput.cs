@@ -23,27 +23,35 @@ internal static partial class Batch
         File.WriteAllBytes(output, JsonSerializer.SerializeToUtf8Bytes(snapshot, Json));
     }
 
+    private static (BoardMenu One, BoardMenu Three, BoardMenu Late) RaisedMenus(Book book)
+    {
+        bool threeBet = book.PotKind == FlopPot.ThreeBet;
+        if ((!threeBet && book.PotKind != FlopPot.SingleRaised) || book.Menu.Flop != null ||
+            !book.Menu.Bets.SequenceEqual([33,75,125]) || !book.Menu.RaisePot.SequenceEqual([50,100]))
+            throw new ArgumentException("Expected the NL50 SRP or 3-bet comparison menu.");
+        var (three, later, _) = ComparisonMenus(book, true);
+        int[] small = [book.Menu.Bets[0]];
+        var one = three with { Flop = new(threeBet ? small : [], small, false) };
+        return (one, three, later with { RaisePot = [book.Menu.RaisePot[0]] });
+    }
+
     // GPU experiments consume the same chip rounding, legal actions, hole card
     // order, range cutoff and exact seven-card evaluator as BoardGame. No
     // selected turn, river or historical policy is part of this input.
-    public static void RaisedInput(string file, string snapshot, string id, string output, string? reference, int steps)
+    public static void RaisedInput(string file, string snapshot, string id, string output, string? reference, int steps,
+        bool exportPolicy)
     {
         var book = JsonSerializer.Deserialize<Book>(File.ReadAllBytes(file), Json)!;
-        if (book.PotKind != FlopPot.SingleRaised || book.Menu.Flop != null ||
-            !book.Menu.Bets.SequenceEqual([33,75,125]) || !book.Menu.RaisePot.SequenceEqual([50,100]))
-            throw new ArgumentException("Expected the checked NL50 SRP comparison menu.");
+        var (one, three, late) = RaisedMenus(book);
         var board = book.Boards.Single(b => b.Id == id).Cards[..3];
         var input = JsonSerializer.Deserialize<RaisedRanges>(File.ReadAllBytes(snapshot), Json)!;
         if (!input.Hands.SequenceEqual(Cards.Names) || input.Opening != book.Opening || input.Raw.Length != 2 ||
-            input.Stack + (input.Pot - .5) / 2 != book.Stack)
-            throw new InvalidDataException("Mismatched SRP ranges.");
+            input.Stack + (input.Pot - .5) / 2 != book.Stack || input.Pot != (book.PotKind == FlopPot.ThreeBet ? 26.5 : 5.5))
+            throw new InvalidDataException("Mismatched BTN vs BB ranges.");
         string source = input.Source;
         var start = new BoardPass(input.Pot, input.Stack, 1, Array.ConvertAll(input.Raw, BoardCards.Expand));
         var rules = new Rules(start.Stack, input.Rake, input.Cap);
         rules.Check(postflop: true);
-        var (one, later, _) = ComparisonMenus(book, false);
-        var (three, _, _) = ComparisonMenus(book, true);
-        var late = later with { RaisePot = [book.Menu.RaisePot[0]] };
         var horizon = new BoardHorizon(late, late);
         ulong mask = BoardCards.Mask(board);
         double cutoff = BoardCards.EffectiveCutoff(board, start.Ranges, book.Cutoff, book.MaxPairLoss);
@@ -94,6 +102,12 @@ internal static partial class Batch
         game.Train(steps);
         var result = game.Finish();
         var prices = game.PriceAllHands(result);
+        if (exportPolicy)
+        {
+            using var stream = new FileStream(Path.Combine(output, "policy.bin"), FileMode.Create,
+                FileAccess.Write, FileShare.None, 1024 * 1024);
+            game.WriteAveragePolicy(stream);
+        }
         File.WriteAllBytes(Path.Combine(output, "reference.json"),
             JsonSerializer.SerializeToUtf8Bytes(new { id, source, horizon, reference, result, prices }, Json));
     }

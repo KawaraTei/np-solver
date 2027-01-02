@@ -122,6 +122,7 @@ extern "C" __global__ void reach(const Round* graph, const float* fromFlop, cons
     float* p = out + (g.first*49+t)*n+h;
     int stride=49*n;
     p[0] = w*o.a;
+    if (g.count == 1) return; // The check-through is the only river history.
     p[stride] = w*(seat ? o.b : o.a*r.b);
     if (g.count == 5) {
         p[2*stride] = w*(seat ? o.b*q : o.a*r.c);
@@ -219,8 +220,9 @@ __device__ float continuation(const float* river, int path, int t, int n, int i)
     return sum/44.f;
 }
 
-// On the turn only a raised all-in can finish the hand at showdown.
-// In that case the signed score integrates the remaining river exactly.
+// Three river counts: 5 if nothing is capped, 3 after a turn raise
+// all-in, 1 if the first bet is all-in. Integrate the last card for
+// terminal calls. Channels 1/3 are calls when a raise is impossible.
 extern "C" __global__ void turn(const Round* graph, const signed char* scores, const short* hand,
             const float* own, const float* other, float* ours, const float* theirs,
             const float* river, float* out, int hero, int n, int m, int step, float disc, float* usage) {
@@ -245,10 +247,20 @@ extern "C" __global__ void turn(const Round* graph, const signed char* scores, c
             if(g.count==3) {
                 x+=score*weights[2][j];
                 y+=score*weights[4][j];
+            } else if(g.count==1) {
+                x+=score*weights[1][j];
+                y+=score*weights[3][j];
             }
         }
         int r=g.first;
         float cc=continuation(river,r,t,n,i);
+        if(g.count==1) {
+            float vc=showdown(mass[1],x/44,g.p1,g.bet);
+            float bc=showdown(mass[3],y/44,g.p1,g.bet);
+            out[b*n+i]=backup(step<0 ? nullptr : ours+b*14*n+i,n,hero,g,step,disc,
+                        step<0 ? 0.f : own[f*n+i],mass,cc,vc,0.f,bc,0.f,usage+2*b);
+            continue;
+        }
         float xc=continuation(river,r+1,t,n,i);
         float bc=continuation(river,r+g.count/2+1,t,n,i);
         // A continued history is ordered by the first bettor. At an

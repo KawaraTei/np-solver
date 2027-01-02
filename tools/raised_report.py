@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 from feedback_data import CLASS, COUNT, HANDS, expansion, legal_mass, read, save
-from raised_batch import file, fixture, settings, validate
+from raised_batch import SRP_POT, THREE_BET_POT, file, fixture, settings, validate
 
 SEATS = ("BB", "BTN")
 MENUS = ("one", "three")
@@ -15,20 +15,20 @@ STATES = ("base", "new")
 W = COUNT / COUNT.sum()
 
 
-def checkdown(weights):
+def checkdown(weights, pot=SRP_POT):
     wins = np.fromfile(
         Path(__file__).resolve().parents[1] / "src/NpSolver.Core/Data/hu.win", dtype="<i4"
     ).reshape(169, 169)
     total = legal_mass(weights) / comb(48, 3) * comb(48, 5)
-    return 5.5 * 0.95 * (0.5 + 0.5 * (weights[::-1] @ (wins - wins.T).T) / total)
+    return pot * 0.95 * (0.5 + 0.5 * (weights[::-1] @ (wins - wins.T).T) / total)
 
 
-def collect(output, boards, state, menu, point, source, weights):
+def collect(output, boards, state, menu, point, source, weights, pot=SRP_POT):
     records = []
     for b in boards:
         with np.load(file(output, state, b, menu, point)) as z:
             d = dict(z)
-        validate(d, source, b, menu, point, weights)
+        validate(d, source, b, menu, point, weights, pot)
         h = np.zeros((2, 4, 169))
         for s in range(2):
             played, mass = d["played"][s], d["mass"][s]
@@ -59,12 +59,12 @@ def amounts(data, weights, mult):
     return np.einsum("bi,isk->bsk", mult, data["hands"][:, :, 1]) / legal_mass(weights)
 
 
-def summary(data, factor):
+def summary(data, factor, pot=SRP_POT):
     prob = data["joint"] * factor
     prob /= prob.sum()
     mean = lambda a: np.tensordot(prob, a, axes=1)
     use = mean(data["usage"])
-    gap = data["gain"].sum(axis=1) / 5.5
+    gap = data["gain"].sum(axis=1) / pot
     return {
         "ev": mean(data["ev"]),
         "cb": mean(data["cb"]),
@@ -137,7 +137,9 @@ def csv_file(path, header, rows):
             writer.writerow([f"{v:.8f}" if isinstance(v, float) else v for v in row])
 
 
-def board_csv(path, boards, data):
+def board_csv(path, boards, data, pot=SRP_POT):
+    aggressor = "BB" if pot == THREE_BET_POT else "BTN"
+
     def rows():
         for i, b in enumerate(boards):
             for (s, m), d in data.items():
@@ -149,7 +151,7 @@ def board_csv(path, boards, data):
                     s,
                     m,
                     *d["ev"][i],
-                    d["gain"][i].sum() / 5.5,
+                    d["gain"][i].sum() / pot,
                     *d["cb"][i],
                     *(["", ""] if m == "one" else []),
                     *(usage[:, :, 1] / usage[:, :, 0]).ravel(),
@@ -166,10 +168,7 @@ def board_csv(path, boards, data):
             "BB EV (bb)",
             "BTN EV (bb)",
             "両席の改善幅 / ポット",
-            "BTN X",
-            "BTN B33",
-            "BTN B75",
-            "BTN B125",
+            *(f"{aggressor} {act}" for act in ("X", "B33", "B75", "B125")),
             "BB ターンR",
             "BB リバーR",
             "BTN ターンR",
@@ -295,18 +294,18 @@ def census(root, out, steps, state, menu):
     return census_range(out, steps, state, menu, plan, sample, sources[state], weights[state])
 
 
-def census_range(out, steps, state, menu, plan, sample, source, w):
+def census_range(out, steps, state, menu, plan, sample, source, w, pot=SRP_POT):
     boards = plan["boards"]
     universe = legal_mass(w)
-    passive = checkdown(w)
+    passive = checkdown(w, pot)
     history, previous = [], None
     for point in steps:
-        data = collect(out, boards, state, menu, point, source, w)
+        data = collect(out, boards, state, menu, point, source, w, pot)
         totals = data["hands"].sum(axis=0)
         np.testing.assert_allclose(totals[:, 0], universe, rtol=1e-10)
         np.testing.assert_allclose(totals[:, 2] / universe, passive, rtol=0, atol=1e-9)
         price = totals[:, 1] / universe
-        info = dict(steps=point, **summary(data, np.ones(len(boards))))
+        info = dict(steps=point, **summary(data, np.ones(len(boards)), pot))
         if previous is not None:
             info["drift"] = mae(price - previous)
         history.append(info)
@@ -329,7 +328,7 @@ def census_range(out, steps, state, menu, plan, sample, source, w):
     }
     label = f"all-{state}-{menu}"
     save(out / (label + ".json"), serialize(result))
-    board_csv(out / (label + "-boards.csv"), boards, {(state, menu): data})
+    board_csv(out / (label + "-boards.csv"), boards, {(state, menu): data}, pot)
     header = [
         "席",
         "ハンド",

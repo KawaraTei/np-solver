@@ -6,6 +6,33 @@ namespace NpSolver;
 
 public sealed partial class BoardGame
 {
+    // Feed a *fixed* CPU strategy to the independent GPU traversal. Each
+    // history is in graph order, with only live hand slots for each seat.
+    // The rank table, chip tree and exact hand order come from raised-input.
+    internal void WriteAveragePolicy(Stream destination)
+    {
+        if (phase != Phase.Final || deals.Board.Length != 3 || later.Any(t => t.Rivers == null))
+            throw new InvalidOperationException("Finish the three-street game before exporting.");
+        void Write(BettingRound graph, Policy state, bool river)
+        {
+            for (int i = 0; i < graph.Nodes.Count; ++i)
+            {
+                int n = deals.Ranges[graph.Nodes[i].Actor].Hands.Length;
+                var strategy = state.Nodes[i];
+                if (river) strategy.RestoreRiverPlay(true);
+                foreach (var play in strategy.Play)
+                    destination.Write(MemoryMarshal.AsBytes(play.AsSpan(0, n)));
+            }
+        }
+        Write(first, policy, false);
+        foreach (var turn in later)
+        {
+            foreach (var state in turn.States) Write(turn.Graph, state, false);
+            foreach (var river in turn.Rivers!)
+                foreach (var state in river.States) Write(river.Graph, state, true);
+        }
+    }
+
     // A three-size solve has several GiB of mutable state. Stream directly
     // from its existing arrays. Never allocate a second tree or encode doubles
     // as JSON. The caller binds the file to a particular game and step plan.
