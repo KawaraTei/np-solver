@@ -118,6 +118,8 @@ node tools/viewer.mjs serve .local/experiment 7362
 
 ホールデムだけの静的な配布ファイルは計245.05MiBです。更新前に `check` と `export` の条件数と判断数が一致することを確認します。公開後は別のブラウザセッションでスタック比較、プリフロップからの引き継ぎ、ボード指定とリバーの計算を確認します。
 
+[LJ・HJ・COへの応答と公開図との一致度](docs/response-accuracy.md)では、BBコールとBTNの3ベットを中心に、全15通りの直接応答で不足する手がどのアクションに回ったかを比較できます。
+
 詳しい手順は [既知の解との照合](docs/comparison.md)、[後続席を含めた計算モデル](docs/model.md#ゲーム木)、[3ベット・4ベットのサイズ比較](docs/sizing.md) にあります。
 
 開発の優先度と検証状況は [GitHub Issues](https://github.com/KawaraTei/np-solver/issues) で管理しています。

@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { basename, join } from "node:path";
-import { comboCount, groupKey, comparisonSpots, directId, firstMix, firstAction as bin, Library } from "../viewer/strategy.js";
+import { comboCount, groupKey, comparisonSpots, directId, firstMix, firstAction as bin, Library,
+  seats, responders, seatText, decisionKey } from "../viewer/strategy.js";
 import { continuationReader } from "./continuation.mjs";
 import { actionTotals, handGroups, rangeOverlap } from "./hand-groups.mjs";
 
 const [folder, file, ...args] = process.argv.slice(2);
-if (!file) throw new Error("node tools/ranges.mjs library observations.json [--basic] [--actions] [--groups] [--ev] [--out=report.json] [--detail=BTN-BB]");
+if (!file) throw new Error("node tools/ranges.mjs library observations.json [--basic] [--actions] [--groups] [--ev] [--out=report.json] [--detail=BTN-BB] [--action-csv=actions.csv]");
 const data = join(folder, "data");
 const catalog = JSON.parse(await readFile(join(data, "index.json")));
 const library = new Library(catalog);
@@ -29,19 +30,58 @@ for (const entry of catalog.entries.filter(e => e.stack === 100)) {
   assert.equal(tree.opener, entry.opener);
   trees.set(groupKey(entry), tree);
 }
-const spots = comparisonSpots;
+// The viewer and its existing benchmark cover 17 spots. For the separate
+// action audit, also include LJ vs HJ/CO and HJ vs CO from the field trees.
+const csv = args.find(s => s.startsWith("--action-csv="))?.slice(13);
+const spots = csv ? seats.slice(0, -1).flatMap(o => [o, ...responders(o).map(d => o + "-" + d)]) : comparisonSpots;
 const basic = args.includes("--basic");
-const details = args.find(s => s.startsWith("--detail="))?.slice(9);
+const detailArg = args.find(s => s.startsWith("--detail="))?.slice(9);
+const details = detailArg && decisionKey(detailArg);
 const out = args.find(s => s.startsWith("--out="))?.slice(6);
-assert(args.every(s => ["--basic", "--actions", "--groups", "--ev", "--out=" + out, "--detail=" + details].includes(s)) && (!details || spots.includes(details)));
+assert(args.every(s => ["--basic", "--actions", "--groups", "--ev", "--out=" + out,
+  "--detail=" + detailArg, "--action-csv=" + csv].includes(s)) && (!details || spots.includes(details)));
+assert(csv !== "" && !(csv && (basic || out)), "Use --action-csv separately from --basic and --out");
 const audit = args.includes("--ev");
-const evaluate = (audit || out) && continuationReader(hands);
+const evaluate = (audit || out || csv) && continuationReader(hands);
 const continuations = new Map();
 const pct = p => p == null ? "  —  " : (p * 100).toFixed(1).padStart(5);
 const sum = a => a.reduce((s, p) => s + p, 0);
 const rates = v => v.map(pct).join(" ");
 const report = [];
 const revisions = {};
+const actionRows = [["opener","responder","open_bb","action","to_bb","chart_pct","solver_pct","dice_pct",
+  "shared_combos","extra_combos","missing_combos","missing_to_fold","missing_to_call","missing_to_raise",
+  "missing_pairs","missing_suited","missing_offsuit","missing_gap_le_002","missing_gap_002_to_010",
+  "missing_gap_gt_010","overall_match_pct","participation_dice_pct"]];
+
+function actionRow(spot, n, open, k, rows, observed, model, scores, totals) {
+  const [opener,actor] = spot.split("-");
+  const action = actor ? (k === 1 ? "Call" : "ThreeBet") : (k === 1 ? "Limp" : "Open");
+  const move = n.actions.find(a => a.move === action);
+  assert(move, "Missing " + action + " at " + n.id);
+  const to = [0,0,0], shape = [0,0,0], gaps = [0,0,0];
+  const {extra, missing} = totals;
+  for (const {h,v,q,optimized} of rows) {
+    const deficit = q[k] - v[k];
+    if (deficit <= 0) continue;
+    // With three actions, at most one side has multiple nonzero
+    // differences. The assignment of missing mass to surpluses is unique.
+    const weight = comboCount(h);
+    shape[h.length === 2 ? 0 : h.endsWith("s") ? 1 : 2] += weight * deficit;
+    for (let j = 0; j < 3; ++j)
+      to[j] += weight * Math.min(deficit, Math.max(0, v[j] - q[j]));
+    const gap = optimized[k];
+    assert(Number.isFinite(gap) && gap >= 0);
+    gaps[gap <= .02 ? 0 : gap <= .10 ? 1 : 2] += weight * deficit;
+  }
+  const shared = 1326 * observed[k] - missing.combos;
+  assert(Math.abs(shared + extra.combos - 1326 * model[k]) < 1e-6);
+  for (const parts of [to, shape, gaps]) assert(Math.abs(sum(parts) - missing.combos) < 1e-6);
+  const dice = scores[k + 1];
+  actionRows.push([seatText(opener), actor ?? "", open, action, move.to, 100 * observed[k], 100 * model[k],
+    dice === null ? "" : 100 * dice, shared, extra.combos, missing.combos, ...to, ...shape, ...gaps,
+    100 * scores[0], 100 * scores[1]]);
+}
 
 function groupTable(rows) {
   const byName = handGroups(rows);
@@ -120,7 +160,7 @@ for (const spot of spots) {
   if (differences) assert(Math.abs(sum(differences) + overlap - 1) < .0001);
   const reach = [0,0,0];
   for (const a of n.actions) reach[bin[a.move]] += a.frequency;
-  console.log(spot.padEnd(9), "|", rates(observed), "|", rates(model), "|", rates(scores), "|", id);
+  console.log(seatText(spot).padEnd(9), "|", rates(observed), "|", rates(model), "|", rates(scores), "|", id);
   if (args.includes("--groups") && (!details || details === spot)) groupTable(rows);
   if (args.includes("--actions") && (!details || details === spot)) {
     for (const [k, action] of byAction.entries()) {
@@ -148,6 +188,11 @@ for (const spot of spots) {
   }
   const open = actor ? n.facing : n.actions.find(a => a.move === "Open").to;
   const threeBet = actor ? n.actions.find(a => a.move === "ThreeBet")?.to : undefined;
+  if (csv) {
+    assert(direct, "Full field required: " + spot);
+    for (const k of actor || opener === "SB" ? [1,2] : [2])
+      actionRow(spot, n, open, k, rows, observed, model, scores, byAction[k]);
+  }
   report.push({ spot, id, open, threeBet, observed, model, reach, scores, byClass, differences, byAction });
 }
 assert(report.length && (!details || report.some(row => row.spot === details)), "No matching data");
@@ -159,7 +204,12 @@ for (const [label, rows] of [["RFI", report.filter(r => !r.spot.includes("-"))],
 if (audit) {
   console.log("\nExcess reference mix (% of 1,326 combos), grouped by EV gap after best preflop continuation");
   console.log("spot      |  TV   <=.02 .02-.10 >.10  absent (bb)");
-  for (const row of report) console.log(row.spot.padEnd(9), "|", pct(1-row.scores[0]), rates(row.differences));
+  for (const row of report) console.log(seatText(row.spot).padEnd(9), "|", pct(1-row.scores[0]), rates(row.differences));
+}
+if (csv) {
+  assert.equal(report.length, spots.length);
+  const fmt = v => typeof v === "number" ? +v.toFixed(6) : v;
+  await writeFile(csv, actionRows.map(r => r.map(fmt).join(",") + "\n").join(""), {flag:"wx"});
 }
 if (out) {
   assert.equal(report.length, spots.length, "Export only after all 17 decisions are present");
