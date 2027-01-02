@@ -22,24 +22,24 @@ def decisions(p, reply, same, score):
     assert response["moves"] == ["Fold", "Call", "FourBet", "Jam"]
     conditional = np.array(reply["conditional"])
     payoffs = np.asarray(reply["payoffs"])
+    parts = conditional * payoffs
     np.testing.assert_allclose(conditional.sum(axis=0), 1, atol=1e-10)
-    np.testing.assert_allclose((conditional * payoffs).sum(axis=0), same["bbThreeBet"], atol=1e-7, rtol=0)
+    np.testing.assert_allclose(payoffs[0], 4, atol=1e-10, rtol=0)
+    np.testing.assert_allclose(parts.sum(axis=0), same["bbThreeBet"], atol=1e-7, rtol=0)
     for field, index in (("bbCall", 1), ("bbThreeBet", 2)):
         np.testing.assert_allclose(bb["ev"][index], same[field], atol=5.1e-6, rtol=0)
     np.testing.assert_allclose(sum(same["gain"]), p["gain"], atol=1e-9, rtol=0)
     if score:
         np.testing.assert_allclose(bb["freq"][:2], score["model"][:2], atol=1e-9)
         np.testing.assert_allclose(bb["freq"][2:].sum(), score["model"][2], atol=1e-9)
-    if np.any(bb["mix"][3]):
-        raise ValueError("Separate open shoves from 13bb raises")
     groups = {}
     for group, hands in GROUPS.items():
         ix = [HANDS.index(h) for h in hands]
-        groups[group] = bb["mix"][:3, ix] @ COUNT[ix]
-    return dict(bbMix=bb["mix"][:3], bbRate=bb["freq"][:3], bbReach=bb["reach"][:3],
-                call=same["bbCall"], raise13=same["bbThreeBet"], best13=reply["bestRaise"],
+        groups[group] = bb["mix"][:, ix] @ COUNT[ix]
+    return dict(bbMix=bb["mix"], bbRate=bb["freq"], bbReach=bb["reach"],
+                call=same["bbCall"], raise13=same["bbThreeBet"], jam=bb["ev"][3], best13=reply["bestRaise"],
                 btnOpen=btn["freq"][1], sbCall=sb["freq"][1], btnReply=response["reach"],
-                btnVs13=response["mix"], conditional=conditional, called=payoffs[1],
+                btnVs13=response["mix"], conditional=conditional, called=payoffs[1], parts=parts,
                 gain=p["gain"], groups=groups, scores=score["scores"] if score else None)
 
 
@@ -79,12 +79,12 @@ def evaluate(root, batch, measured):
                 column = 1 if lock["action"] == "Call" else 2
                 assert data["bbMix"][column, KQ] == 1
                 for field in ("models", "centers", "threeBets", "threeCenters"):
-                    assert plan[field].get(name) == plan[field].get(key)
+                    assert name not in plan[field]
             results[name] = data
         if key + "_call" in rows:
             a, b = (results[key + k] for k in ("_call", "_raise"))
             movement = (b["bbMix"] - a["bbMix"]) * COUNT
-            np.testing.assert_array_equal(movement[:, KQ], [0, -12, 12])
+            np.testing.assert_array_equal(movement[:, KQ], [0, -12, 12, 0])
             movement[:, KQ] = 0
             variants[key] = dict(otherCombosMoved=np.abs(movement).sum() / 2,
                                  otherNet=movement.sum(axis=1),
@@ -105,16 +105,19 @@ def report(root, measured, before_only):
     for name, d in results.items():
         print(name, "BB", d["bbRate"].round(5), "BTN vs 13", np.round(d["btnReply"], 5))
         for j, hand in enumerate(HANDS):
-            rows.append([name, hand, *d["bbMix"][:, j], d["call"][j], d["raise13"][j],
+            rows.append([name, hand, *d["bbMix"][:, j], d["call"][j], d["raise13"][j], d["jam"][j],
                          d["best13"][j], d["fixedRaise13"][j], *d["conditional"][:, j],
-                         d["called"][j], *d["btnVs13"][:, j]])
+                         d["called"][j], *d["btnVs13"][:, j], *d["parts"][:, j],
+                         d["raise13"][j] - max(0, d["call"][j])])
     label = "3bp-control" if before_only else "3bp-preflop"
     save(root / (label + ".json"), serialize(dict(hands=HANDS, results=results, locks=variants)))
     csv_file(root / (label + ".csv"), [
-        "profile", "hand", "fold", "call", "raise13", "call_ev", "raise13_ev", "best_continuation_13_ev",
+        "profile", "hand", "fold", "call", "raise13", "jam", "call_ev", "raise13_ev", "jam_ev", "best_continuation_13_ev",
         "raise13_ev_at_fixed_anchor", "btn_fold_given_bb_hand", "btn_call_given_bb_hand",
         "btn_4bet_given_bb_hand", "btn_jam_given_bb_hand", "bb_ev_when_called", "btn_fold_as_hand",
-        "btn_call_as_hand", "btn_4bet_as_hand", "btn_jam_as_hand"], rows)
+        "btn_call_as_hand", "btn_4bet_as_hand", "btn_jam_as_hand", "btn_fold_contribution_bb",
+        "btn_call_contribution_bb", "btn_4bet_contribution_bb", "btn_jam_contribution_bb",
+        "raise13_minus_best_of_call_fold_bb"], rows)
 
 
 if __name__ == "__main__":

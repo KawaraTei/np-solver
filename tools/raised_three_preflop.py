@@ -37,8 +37,8 @@ def solve(args, spec, name):
     result = read(work / f"{name}.scores.json")
     prior = read(args.cycle / "pf/r06.scores.json")
     assert result["source"] == prior["source"] == spec["source"]
-    assert result["profiles"]["base"] == prior["profiles"]["base"]
     if not spec.get("doubleIterations"):
+        assert result["profiles"]["base"] == prior["profiles"]["base"]
         assert result["profiles"]["r06"] == prior["profiles"]["next"]
     if args.measured and not spec.get("doubleIterations"):
         subprocess.run(["node", "tools/feedback-overlap.mjs", root, args.measured, name], check=True)
@@ -50,9 +50,6 @@ def lock_pair(spec, name):
     variants = [name]
     for ending, action in (("call", "Call"), ("raise", "ThreeBet")):
         variant = name + "_" + ending
-        for field in ("models", "centers", "threeBets", "threeCenters"):
-            if name in spec[field]:
-                spec[field][variant] = spec[field][name]
         spec["bbLocks"][variant] = dict(hand="KQo", action=action)
         variants.append(variant)
     return variants
@@ -60,8 +57,7 @@ def lock_pair(spec, name):
 
 def controls(args, menu, snapshots):
     spec = experiment(args.cycle)
-    spec["tests"] = [dict(prices="base", profiles=["base"]),
-                     dict(prices="r06", profiles=lock_pair(spec, "r06"))]
+    spec["tests"] = [dict(prices=key, profiles=lock_pair(spec, key)) for key in STATES]
     spec["threeBuckets"] = dict(menu=menu, ranges={k: v[2].tolist() for k, v in snapshots.items()})
     solve(args, spec, "control")
     read_controls(args.root, menu, snapshots)
@@ -110,7 +106,7 @@ def reprice(args, menu, snapshots):
 
 def stability(args):
     # Keep the board EV matrices, ranges and forced choices unchanged.
-    # Run the original 1500-iteration base replay as an identity check only.
+    # Include both free baselines to measure movement without repricing.
     root = args.root
     name = args.repeat
     spec = read(root / f"{name}.json")
@@ -121,8 +117,6 @@ def stability(args):
     trial = solve(args, spec, label)
     results = []
     for key, p in trial["profiles"].items():
-        if key == "base":
-            continue
         first, second = (profile(x["nodes"][2]) for x in (original["profiles"][key], p))
         if key in spec["bbLocks"]:
             np.testing.assert_array_equal(first["mix"][:, HANDS.index("KQo")],

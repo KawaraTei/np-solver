@@ -49,10 +49,20 @@ internal static partial class Batch
         if (experiment.ThreeCenters != null && (experiment.ThreeBets == null ||
             experiment.ThreeCenters.Keys.Any(k => !experiment.ThreeBets.ContainsKey(k))))
             throw new InvalidDataException("A changed 3-bet range needs a matching continuation value.");
-        if (experiment.BbLocks?.Keys.Any(k => k == "base" ||
-            !experiment.Tests.Any(t => t.Profiles.Contains(k))) == true)
-            throw new InvalidDataException("A BB lock needs its own experimental profile.");
-        double[][] RaiseCenter(string name) => experiment.ThreeCenters?.GetValueOrDefault(name) ?? raised!;
+        // A locked strategy trains at its free counterpart's prices, even
+        // when the comparison uses the unmodified published model.
+        var lockPrices = new Dictionary<string,string>();
+        foreach (var name in experiment.BbLocks?.Keys.AsEnumerable() ?? [])
+        {
+            var matches = experiment.Tests.Where(t => t.Profiles.Contains(name)).ToArray();
+            if (name == "base" || matches.Length != 1 || !matches[0].Profiles.Contains(matches[0].Prices)
+                || experiment.BbLocks!.ContainsKey(matches[0].Prices) || experiment.Models.ContainsKey(name)
+                || experiment.Centers?.ContainsKey(name) == true || experiment.ThreeBets?.ContainsKey(name) == true)
+                throw new InvalidDataException("A BB lock needs one free, shared price model.");
+            lockPrices.Add(name, matches[0].Prices);
+        }
+        string PriceKey(string name) => lockPrices.GetValueOrDefault(name, name);
+        double[][] RaiseCenter(string name) => experiment.ThreeCenters?.GetValueOrDefault(PriceKey(name)) ?? raised!;
         Directory.CreateDirectory(folder);
         var eq = new Equity();
         var projection = LoadProjection(cfg, cache, eq, log, cancel);
@@ -96,6 +106,7 @@ internal static partial class Batch
 
         Squeeze.SrpStudy Tree(string name)
         {
+            name = PriceKey(name);
             // A second pass prices the same leaf against the ranges reached
             // AFTER the first update. The original tree and all other calls
             // still use the unchanged, verified snapshot.
@@ -161,10 +172,11 @@ internal static partial class Batch
                 source, hands = Cards.Names, reference = view.Reference()
             }, Json));
         }
-        var trained = new Dictionary<string,Result> { ["base"] = control };
-        // The published baseline stays untouched. Only repeat the selected
-        // experimental profiles with more preflop iterations.
         int studySteps = checked(tri.Accuracy.Preflop * (experiment.DoubleIterations ? 2 : 1));
+        // Keep the library identity check and reference file on the published
+        // settings. Run the free baseline at the same depth as both locks.
+        if (experiment.DoubleIterations) control = Tree("base").Solve(studySteps, cancel);
+        var trained = new Dictionary<string,Result> { ["base"] = control };
         foreach (var name in experiment.Tests.SelectMany(t => t.Profiles).Distinct())
         {
             if (trained.ContainsKey(name)) continue;
