@@ -14,6 +14,8 @@ NLテキサスホールデムの局面をPCで計算し、[ブラウザで閲覧
 
 [プリフロップと全1,755フロップを交互に解いた結果](docs/raised-cycle.md)では、65o・53oがフォールドに変わった後もBBのレンジが動く理由を調べました。[6回分のアクション表](docs/raised-cycle.md#アクション表を開く) ｜ [ハンドごとの頻度とEV](benchmarks/raised-cycle-hands-nl50-100.csv)
 
+[BTN対BBの3ベットポット](docs/raised-three.md)では、通常表と第6回の両レンジで全1,755フロップを解き、T9oとQ3sのEVが逆転した理由と、KQoを全コール・全3ベットにしたときの影響を調べました。[全169ハンドの比較](benchmarks/raised-three-comparison-nl50-100.csv) ｜ [BTNの22とLJの55・66のオープン頻度](docs/raised-openings.md)
+
 [ターン・リバー比較](https://np-preflop.hiyoko-typing.chatgpt.site/runouts#k-nine/As/2c/0)では、13フロップでターン49枚と続くリバー48枚を選べます。13×13のアクション表からベットやレイズをたどり、手札・スート別の頻度とEVを確認できます。同じリバーでターンの両者チェックとベット・コールを比べるには、上部で経路を切り替えます。[実例と再計算手順](docs/runouts.md)
 
 [ハンド履歴](https://np-preflop.hiyoko-typing.chatgpt.site/boards#import)にPokerStarsの英語テキストを貼り付けるか、ファイルを選ぶと近いフロップが開けます。ボードの3〜5枚だけでも検索できます。[履歴と収録表の違い](docs/postflop.md#ハンド履歴から表を開く)を確認し、見返したいアクションを押してください。

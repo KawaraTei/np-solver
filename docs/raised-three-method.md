@@ -1,5 +1,7 @@
 # BTN対BBの3ベットポットを解く手順
 
+[結果とハンド別の比較](raised-three.md) ｜ [全169ハンドの比較表](../benchmarks/raised-three-comparison-nl50-100.csv)
+
 対象はNL50の6人卓、100bb。BTN 2.5bb → SBフォールド → BB 13bb → BTNコール。フロップのポットは26.5bb、残り87bb。レーキは5%、上限4bb。プリフロップでBTNが4ベットするときは27bb。[Issue #144](https://github.com/KawaraTei/np-solver/issues/144)
 
 ## どのレンジを使ったか
@@ -46,6 +48,38 @@ BBの3ベット率は手札の1,326コンボ比、BTNのコール率は13bbに�
 4. 3ベットポットの評価を順に比較する。通常表の対戦別の調整額を今回の相手で平均し直し、同じ2人のレンジで従来の分類モデルを解き直す。次に、分類モデルのままベットとレイズの条件を今回にそろえる。最後に同条件で実カードを使った結果と比較する。最後の差には、分類による情報の欠落と、分類モデルのサンプリングや戦略の違いが含まれる。
 5. プリフロップに戻すのは、チェックダウンを基準とする調整額の差の25%と100%。各席の平均がその値に一致するように[対戦ハンド別の調整](feedback-method.md#プリフロップへの反映)を行う。通常表の系列はSRPも通常表、第6回の系列はSRPも第6回で固定。分岐ごとの調整額を固定しても、3席が対応し直すと、到達する相手レンジが変わるためコールEVも変わる。
 6. 変更前の3席の戦略をそのまま採点する場合と、3席を初手から各1,500反復する場合を分ける。KQoの対照ではBBが最初にBTNのオープンに直面したときの1ハンドだけを全コール、または全3ベットに固定。ほかの手、BTNとSB、4ベット後のKQoには制約を付けない。両端の比較では同じポストフロップ評価を使う。
+7. コールと3ベットのEVが近い手を調べるため、同じ評価と同じ固定条件でプリフロップを初期状態から3,000反復まで解く。通常表と第6回、反映率0%・25%・100%、KQoの制約なし・全コール・全3ベットの全18条件で、反復数を増やしたときに動く手を調べる。
+
+プリフロップのハンド別CSVでは、`btn_*_given_bb_hand` はBBがその手で13bbにしたときにBTNが各アクションを選ぶ確率。`btn_*_as_hand` はBTN自身がその手を持って13bbに直面したときの選択率。`btn_*_contribution_bb` は前者の確率にその応答を受けたBBのEVを掛けた値で、4列の合計が `raise13_ev`。コールやフォールドで残せるEVを引いた差が `raise13_minus_best_of_call_fold_bb`。
+
+## 全件の検算
+
+| 480反復の結果 | 通常表 | 第6回 |
+|---|---:|---:|
+| フロップ数 | 1,755 | 1,755 |
+| 両席の最適応答による改善幅の和 / ポット、平均 | 0.069% | 0.074% |
+| 同、最大 | 0.478% | 0.560% |
+| 240→480反復のBB調整額の平均絶対変動 | 0.0178bb | 0.0199bb |
+| 32例と全件のBB調整額の平均絶対差 | 0.671bb | 0.646bb |
+
+通常表と第6回のどちらも、チェックダウンEVと独立の勝率表の差は全ハンドで0.000001bb未満。32例では計算の安定性とサイズ数を判断し、各手のプリフロップへの反映には全件のEVを使った。RTX 5090で1局面ずつ実行し、全件の計算時間は入力準備を除き合計約3時間49分。120・240・480反復の保存ファイルは合計約0.68GiB。
+
+### CSVの単位と列
+
+- 頻度と一致率は0〜1、EVはbb。`base` と `r06` に続く `_25`、`_100` は調整額の差を反映した割合。末尾の `_call` と `_raise` はBBのKQoをそれぞれ全コールと全3ベットに固定した条件。接尾辞のない部分はそれぞれ変更なし、固定なしを示す。
+- [BBのハンド別集計](../benchmarks/raised-three-hands-nl50-100.csv)の `weight` は最大を1としたフロップ到達の重み。`method` はレンジ内の平均戦略が `average`、レンジ外から最適に応答した値が `best_response`。後者ではその手のCB率などは空欄。`frozen`、`bucketStandard`、`bucketMatched`、`pilot`、`adjustment` は全てチェックダウンからの増減で、順に従来の評価、同じレンジで再計算、サイズも統一、実カード32例、実カード全件。`ev` は全件のフロップ開始時EV。
+- [プリフロップ](../benchmarks/raised-three-preflop-nl50-100.csv)の `*_at_fixed_anchor` は反映前の3席の戦略で採点した値。`best_continuation_13_ev` は13bbの後でBBの応答だけを最適化した値。3,000反復の結果は[反復数比較](../benchmarks/raised-three-iterations-nl50-100.csv)と[集計](../benchmarks/raised-three-summary-nl50-100.csv)の `long_*` 列。無印は1,500反復。
+- 集計の `raise13_from_outside_combos` は13bbを選ぶコンボ数のうち、元の3ベットポットでBBがレンジ外だった手の合計。`focus_error_combos` はT8o・T9o・J9o・Q2s〜Q5s・KQoの8ハンドで、フォールド・コール・レイズの各頻度と公開図の差の絶対値を足し、コンボ数を掛けて2で割ったもの。[一致率とアクション別の比較方法](comparison.md)も参照。
+
+BBが直接100bbのオールインを選ぶ頻度は `jam` として13bbと分ける。公開図との比較では[既存の3分類](comparison.md)に合わせ、13bbと100bbの合計をレイズとして照合する。
+
+## ボードとスートの集計
+
+BBの各コンボで、ボードと重ならないBTNのレンジから、さらにBBのカードと重なる手を除く。BBの選択確率と、残ったBTNの各応答の重みを掛けて集計する。BBがチェックしたあとはX-X、X-B-F、X-B-C、X-B-R、CBを打った後はB-F、B-C、B-Rに分ける。全経路を足すとBBのコンボごとに合法な相手の重みに一致し、CBの各サイズを足すとCB率に一致する。
+
+ボード類型ごとの調整額に、当該ハンドと相手レンジの下でその類型が出る確率を掛けたものが `contribution_bb`。全類型を合計するとそのハンドの調整額に戻る。
+
+スートの比較は、手札のどちらのランクも含まない、ペアのないツートーンのフロップに限定する。たとえばK♥9♥4♠ならQ♥3♥はフラッシュドロー、Q♠3♠はバックドアフラッシュドロー、Q♦3♦とQ♣3♣はどちらもない。同じフロップで各グループの平均を先に取り、3グループのボードの重みをそろえる。各グループが実戦で出る頻度で平均した値は、全フロップの結果に含まれる。
 
 ## CPU版とGPU版の照合
 
@@ -62,7 +96,7 @@ J♠9♥8♠、通常表のレンジ、3サイズ。[CPU版](../src/NpSolver/Rai
 
 ## 再計算
 
-[環境の準備](raised-method.md#実行手順)と[第6回のプリフロップの再現](raised-cycle-method.md#gpuを使わずにプリフロップだけを再計算する)を済ませる。第6回の出力先を以下では `.local/raised-cycle` とする。別の場所に再現した場合は各Pythonコマンドの `--cycle` にそのパスを渡す。公開図との比較には[測定済みの図](comparison.md)を別途使う。手元にない場合は `--measured` とその引数を省く。
+[環境の準備](raised-method.md#実行手順)と[第6回のプリフロップの再現](raised-cycle-method.md#gpuを使わずにプリフロップだけを再計算する)を済ませる。第6回の出力先を以下では `.local/raised-cycle` とする。別の場所に再現した場合は `raised_three.py`、`raised_three_preflop.py`、`raised_three_hands.py` の `--cycle` にそのパスを渡す。公開図との比較には[測定済みの図](comparison.md)を別途使う。手元にない場合は `--measured` とその引数を省く。
 
 ```powershell
 $run = '.local/raised-3bp'
@@ -73,11 +107,16 @@ python -B -u -X utf8 tools/raised_three.py $run pilot
 python -B -u -X utf8 tools/raised_three.py $run census
 python -B -u -X utf8 tools/raised_three_preflop.py $run control --measured .local/known45.json
 python -B -u -X utf8 tools/raised_three_preflop.py $run reprice --measured .local/known45.json
+python -B -u -X utf8 tools/raised_three_preflop.py $run control --double --measured .local/known45.json
+python -B -u -X utf8 tools/raised_three_preflop.py $run reprice --double --measured .local/known45.json
 python -B -X utf8 tools/raised_three_decisions.py $run --measured
 python -B -X utf8 tools/raised_three_hands.py $run
+python -B -X utf8 tools/raised_three_export.py $run "$run/export"
 ```
 
 全件はGPUで1局面ずつ、次の局面の準備だけCPUで並行する。`$run/all/pause` を置くと現在の局面の保存後に停止する。再開時はマーカーを外して同じ `census` を実行。保存済みの入力識別子、コンボと重み、EV等を検査して完了分を飛ばす。全件では最終反復のフロップ戦略も保存する。ターン以降の戦略は検算用の1局面を除き保存しない。
+
+全件をGPUで解き直さずにプリフロップの結果を再現する場合は、ビルド後に `raised_three_preflop.py` の4行に `--replay benchmarks` を付けて実行し、`raised_three_decisions.py` で採点する。この場合も通常表と第6回の再現は必要。入力レンジの識別子、全1,755例の件数、チェックダウンEVの照合を通した手別の集計を読み込む。
 
 ### 同一戦略の採点を再現する
 
