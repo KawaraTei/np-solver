@@ -17,6 +17,8 @@ BENCH = Path("benchmarks")
 STATES = ("base", "r06")
 MENUS = ("one", "three")
 STEPS = [120, 240, 480]
+GROUPS = {"offsuit": ["T8o", "T9o", "J9o"], "suited": ["Q2s", "Q3s", "Q4s", "Q5s"]}
+SPOTLIGHT = (*GROUPS["offsuit"], *GROUPS["suited"], "KQo")
 
 
 def reached(profile, response):

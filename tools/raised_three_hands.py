@@ -9,15 +9,14 @@ import numpy as np
 from feedback_data import A, B, CARDS, CLASS, HANDS, legal_mass, read, save
 from raised_batch import file
 from raised_report import csv_file, serialize
-from raised_three import POT, STATES, STEPS, setup
+from raised_three import POT, SPOTLIGHT, STATES, STEPS, setup
 from raised_three_preflop import read_controls
 
-# The eight lines are mutually exclusive and cover every deal. Sizes and
+# The seven lines are mutually exclusive and cover every deal. Sizes and
 # response frequencies below are conditional on reaching their parent.
 LINES = ("mass", "passive", "ev", "xx", "xbf", "xbc", "xbr", "bf", "bc", "br",
          "b33", "b75", "b125")
 N = len(LINES)
-SPOTLIGHT = ("T8o", "T9o", "J9o", "Q2s", "Q3s", "Q4s", "Q5s", "KQo")
 
 
 def branches(row):
@@ -108,7 +107,7 @@ def matched(ids, lines, cards, store):
 
 
 def analyze(out, boards, state, source, weights, menu, post):
-    hands, types, suits = np.zeros((169, N)), {}, {}
+    types, suits = {}, {}
     for b in boards:
         with np.load(file(out, state, b, menu, STEPS[-1])) as z:
             row = dict(z)
@@ -116,23 +115,32 @@ def analyze(out, boards, state, source, weights, menu, post):
         ids, values = branches(row)
         values *= b["count"]
         rank = CLASS[ids]
-        np.add.at(hands, rank, values)
-        types.setdefault(b["type"], np.zeros(N))[:] += weights[0, rank] @ values
+        np.add.at(types.setdefault(b["type"], np.zeros((169, N))), rank, values)
         matched(ids, values, b["cards"], suits)
+    hands = sum(types.values())
     live = weights[0] > 0
     expected = (np.array(post["checkdown"]) + post["adjustments"])[0]
     np.testing.assert_allclose(hands[live, 0], legal_mass(weights)[0, live], rtol=1e-10)
     np.testing.assert_allclose(hands[live, 2] / hands[live, 0], expected[live], rtol=0, atol=1e-9)
     total = weights[0] @ hands
-    np.testing.assert_allclose(sum(types.values()), total, rtol=1e-10)
-    result = dict(overall=describe(total), byTexture={}, bySuit={}, byHand={})
-    for t, row in types.items():
+    np.testing.assert_allclose(total[2] / total[0], post["history"][-1]["ev"][0], rtol=0, atol=1e-9)
+    result = dict(overall=describe(total), byTexture={}, bySuit={}, byHand={}, byHandTexture={})
+    for t, table in types.items():
+        row = weights[0] @ table
         result["byTexture"][t] = dict(probability=row[0]/total[0], **describe(row))
+        for h in SPOTLIGHT:
+            j = HANDS.index(h)
+            if table[j, 0]:
+                p = table[j, 0] / hands[j, 0]
+                result["byHandTexture"].setdefault(h, {})[t] = dict(probability=p, **describe(table[j]))
     for (h, label), row in suits.items():
         result["bySuit"].setdefault(h, {})[label] = describe(row)
     for h, row in zip(HANDS, hands, strict=True):
         if row[0] > 0:
             result["byHand"][h] = describe(row)
+    for h, parts in result["byHandTexture"].items():
+        contribution = sum(v["probability"] * v["adjustment"] for v in parts.values())
+        np.testing.assert_allclose(contribution, post["adjustments"][0][HANDS.index(h)], atol=1e-9, rtol=0)
     return result
 
 
@@ -142,7 +150,7 @@ def report(root, cycle):
     menu = pilot["menu"]
     controls = read_controls(root, menu, snapshots)
     result = {}
-    prices, textures, suits = [], [], []
+    prices, textures, suits, detail = [], [], [], []
     for state in STATES:
         _, source, weights = snapshots[state]
         out = root / "all"
@@ -162,6 +170,9 @@ def report(root, cycle):
                            adj, ev, ev/check, post["bestGain"][0][j] if live else None, *rates])
         for t, row in data["byTexture"].items():
             textures.append([state, t, *row.values()])
+        for h, groups in data["byHandTexture"].items():
+            for t, row in groups.items():
+                detail.append([state, h, t, *row.values(), row["probability"] * row["adjustment"]])
         for h, groups in data["bySuit"].items():
             for k, row in groups.items():
                 suits.append([state, h, k, *row.values()])
@@ -170,6 +181,8 @@ def report(root, cycle):
              "bucketStandard", "bucketMatched", "pilot", "adjustment", "ev", "realization", "bestGain",
              *fields[4:]], prices)
     csv_file(root / "3bp-textures.csv", ["range", "texture", "probability", *fields], textures)
+    csv_file(root / "3bp-hand-textures.csv", ["range", "hand", "texture", "probability", *fields,
+             "contribution_bb"], detail)
     csv_file(root / "3bp-suits.csv", ["range", "hand", "suitRelation", *fields], suits)
     save(root / "3bp-lines.json", serialize(result))
 

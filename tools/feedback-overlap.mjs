@@ -8,11 +8,17 @@ import {comboCount,firstMix} from "../viewer/strategy.js";
 import {actionTotals,rangeOverlap} from "./hand-groups.mjs";
 import baseline from "../benchmarks/nl50-100.json" with {type:"json"};
 
-const [root,observations,batch="models"]=process.argv.slice(2);
+const [root,observations,batch="models",...focus]=process.argv.slice(2);
 if(!root || !observations) throw Error("node tools/feedback-overlap.mjs <folder> <measured charts.json>");
 const {source,spots}=JSON.parse(await readFile(observations));
 const {profiles,source:digest}=JSON.parse(await readFile(join(root,"pf",batch+".scores.json")));
 const ref=JSON.parse(await readFile(join(root,"pf","reference.json")));
+const longer=["control-long","repriced-long"].includes(batch);
+if(longer) {
+  const plan=JSON.parse(await readFile(join(root,batch+".json")));
+  assert(plan.doubleIterations && plan.source===digest);
+}
+assert(focus.every(h=>classes.includes(h)) && new Set(focus).size===focus.length);
 const compareRaises=["cross-turn","cross-river","first","policy","second"].includes(batch);
 const responses=compareRaises ? JSON.parse(await readFile(join(root,"pf",batch+".responses.json"))) : null;
 assert.deepEqual(source,baseline.source);
@@ -30,10 +36,16 @@ for(const spot of ["BTN","BTN-SB","BTN-BB"]) {
   for(const [key,p] of Object.entries(profiles)){
     const node=p.nodes.find(n=>n.id===current.id);
     const {observed,model,scores,rows}=rangeOverlap(classes,spots[spot],i=>firstMix(node,i),spot);
-    if(key==="base") for(const [group,values] of Object.entries({observed,model,scores}))
+    // The repeated baseline also runs twice as long. Only its external
+    // observations should match the original 1,500-iteration report.
+    if(key==="base") for(const [group,values] of Object.entries(longer ? {observed} : {observed,model,scores}))
       values.forEach((v,i)=>assert(Math.abs(v-current[group][i])<.000001,spot+" "+group));
     comparison[spot][key]={model,scores};
     if(spot==="BTN-BB") {
+      if(focus.length) {
+        comparison[spot][key].focusErrorCombos=1326*rows.filter(r=>focus.includes(r.h))
+          .reduce((total,row)=>total+row.diff,0);
+      }
       // The group is determined by the original solve, before using the
       // external chart. Each error is a fraction of all 1,326 combos.
       const error=[0,0];
@@ -88,4 +100,4 @@ for(const spot of ["BTN","BTN-SB","BTN-BB"]) {
       console.log(spot,key,scores.map(v=>v==null?"-":(100*v).toFixed(2)).join(" "));
   }
 }
-await writeFile(join(root,batch+".overlap.json"),JSON.stringify({source,digest,comparison}));
+await writeFile(join(root,batch+".overlap.json"),JSON.stringify({source,digest,comparison,...(focus.length?{focus}:{})}));

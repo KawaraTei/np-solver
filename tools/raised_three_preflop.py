@@ -11,7 +11,7 @@ from feedback_data import COUNT, HANDS, read, save
 from feedback_report import profile
 from raised_batch import fixture
 from raised_report import checkdown, csv_file
-from raised_three import BENCH, POT, STATES, STEPS, setup
+from raised_three import BENCH, POT, SPOTLIGHT, STATES, STEPS, setup
 
 
 def experiment(cycle):
@@ -40,8 +40,8 @@ def solve(args, spec, name):
     if not spec.get("doubleIterations"):
         assert result["profiles"]["base"] == prior["profiles"]["base"]
         assert result["profiles"]["r06"] == prior["profiles"]["next"]
-    if args.measured and not spec.get("doubleIterations"):
-        subprocess.run(["node", "tools/feedback-overlap.mjs", root, args.measured, name], check=True)
+    if args.measured:
+        subprocess.run(["node", "tools/feedback-overlap.mjs", root, args.measured, name, *SPOTLIGHT], check=True)
     return result
 
 

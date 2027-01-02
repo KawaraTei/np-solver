@@ -8,14 +8,16 @@ import numpy as np
 from feedback_data import COUNT, HANDS, read, save
 from feedback_report import profile
 from raised_report import csv_file, serialize
-from raised_three import STATES
+from raised_three import GROUPS, STATES
 
 KQ = HANDS.index("KQo")
-GROUPS = {"offsuit": ["T8o", "T9o", "J9o"], "suited": ["Q2s", "Q3s", "Q4s", "Q5s"]}
 
 
 def decisions(p, reply, same, score):
     btn, sb, bb = map(profile, p["nodes"])
+    assert btn["moves"][:2] == ["Fold", "Open"] and btn["to"][1] == 2.5
+    np.testing.assert_allclose(btn["ev"][0], 0, rtol=0, atol=1e-10)
+    np.testing.assert_allclose(btn["ev"][1], same["btnOpen"], rtol=0, atol=5.1e-6)
     assert bb["moves"] == ["Fold", "Call", "ThreeBet", "Jam"]
     assert bb["to"] == [1, 2.5, 13, 100] and np.allclose(bb["ev"][0], 0)
     response = profile(reply["node"])
@@ -38,7 +40,8 @@ def decisions(p, reply, same, score):
         groups[group] = bb["mix"][:, ix] @ COUNT[ix]
     return dict(bbMix=bb["mix"], bbRate=bb["freq"], bbReach=bb["reach"],
                 call=same["bbCall"], raise13=same["bbThreeBet"], jam=bb["ev"][3], best13=reply["bestRaise"],
-                btnOpen=btn["freq"][1], sbCall=sb["freq"][1], btnReply=response["reach"],
+                btnOpen=btn["freq"][1], btnOpenMix=btn["mix"][1], btnOpenEv=same["btnOpen"],
+                sbCall=sb["freq"][1], btnReply=response["reach"],
                 btnVs13=response["mix"], conditional=conditional, called=payoffs[1], parts=parts,
                 gain=p["gain"], groups=groups, scores=score["scores"] if score else None)
 
@@ -72,7 +75,7 @@ def evaluate(root, batch, measured):
             if key in plan["threeBets"]:
                 np.testing.assert_allclose(row["threeAtTest"], plan["threeBets"][key], rtol=0, atol=1e-9)
             data = decisions(report["profiles"][name], responses["replies"][name], row["same"], scores.get(name))
-            data.update(anchor=anchor, prices=key, fixedRaise13=fixed["bbThreeBet"])
+            data.update(anchor=anchor, prices=key, fixedRaise13=fixed["bbThreeBet"], fixedOpen=fixed["btnOpen"])
             if name in plan["bbLocks"]:
                 lock = plan["bbLocks"][name]
                 assert lock["hand"] == HANDS[KQ]
@@ -108,7 +111,8 @@ def report(root, measured, before_only):
             rows.append([name, hand, *d["bbMix"][:, j], d["call"][j], d["raise13"][j], d["jam"][j],
                          d["best13"][j], d["fixedRaise13"][j], *d["conditional"][:, j],
                          d["called"][j], *d["btnVs13"][:, j], *d["parts"][:, j],
-                         d["raise13"][j] - max(0, d["call"][j])])
+                         d["raise13"][j] - max(0, d["call"][j]), d["btnOpenMix"][j], d["btnOpenEv"][j],
+                         d["fixedOpen"][j]])
     label = "3bp-control" if before_only else "3bp-preflop"
     save(root / (label + ".json"), serialize(dict(hands=HANDS, results=results, locks=variants)))
     csv_file(root / (label + ".csv"), [
@@ -117,7 +121,7 @@ def report(root, measured, before_only):
         "btn_4bet_given_bb_hand", "btn_jam_given_bb_hand", "bb_ev_when_called", "btn_fold_as_hand",
         "btn_call_as_hand", "btn_4bet_as_hand", "btn_jam_as_hand", "btn_fold_contribution_bb",
         "btn_call_contribution_bb", "btn_4bet_contribution_bb", "btn_jam_contribution_bb",
-        "raise13_minus_best_of_call_fold_bb"], rows)
+        "raise13_minus_best_of_call_fold_bb", "btn_open", "btn_open_ev", "btn_open_ev_at_fixed_anchor"], rows)
 
 
 if __name__ == "__main__":
